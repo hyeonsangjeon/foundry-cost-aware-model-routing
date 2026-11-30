@@ -51,7 +51,7 @@ def test_healthz_reports_offline(service: RouterService) -> None:
     assert response.status == 200
     assert response.payload["status"] == "ok"
     assert response.payload["offline"] is True
-    assert response.payload["version"] == "0.1.0"
+    assert response.payload["version"] == "0.2.0"
 
 
 def test_policy_lists_candidates_per_class(service: RouterService) -> None:

@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## [0.2.0] - 2026-11-30
+
 ### Added
 - **OpenAI-compatible local proxy (`cost-router proxy`)**: drop-in local HTTP
   proxy exposing `POST /v1/chat/completions`, `GET /v1/models`, `GET /v1/budget`,

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "foundry-cost-router"
-version = "0.1.0"
+version = "0.2.0"
 description = "Cost-aware model routing with budget gates, deterministic offline experiments, and replayable ledgers."
 readme = "README.md"
 # Upper bound = the range CI actually proves. The clean-install matrix runs a
