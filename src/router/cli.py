@@ -222,6 +222,65 @@ def build_parser() -> argparse.ArgumentParser:
     )
     serve.set_defaults(func=_cmd_serve)
 
+    proxy = subparsers.add_parser(
+        "proxy",
+        help="Run the OpenAI-compatible local-first cost-aware routing proxy.",
+    )
+    proxy.add_argument(
+        "--preset",
+        default="ollama-to-frontier",
+        help="built-in preset name or path to preset YAML",
+    )
+    proxy.add_argument("--host", default="127.0.0.1", help="bind host (default 127.0.0.1)")
+    proxy.add_argument("--port", type=int, default=8787, help="bind port (default 8787)")
+    proxy.add_argument(
+        "--budget-usd",
+        type=float,
+        default=None,
+        help="override preset cumulative USD budget ceiling",
+    )
+    proxy.add_argument(
+        "--max-request-usd",
+        type=float,
+        default=None,
+        help="override preset per-request USD ceiling",
+    )
+    proxy.add_argument(
+        "--ledger",
+        type=Path,
+        default=None,
+        help="append proxy routing records to a hash-chained JSONL ledger",
+    )
+    proxy.add_argument(
+        "--allow-remote-host",
+        action="store_true",
+        help="allow binding outside loopback hosts",
+    )
+    proxy.add_argument(
+        "--auth-token-env",
+        default=None,
+        help=(
+            "env var holding bearer token required for proxy clients; "
+            "required with --allow-remote-host"
+        ),
+    )
+    proxy.add_argument(
+        "--list-presets",
+        action="store_true",
+        help="list bundled proxy cascade presets and exit",
+    )
+    proxy.add_argument(
+        "--smoke",
+        action="store_true",
+        help="run zero-key offline end-to-end proxy smoke check",
+    )
+    proxy.add_argument(
+        "--json",
+        action="store_true",
+        help="print JSON output for --list-presets or --smoke",
+    )
+    proxy.set_defaults(func=_cmd_proxy)
+
     dashboard = subparsers.add_parser(
         "dashboard",
         help="Serve the dashboard; --live adds the token-gated operator cockpit.",
@@ -349,6 +408,17 @@ def _build_ledger_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     measured.add_argument("--ledger", type=Path, required=True)
     measured.set_defaults(func=_cmd_ledger_measured_replay)
+    proxy_verify = ledger_sub.add_parser(
+        "proxy-verify",
+        help="Verify a proxy JSONL audit ledger's hash chain and replay its recorded costs.",
+    )
+    proxy_verify.add_argument("--ledger", type=Path, required=True)
+    proxy_verify.add_argument(
+        "--json",
+        action="store_true",
+        help="print verification report as JSON",
+    )
+    proxy_verify.set_defaults(func=_cmd_ledger_proxy_verify)
 
 
 def _build_experiment_parser(subparsers: argparse._SubParsersAction) -> None:
@@ -651,6 +721,109 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     return server.serve(host=args.host, port=args.port, policy_path=args.policy)
 
 
+def _cmd_proxy(args: argparse.Namespace) -> int:
+    from .proxy import run_proxy_smoke, serve_proxy
+    from .proxy_config import ProxyConfigError, list_builtin_presets, load_proxy_preset
+
+    if args.list_presets:
+        names = list_builtin_presets()
+        summaries = [load_proxy_preset(name).to_summary_dict() for name in names]
+        if args.json:
+            print(json.dumps({"presets": summaries}, indent=2, sort_keys=True))
+            return 0
+        if not summaries:
+            print("No built-in proxy presets found.")
+            return 0
+        for item in summaries:
+            cap = (
+                format_usd(item["default_budget_usd"])
+                if item["default_budget_usd"] is not None
+                else "unlimited"
+            )
+            req_cap = (
+                format_usd(item["default_max_request_usd"])
+                if item["default_max_request_usd"] is not None
+                else "unlimited"
+            )
+            print(f"{item['name']}  —  {item['title']}")
+            print(f"  {item['description']}")
+            print(f"  default budget: {cap}  max/request: {req_cap}")
+            for target in item["targets"]:
+                locality = "local" if target["local"] else "cloud"
+                state = "ready" if target["configured"] else f"skipped ({target['skip_reason']})"
+                print(
+                    f"    - {target['tier']} [{locality}/{target['provider']}] "
+                    f"model={target['model']} ({state})"
+                )
+        return 0
+
+    if args.smoke:
+        try:
+            report = run_proxy_smoke(preset_name=args.preset, ledger_path=args.ledger)
+        except (ProxyConfigError, OSError, ValueError, RuntimeError) as exc:
+            if args.json:
+                print(json.dumps({"ok": False, "error": str(exc)}, indent=2, sort_keys=True))
+            else:
+                print(f"proxy smoke error: {exc}")
+            return 1
+        if args.json:
+            print(json.dumps(report, indent=2, sort_keys=True))
+            return 0 if report.get("ok") else 1
+        scenarios = report["scenarios"]
+        s1 = scenarios["local_tier1_hit"]
+        s2 = scenarios["tier1_to_frontier_escalation"]
+        s3 = scenarios["budget_gate_block"]
+        ledger_info = report["ledger"]
+        print(f"proxy smoke PASS (preset={report['preset']}, measured=false)")
+        print(
+            f"  1. local tier-1 hit       : HTTP {s1['http_status']}  "
+            f"tier={s1['selected_tier']}  escalated={s1['escalated']}  "
+            f"frontier_calls={s1['frontier_calls']}  cost={format_usd(s1['cost_usd'])}"
+        )
+        print(
+            f"  2. tier-1 -> escalation   : HTTP {s2['http_status']}  "
+            f"tier={s2['selected_tier']}  escalated={s2['escalated']}  "
+            f"frontier_calls={s2['frontier_calls']}  cost={format_usd(s2['cost_usd'])}"
+        )
+        print(
+            f"  3. pre-call budget gate   : HTTP {s3['http_status']}  "
+            f"error={s3['error_type']}  "
+            f"frontier_calls={s3['frontier_calls_before']}->{s3['frontier_calls_after']}"
+        )
+        print(
+            f"  4. hash-chained ledger    : records={ledger_info['records']}  "
+            f"chain_ok={ledger_info['chain_ok']}  "
+            f"cost_replay_ok={ledger_info['cost_replay_ok']}"
+        )
+        return 0
+
+    auth_token: str | None = None
+    if args.auth_token_env:
+        raw_token = os.environ.get(args.auth_token_env)
+        if raw_token is None or not raw_token.strip():
+            print(
+                f"proxy error: auth token env var {args.auth_token_env!r} is unset or empty"
+            )
+            return 1
+        auth_token = raw_token.strip()
+
+    try:
+        preset = load_proxy_preset(args.preset)
+        return serve_proxy(
+            preset=preset,
+            host=args.host,
+            port=args.port,
+            budget_usd=args.budget_usd,
+            max_request_usd=args.max_request_usd,
+            ledger_path=args.ledger,
+            allow_remote_host=args.allow_remote_host,
+            auth_token=auth_token,
+        )
+    except (ProxyConfigError, ValueError, OSError) as exc:
+        print(f"proxy error: {exc}")
+        return 1
+
+
 def _cmd_dashboard(args: argparse.Namespace) -> int:
     import secrets
 
@@ -825,6 +998,33 @@ def _cmd_ledger_measured_replay(args: argparse.Namespace) -> int:
     print(f"status: {'PASS' if report.ok else 'FAIL'}")
     if report.mismatches:
         print(json.dumps(list(report.mismatches), indent=2, sort_keys=True))
+    return 0 if report.ok else 1
+
+
+def _cmd_ledger_proxy_verify(args: argparse.Namespace) -> int:
+    from .ledger.proxy import verify_proxy_ledger
+
+    try:
+        report = verify_proxy_ledger(args.ledger)
+    except (OSError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc)}, indent=2, sort_keys=True))
+        else:
+            print(f"error: {exc}")
+            print("status: FAIL")
+        return 1
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2, sort_keys=True))
+    else:
+        print(f"records: {report.records}")
+        print(f"chain_ok: {report.chain_ok}")
+        print(f"cost_replay_ok: {report.cost_replay_ok}")
+        print(f"total_cost_usd: {report.total_cost_usd:.6f}")
+        print(f"escalated: {report.escalated}")
+        print(f"budget_blocked: {report.budget_blocked}")
+        print(f"status: {'PASS' if report.ok else 'FAIL'}")
+        if report.issues:
+            print(json.dumps(list(report.issues), indent=2, sort_keys=True))
     return 0 if report.ok else 1
 
 
@@ -2860,7 +3060,7 @@ def main(argv: list[str] | None = None) -> int:
         print(show_text(load_policy(None)))
         return 0
     if args.command == "ledger" and not getattr(args, "ledger_command", None):
-        print("usage: cost-router ledger replay --ledger PATH")
+        print("usage: cost-router ledger [replay|measured-replay|proxy-verify] --ledger PATH")
         return 0
     if args.command == "experiment" and not getattr(args, "experiment_command", None):
         print("usage: cost-router experiment [list|run <name>]")

@@ -1,0 +1,69 @@
+# Built-in proxy preset: Ollama local-first with optional cloud escalation.
+#
+# No credentials are stored here; cloud tiers are skipped automatically unless
+# their referenced environment variables are set at runtime.
+
+schema_version: 1
+name: ollama-to-frontier
+title: Ollama local-first with cloud escalation
+description: >-
+  Route requests to a local Ollama server first at zero token cost, escalating
+  to optional low-cost and frontier OpenAI-compatible cloud tiers only when
+  configured and needed.
+default_budget_usd: 5.0
+default_max_request_usd: 0.50
+
+targets:
+  - tier: local-ollama
+    provider: ollama
+    local: true
+    optional: false
+    base_url: http://127.0.0.1:11434/v1
+    base_url_env: COST_ROUTER_OLLAMA_BASE_URL
+    model: qwen2.5-coder:7b
+    model_env: COST_ROUTER_OLLAMA_MODEL
+    timeout_s: 30
+    rates:
+      input: 0.0
+      cached: 0.0
+      output: 0.0
+      reasoning: 0.0
+
+  - tier: cloud-low-cost
+    provider: openai_compatible
+    local: false
+    optional: true
+    base_url: https://api.openai.com/v1
+    base_url_env: COST_ROUTER_TIER2_BASE_URL
+    model: gpt-4.1-mini
+    model_env: COST_ROUTER_TIER2_MODEL
+    api_key_env: OPENAI_API_KEY
+    timeout_s: 45
+    rates:
+      input: 0.40
+      cached: 0.10
+      output: 1.60
+      reasoning: 1.60
+
+  - tier: cloud-frontier
+    provider: openai_compatible
+    local: false
+    optional: true
+    base_url: https://api.openai.com/v1
+    base_url_env: COST_ROUTER_FRONTIER_BASE_URL
+    model: gpt-5.4
+    model_env: COST_ROUTER_FRONTIER_MODEL
+    api_key_env: OPENAI_API_KEY
+    timeout_s: 60
+    rates:
+      input: 2.50
+      cached: 0.25
+      output: 15.00
+      reasoning: 15.00
+
+verification:
+  require_non_empty: true
+  min_content_chars: 1
+  validate_json_response_format: true
+  escalate_http_statuses: [408, 429, 500, 502, 503, 504]
+  escalate_on_refusal_phrases: []

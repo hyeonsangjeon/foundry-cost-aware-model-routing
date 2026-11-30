@@ -1,0 +1,50 @@
+# Built-in proxy preset: purely local offline-only fast-to-strong escalation.
+#
+# Zero cloud spend and zero external credentials required.
+
+schema_version: 1
+name: local-offline-only
+title: Local offline-only (fast to strong)
+description: >-
+  Route exclusively between local Ollama models (fast 7B tier escalating to a
+  stronger 14B local tier) with zero cloud spend and no external network calls.
+default_budget_usd: 0.0
+default_max_request_usd: 0.0
+
+targets:
+  - tier: local-fast
+    provider: ollama
+    local: true
+    optional: false
+    base_url: http://127.0.0.1:11434/v1
+    base_url_env: COST_ROUTER_LOCAL_FAST_BASE_URL
+    model: qwen2.5-coder:7b
+    model_env: COST_ROUTER_LOCAL_FAST_MODEL
+    timeout_s: 25
+    rates:
+      input: 0.0
+      cached: 0.0
+      output: 0.0
+      reasoning: 0.0
+
+  - tier: local-strong
+    provider: ollama
+    local: true
+    optional: false
+    base_url: http://127.0.0.1:11434/v1
+    base_url_env: COST_ROUTER_LOCAL_STRONG_BASE_URL
+    model: qwen2.5-coder:14b
+    model_env: COST_ROUTER_LOCAL_STRONG_MODEL
+    timeout_s: 60
+    rates:
+      input: 0.0
+      cached: 0.0
+      output: 0.0
+      reasoning: 0.0
+
+verification:
+  require_non_empty: true
+  min_content_chars: 1
+  validate_json_response_format: true
+  escalate_http_statuses: [408, 429, 500, 502, 503, 504]
+  escalate_on_refusal_phrases: []

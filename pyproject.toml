@@ -53,7 +53,7 @@ cost-router = "router.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-policy = ["*.yaml"]
+policy = ["*.yaml", "presets/*.yaml"]
 
 [tool.ruff]
 line-length = 100
