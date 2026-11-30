@@ -24,6 +24,15 @@
     ([정직함 규약](honesty.md)).
     → [라우팅 모드 실측 결과 대시보드](manual/routing-measured-results.md)
 
+![실험 12 비용 대 통과율 산점도(measured=true, evidence_tier=directional): router-cost $0.06·통과율 95.8% 대 direct-premium $1.34·통과율 100.0% — 비용 95.2% 절감](/foundry-cost-aware-model-routing/assets/03d/cost-vs-quality-scatter.svg)
+
+*`measured=true` · `evidence_tier=directional` — 실제 Azure AI Foundry에서 실행한 실험
+12(24개 코딩 과제 × 4arm × n=3)의 결과입니다. `router-cost`($0.06 · 통과율 95.8%)가
+`direct-premium`($1.34 · 통과율 100.0%)보다 비용이 **95.2% 낮았습니다**. 단일 테넌트·1회
+측정의 방향성 신호이며 통계적 신뢰가 아닙니다. 통과율 격차는 코드 품질이 아니라 타임아웃에서
+나왔고, 라우터 지출은 그날 배정된 백엔드 구성에 좌우됩니다.
+→ [라우팅 모드 실측 결과](manual/routing-measured-results.md)*
+
 결과를 비교하기 전에 Foundry가 이미 하는 일과 이 저장소가 더하는 일을 나눠 보겠습니다.
 
 !!! abstract "내장 Model Router가 모델을 고른 뒤 이 저장소가 하는 네 가지"
@@ -108,6 +117,44 @@ cost-router hero --serve   # 실행 후 오프라인 대시보드를 띄웁니�
     호출도, 비밀값도 없고 **과금되는 라이브 대시보드가 아닙니다**. 숫자는
     `cost-router hero`와 동일하게 생성됩니다.
 
+## OpenAI 호환 로컬 프록시 (Ollama / Apple Silicon MLX)
+
+기존 OpenAI SDK 클라이언트의 `base_url`만 바꾸면 로컬 프록시(`/v1/chat/completions`)를
+통해 Ollama 또는 Apple Silicon MLX 로컬 모델을 먼저 시도하고, 응답을 검증(HTTP 오류,
+빈 출력, `json_object` 형식 위반)해 실패한 경우에만 클라우드 프런티어 모델로
+에스컬레이션합니다. 호출 전 지출 한도(`HTTP 429 budget_exceeded`)로 예산을 지키고, 모든
+요청을 해시 체인 비용 원장에 봉인합니다.
+
+```bash
+# Ollama 또는 Apple Silicon MLX 로컬 우선 -> 클라우드 프런티어 에스컬레이션
+cost-router proxy --preset ollama-to-frontier --port 8787 --budget-usd 5.00 --ledger proxy-ledger.jsonl
+cost-router proxy --preset mlx-to-frontier --port 8787 --budget-usd 5.00
+
+# 키 없이 로컬 스텁 업스트림으로 전체 경로를 점검하는 스모크 테스트 (measured=false)
+cost-router proxy --smoke
+
+# 해시 체인 무결성과 기록된 usage 기준 비용 재생 검증
+cost-router ledger proxy-verify --ledger proxy-ledger.jsonl
+```
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://127.0.0.1:8787/v1",
+    api_key="local-no-key-needed",
+)
+resp = client.chat.completions.create(
+    model="auto",
+    messages=[{"role": "user", "content": "이 변경 내역을 세 줄로 요약해 주세요."}],
+)
+```
+
+로컬 스모크 테스트(`--smoke` / `python scripts/smoke_proxy.py`)는 로컬 스텁 업스트림을
+호출하므로 `measured=false`로 기록되고, 실제 Ollama·Apple Silicon MLX·클라우드 호출은
+`measured=true`로 기록됩니다. 엔드포인트·프리셋·환경 변수·응답 헤더 전체 안내 →
+[OpenAI 호환 로컬 프록시 매뉴얼](manual/openai-proxy.md).
+
 ## 목업이 아니라 당신의 Azure로 — 로컬 브라우저 실행 화면
 
 위 오프라인 데모는 읽기 전용이며 이미 측정해 커밋한 결과를 보여 줍니다. 로컬 버전은 같은 화면을
@@ -171,6 +218,7 @@ cost-router dashboard --live  # 127.0.0.1 + 임의 포트 + 세션 토큰 URL �
 ## 다음 단계
 
 - 처음이라면 → [30초 설치](manual/install.md)
+- OpenAI 호환 로컬 프록시(Ollama / Apple Silicon MLX) → [OpenAI 호환 로컬 프록시](manual/openai-proxy.md)
 - 왜 이렇게 라우팅하는지 → [핵심 개념](manual/concept.md)
 - 나만의 실험을 만들고 싶다면 → [실험 설정(YAML)](manual/experiments.md)
 - 이 프로젝트의 주장 경계 → [정직함 규약](honesty.md)

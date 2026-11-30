@@ -25,6 +25,15 @@ makes no network or external calls, so the same inputs produce the same results.
     a stable property of its mode.
     → [Routing-mode measured results dashboard](manual/routing-measured-results.md)
 
+![Experiment 12 cost vs pass-rate scatter (measured=true, evidence_tier=directional): router-cost costs $0.06 at 95.8% pass rate vs direct-premium $1.34 at 100.0% pass rate — 95.2% lower cost over 24 coding tasks at n=3](/foundry-cost-aware-model-routing/assets/03d/cost-vs-quality-scatter.en.svg)
+
+*`measured=true` · `evidence_tier=directional` — Experiment 12 over 24 coding tasks × 4
+arms × n=3 on live Azure AI Foundry (`router-cost` $0.06 / 95.8% vs. `direct-premium`
+$1.34 / 100.0%, 95.2% lower cost). Single tenant, single measurement — directional
+signal, not statistical confidence; the pass-rate gap came from timeouts rather than
+code quality, and router spend reflects the backends served that day.
+→ [Routing-mode measured results](manual/routing-measured-results.md)*
+
 Before comparing results, separate what Foundry already does from what this repository adds.
 
 !!! abstract "What this repo adds after the built-in Model Router chooses a model"
@@ -119,6 +128,43 @@ cost-router hero --serve   # runs, then opens the offline dashboard
     calls, no secrets, and **it is not a billed live dashboard**. The numbers are
     generated the same way as `cost-router hero`.
 
+## Drop-in OpenAI-compatible proxy (Ollama / Apple Silicon MLX)
+
+Route existing OpenAI SDK traffic through a local proxy (`/v1/chat/completions`) that
+tries a local Ollama or Apple Silicon MLX model first, verifies the reply (HTTP errors,
+empty output, or invalid JSON under `json_object`), escalates to a cloud frontier model
+only on failure, enforces a pre-call spending limit (`HTTP 429 budget_exceeded`), and
+seals every decision into a hash-chained cost ledger.
+
+```bash
+# Local-first -> frontier escalation with Ollama or Apple Silicon MLX
+cost-router proxy --preset ollama-to-frontier --port 8787 --budget-usd 5.00 --ledger proxy-ledger.jsonl
+cost-router proxy --preset mlx-to-frontier --port 8787 --budget-usd 5.00
+
+# Zero-key offline smoke test against local stub upstreams (measured=false)
+cost-router proxy --smoke
+
+# Verify hash-chain integrity and replay recorded costs
+cost-router ledger proxy-verify --ledger proxy-ledger.jsonl
+```
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://127.0.0.1:8787/v1",
+    api_key="local-no-key-needed",
+)
+resp = client.chat.completions.create(
+    model="auto",
+    messages=[{"role": "user", "content": "Summarize this diff in three bullets."}],
+)
+```
+
+Local smoke tests (`--smoke` / `python scripts/smoke_proxy.py`) call local stub
+upstreams and record `measured=false`; real Ollama, Apple Silicon MLX, or cloud calls
+record `measured=true`. See the full [OpenAI-compatible local proxy manual](manual/openai-proxy.md).
+
 ## Not a mockup but your own Azure — the local browser run screen
 
 The offline demo above is read-only: it shows results that were already measured and
@@ -186,6 +232,7 @@ For the full setup, follow [Foundry setup](manual/foundry-setup.md) →
 ## Next steps
 
 - First time → [30-second install](manual/install.md)
+- Drop-in OpenAI proxy (Ollama / Apple Silicon MLX) → [OpenAI-compatible local proxy](manual/openai-proxy.md)
 - Why route this way → [Core concepts](manual/concept.md)
 - Want to build your own experiment → [Experiment config (YAML)](manual/experiments.md)
 - This project's claim boundaries → [Honesty Charter](honesty.md)

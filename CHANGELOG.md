@@ -5,6 +5,16 @@ All notable changes to this project are documented here.
 ## Unreleased
 
 ### Added
+- **OpenAI-compatible local proxy (`cost-router proxy`)**: drop-in local HTTP
+  proxy exposing `POST /v1/chat/completions`, `GET /v1/models`, `GET /v1/budget`,
+  and `GET /healthz`, with bundled presets (`ollama-to-frontier`,
+  `mlx-to-frontier`, `local-offline-only`), response verification (HTTP errors,
+  empty output, and invalid JSON under `json_object`), pre-call spending limit
+  enforcement (`HTTP 429 budget_exceeded`), `X-Cost-Router-*` observability
+  headers, hash-chained proxy ledger verification (`cost-router ledger
+  proxy-verify`), and zero-key offline smoke checks (`cost-router proxy --smoke`
+  / `scripts/smoke_proxy.py`). Documented in `docs/en/manual/openai-proxy.md` and
+  `docs/ko/manual/openai-proxy.md`.
 - **Multi-provider fleet routing** (`provider` field): a fleet catalog entry can
   now declare `provider: openai` (default — Azure OpenAI chat-completions) or
   `provider: foundry` (Azure AI Model Inference, `*.services.ai.azure.com/models`)
@@ -41,6 +51,13 @@ All notable changes to this project are documented here.
 - Local budget gate, replay scripts, and eval summary for sample fixtures.
 
 ### Changed
+- **Front-door docs and README refresh**: sharpened the `README.md` opening
+  pitch around the drop-in OpenAI-compatible local proxy, Ollama and Apple
+  Silicon MLX local-first routing, pre-call budget gating, and hash-chained cost
+  ledger; surfaced both the Experiment 12 cost-vs-pass-rate scatter chart
+  (`measured=true`, `evidence_tier=directional`) and the offline projection GIF
+  (`measured=false`) with explicit honesty labels; and added proxy quickstart
+  sections to `README.md`, `docs/en/index.md`, and `docs/ko/index.md`.
 - **The last of the coined vocabulary, and its gate.** Finishing the
   plain-wording pass, the *hero* metaphor was dropped from prose across the
   bilingual manual and lab-notebook — 24 lines in 19 pages. Descriptive uses

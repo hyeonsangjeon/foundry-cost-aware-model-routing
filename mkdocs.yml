@@ -72,6 +72,7 @@ nav:
   - Reference:
       - Command reference:
           - CLI reference: manual/cli.md
+          - "OpenAI-compatible local proxy": manual/openai-proxy.md
           - Experiment configuration (YAML): manual/experiments.md
       - Measured operations:
           - "Foundry hands-on setup · per-experiment": manual/foundry-setup.md
@@ -149,6 +150,7 @@ plugins:
             - 레퍼런스:
                 - 명령 레퍼런스:
                     - CLI 레퍼런스: manual/cli.md
+                    - "OpenAI 호환 로컬 프록시": manual/openai-proxy.md
                     - 실험 설정(YAML): manual/experiments.md
                 - 실측 운영 절차:
                     - "Foundry 실전 구성 · 실험별 세팅": manual/foundry-setup.md

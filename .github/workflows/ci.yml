@@ -121,6 +121,12 @@ jobs:
           print("service smoke ok:", resp.payload["trace"]["chosen"])
           PY
 
+      - name: Proxy smoke (OpenAI-compatible + Ollama/MLX local presets)
+        run: |
+          python scripts/smoke_proxy.py
+          cost-router proxy --list-presets
+          cost-router proxy --smoke
+
       - name: Docker build (optional)
         run: |
           if command -v docker >/dev/null 2>&1; then
@@ -282,4 +288,7 @@ jobs:
           PY
           cost-router --version
           cost-router serve --help
+          cost-router proxy --help
+          cost-router proxy --list-presets
+          cost-router proxy --smoke
 
