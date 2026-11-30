@@ -24,12 +24,12 @@ def test_version_flag_exits_cleanly(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as excinfo:
         cli.main(["--version"])
     assert excinfo.value.code == 0
-    assert "cost-router 0.1.0" in capsys.readouterr().out
+    assert "cost-router 0.2.0" in capsys.readouterr().out
 
 
 def test_no_subcommand_prints_version(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main([]) == 0
-    assert "cost-router 0.1.0" in capsys.readouterr().out
+    assert "cost-router 0.2.0" in capsys.readouterr().out
 
 
 def test_replay_curated_default(capsys: pytest.CaptureFixture[str]) -> None:

@@ -109,7 +109,7 @@ from .signals import (
 from .spotlight import Spotlight, select_spotlight, spotlight_for
 from .trace import build_trace
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "ApproachResult",
