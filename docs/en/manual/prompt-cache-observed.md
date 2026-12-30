@@ -1,372 +1,240 @@
-# Prompt cache observed in the sealed runs
-
-!!! note "measured = true · a post-hoc re-read · no new paid calls"
-    The data here comes from three real paid runs against Azure Foundry — the same
-    sealed snapshots behind the measured results. This page adds no new calls: it
-    re-reads `traces.jsonl` after the results were already in. The preregistration — the
-    workload, hypotheses and pass/fail criteria, committed before each paid run — carried
-    no cache prediction and no cache gate, so everything below is an observation made
-    after the preregistered analysis, not a preregistered result. Nothing under `results/` changed and no published
-    figure moved. Measured results that passed a preregistration gate live on the
-    [Routing-mode measured results dashboard](routing-measured-results.md); this page is
-    deliberately kept out of that place because it is a different kind of claim.
-
-!!! question "The short answer"
-    **What is being asked.** Model Router chooses a model for each request on its
-    own. A prompt cache, on the other hand, only pays off when the same prompt
-    reaches the same backend again. On a workload that sends long prompts
-    repeatedly, whether the cache attaches moves the bill a great deal, so
-    customers ask directly: does a cache survive the router?
-
-    **The answer.** It is not guaranteed. Neither the product nor this repository
-    has anything that pins a request to a particular backend
-    ([§5](#5-no-cache-hint-mechanism-in-this-repository)).
-
-    **It was observed anyway.** Three runs that had already been paid for left
-    cache records, so they were re-read at no additional cost. No repeated request
-    changed backend — 0 of 212 combinations
-    ([§3-1](#3-1-the-backend-did-not-change-between-repeats)) — and cells that
-    resolved to Grok logged the whole prompt as cached from repeat 2
-    ([§3-5](#3-5-within-the-three-repeats)). The gpt-family zeros, though, cannot
-    be read ([§2](#2-read-this-before-any-table-below)).
-
-## 1 · What this is
-
-- **Three real paid runs, re-read at no additional cost.** The inputs are the
-  sealed `traces.jsonl` from experiments 11 · 12 · 13 — real Azure Foundry calls —
-  plus the workload file that produced them. No new request was sent for this page.
-- `tokens.cached` is present and non-null in **288 of 288 cells** in every one of the
-  three runs.
-- The re-aggregation reproduces the sealed `summary.json` `cache` block to four
-  decimals — **41.2378% · 42.6570% · 23.0228%** for experiments 11 · 12 · 13. This is
-  therefore a re-read of an already-sealed value, not a fresh computation beside it.
-- Only HTTP 200 rows are aggregated: **845 rows** of 864. The 19 non-200 rows are all
-  HTTP 408 and carry `tokens.input == 0`, so they cannot move a ratio.
-
-*Cells and rows here are one population counted two ways. A cell is one
-(task × arm × sample) measurement, where an **arm** is one comparison strategy evaluated
-against the same workload under the same measurement plan: 24 tasks × 4 arms × 3 repeats
-= 288 planned cells per run ([Glossary](glossary.md)). Each cell recorded exactly one
-trace row, so the three runs together hold 864 rows.*
-
-**Experiment 11 is VOID, and every table below labels it so.** Experiment 11 was voided
-on two independently sufficient grounds: its `router-quality` arm fell below the
-preregistered **grading coverage** floor — the share of planned cells that returned an
-answer that could be graded — and 43.4% of its cells were unpriced. Both verdicts are
-about grading and pricing, not about token accounting: the cache figures here come from the same `usage` block that priced the
-run, and the void does not put them in question. What experiment 11 cannot support is
-the arm comparison it was planned for; what is re-read here is not that run's
-conclusion but the cache record its traces left behind. The run is kept and labelled
-rather than deleted, which is how this repository treats a void measurement
-([Experiment 11 · preregistration VOID](../lab-notebook/11-router-modes-void.md)).
-
-!!! info "The angle, stated once"
-    Cache questions about a *specific model or gateway* ask whether a given model path
-    reuses a prefix. This page asks something else: whether a **repeated request
-    through one router** lands on the same backend (the model that actually
-    answers) and carries a cache record across repeats. Same word, different
-    angle — do not read the numbers here as evidence about any model's caching
-    behaviour.
-
-## 2 · Read this before any table below
-
-**A missing field is recorded as zero, so a zero cannot be read.** When the API
-response does not report cached tokens at all, the collector writes `0` — exactly the
-same value it writes when the API reports that nothing was cached. The two states are
-indistinguishable once they are in the trace.
-
-The mechanism, for the record: `_nested_usage_field` (`src/router/foundry_live.py:1003`)
-returns `0.0` when the field is absent, and the collector reads
-`usage.prompt_tokens_details.cached_tokens` through it (`:950`). So a row with
-`cached == 0` may mean either of:
-
-1. the API returned `cached_tokens: 0` — nothing was reused; or
-2. the response carried no `prompt_tokens_details` at all — nothing was reported.
-
-**The sealed snapshot cannot separate them.** `raw_outputs/outputs.jsonl` stores only
-`content` · `model` · `output_sha256` · `pass` · `repeat_idx` · `task_id`; the original
-usage payload is not retained anywhere in the snapshot, so there is nothing left to
-re-read that would decide it.
-
-!!! warning "How to read every 0.00% below"
-    Each `0.00%` in this page means **"recorded as zero in the trace"** — never "no
-    cache hit occurred." Any sentence that turns one of those zeros into a statement
-    about caching behaviour is outside what this data supports.
-
-## 3 · What the traces show
-
-The arm names below are the runs' labels for Model Router's three modes plus one
-control that does not use the router: `router-cost` is **Cost mode**,
-`router-balanced` is **Balanced mode**, `router-quality` is **Quality mode**, and
-`direct-premium` is a direct call to one deployment.
-
-### 3-1 · The backend did not change between repeats
-
-For every router arm × task combination, the repeats recorded with HTTP 200 recorded
-the same `pricing.resolved_model`.
-
-| Experiment | `router-cost` | `router-balanced` | `router-quality` | Combinations that changed |
-|---|---|---|---|---|
-| 11 (VOID) | 24/24 same | 23/23 same | 24/24 same | **0** |
-| 12 | 23/23 same | 23/23 same | 23/23 same | **0** |
-| 13 | 24/24 same | 24/24 same | 24/24 same | **0** |
-
-**212 combinations, 0 changes.** The backend varied *by task*, but not between the
-repeated requests of one task. This is the one figure on the page that the §2
-limitation does not touch — it reads a model name, not a token count.
-
-Of those 212 combinations, 206 recorded all three repeats; the other six have fewer
-than three HTTP 200 rows — three in experiment 11, two in experiment 12, one in
-experiment 13. The count of combinations that changed backend is 0 either way.
-
-It is also an observation, not a contract. Nothing in this repository requests or
-guarantees that stability (§5).
-
-### 3-2 · Recorded cache ratio per arm
-
-Every ratio is `sum(tokens.cached) / sum(tokens.input)` over HTTP 200 rows, not a mean
-of per-row ratios.
-
-| Arm | 11 (VOID) | 12 | 13 |
-|---|---|---|---|
-| `router-cost` | **93.11%** | **96.47%** | **97.01%** |
-| `router-balanced` | 81.23% | 81.32% | 0.00% |
-| `router-quality` | 0.00% | 0.00% | 0.00% |
-| `direct-premium` | 0.00% | 0.00% | 0.00% |
-| **Whole run** — includes rows recorded as zero; not a cache-hit rate (§2) | 41.24% | 42.66% | 23.02% |
-
-Every `0.00%` in this table and the ones that follow reads as **"recorded as zero in
-the trace"** (§2) — it does not distinguish "nothing was reused" from "nothing was
-reported."
-
-In the **Whole run** row, rows recorded as zero supply **57.01% · 56.33% · 76.27%** of
-the denominator for experiments 11 · 12 · 13. Most of what that row divides by is
-therefore a value §2 says cannot be read. It is a ratio recorded over a whole run, not
-a cache-hit rate.
-
-### 3-3 · Holding the backend fixed
-
-The split by backend has no exceptions in either direction.
-
-| Backend | Experiment | Rows | Rows with `cached > 0` | cached / input |
-|---|---|---|---|---|
-| `grok-4-1-fast-reasoning` | 11 (VOID) | 125 | **125 (100%)** | **95.93%** |
-| `grok-4-1-fast-reasoning` | 12 | 125 | **125 (100%)** | **97.68%** |
-| `grok-4-1-fast-reasoning` | 13 | 71 | **71 (100%)** | **97.01%** |
-| gpt-family (5 deployments) | 11 · 12 · 13 | 524 total | 0 | 0.00% |
-
-All 321 rows resolved to the Grok backend carry `cached > 0`; all 524 gpt-family rows
-carry `cached == 0`. No row crosses the line.
-
-Composition per arm, with the ratio **inside** each slice in the last column:
-
-| Experiment | Arm | Backend | Share of arm's rows | cached / input in the slice |
-|---|---|---|---|---|
-| 11 (VOID) | `router-cost` | `grok-4-1-fast-reasoning` | 100.00% | 93.11% |
-| 11 (VOID) | `router-balanced` | `grok-4-1-fast-reasoning` | 82.35% | **99.41%** |
-| 11 (VOID) | `router-balanced` | `gpt-5.4` · `gpt-5.5` | 13.24% · 4.41% | 0.00% |
-| 12 | `router-cost` | `grok-4-1-fast-reasoning` | 100.00% | 96.47% |
-| 12 | `router-balanced` | `grok-4-1-fast-reasoning` | 82.61% | **99.10%** |
-| 12 | `router-balanced` | `gpt-5.4` · `gpt-5.5` | 13.04% · 4.35% | 0.00% |
-| 13 | `router-cost` | `grok-4-1-fast-reasoning` | 100.00% | 97.01% |
-| 13 | `router-balanced` | `gpt-5.6-sol` · `gpt-5.6-terra` | 83.33% · 16.67% | 0.00% |
-
-**With the backend held fixed, `router-balanced` — the arm that spread its requests
-across several backends — recorded the higher ratio, not the lower one.** Comparing only
-the Grok slices: `router-balanced` recorded 99.41% against `router-cost`'s 93.11% in
-experiment 11, and 99.10% against 96.47% in experiment 12.
-
-![Grouped bars on a 0-100% axis comparing Cost mode with Balanced mode on Grok rows only. Experiment 11 (VOID): Cost mode 93.11%, Balanced mode 99.41%. Experiment 12: Cost mode 96.47%, Balanced mode 99.10%. In both runs the arm that spread its requests recorded the higher ratio once the backend is held fixed.](/foundry-cost-aware-model-routing/assets/prompt-cache/backend-fixed.en.svg)
-
-*The same two comparisons as the table above. Grok rows only, so none of the
-unreadable gpt-family zeros of §2 are in this picture. Experiment 13 has no
-Balanced bar because that arm recorded no Grok rows at all.*
-
-The reason `router-balanced` looks lower than `router-cost` at arm level in §3-2 is
-arithmetic: rows recorded as zero sit in its denominator, and `router-cost` has none.
-Why the composition came out that way, and why the Grok slices ranked as they did, is
-not something this page addresses.
-
-### 3-4 · Experiment 12 → 13, where the balanced composition turned over
-
-| | 12 | 13 |
-|---|---|---|
-| `router-balanced` backends | Grok 82.61% · `gpt-5.4` 13.04% · `gpt-5.5` 4.35% | `gpt-5.6-sol` 83.33% · `gpt-5.6-terra` 16.67% |
-| Grok share of the arm | 82.61% | **0.00%** |
-| `router-balanced` recorded ratio | 81.32% | **0.00%** |
-| Whole run | 42.66% | 23.02% |
-| *(control)* `router-cost` backends | Grok 100.00% | Grok 100.00% |
-| *(control)* `router-cost` recorded ratio | 96.47% | 97.01% |
-
-**The two moved together.** Grok disappeared from the balanced arm's composition and
-that arm's recorded ratio went to zero in the same interval, while `router-cost` — whose
-composition did not change — did not move.
-
-That is the whole claim. This page does not say one caused the other, does not rule out
-a third factor, and does not decide whether the zero in the right-hand column is a
-non-reuse or a non-report. The two runs are also eight days apart, and the traces do
-not say whether that matters.
-
-### 3-5 · Within the three repeats
-
-Dispatch is task-major, then repeat, then arm (`run_plan.py:912`), so the second
-request for a prompt always goes out after the first. Aggregating `router-cost`, whose
-rows are 100% Grok in all three runs:
-
-| Experiment | Repeat 1 | Repeat 2 | Repeat 3 |
-|---|---|---|---|
-| 11 (VOID) | 83.64% | 95.67% | **100.00%** |
-| 12 | 89.61% | 100.00% | **100.00%** |
-| 13 | 90.79% | 100.00% | **100.00%** |
-
-![Grouped bars, one group per run and one bar per repeat, on a 0-100% axis. Experiment 11 (VOID) reads 83.64, 95.67, 100.00. Experiment 12 reads 89.61, 100.00, 100.00. Experiment 13 reads 90.79, 100.00, 100.00. All three runs step up in the same shape and none falls back.](/foundry-cost-aware-model-routing/assets/prompt-cache/repeat-progression.en.svg)
-
-*The same three rows as the table above, drawn from zero rather than zoomed into
-an 80-100% window, so the step is not exaggerated. Repeat 1 is not a cold
-baseline — the warning at the end of this section belongs with the picture.*
-
-No task moved the other way:
-
-| Experiment | Tasks compared | repeat 2 > repeat 1 | repeat 2 = repeat 1 | repeat 2 < repeat 1 |
-|---|---|---|---|---|
-| 11 (VOID) | 22 | 11 | 11 | **0** |
-| 12 | 23 | 10 | 13 | **0** |
-| 13 | 23 | 10 | 13 | **0** |
-
-Only repeats recorded with HTTP 200 enter these counts, so a task appears here only if
-both repeat 1 and repeat 2 have one. Experiment 11 drops `toll-schedule` (repeat 1) and
-`dedupe-stable` (repeat 2); experiment 13 drops `align-frames` (repeat 1); experiment
-12's `toll-schedule` timed out on all three repeats and is absent from the arm
-entirely. Every dropped repeat is an HTTP 408 carrying `input = 0` (§1). The table
-below and §3-1 count the same way.
-
-At cell level: among task × arm combinations that resolved to the Grok backend, the
-count whose repeats 2 and 3 recorded `cached == input` — the whole prompt logged as
-cached:
-
-| Experiment | Whole prompt cached at repeats 2 · 3 | Combinations |
-|---|---|---|
-| 11 (VOID) | **40** | 43 |
-| 12 | **41** | 42 |
-| 13 | **24** | 24 |
-
-The count admits a combination when every repeat it recorded among 2 · 3 has
-`cached == input`. Four combinations recorded only one of the two — three in
-experiment 11, one in experiment 12 — and three of those four met the condition on the
-repeat they did record. Requiring both repeats to be present gives 38 · 40 · 24.
-
-!!! warning "Repeat 1 is not a cold baseline"
-    In all three runs the **first paid call of the run** — `span-gaps · router-cost ·
-    repeat 1` — already recorded `cached = 149 / input = 155`. Nothing preceded it
-    inside the run, so that value is not produced by anything on this page.
-    Experiments 11 and 12 further agree on the `cached` value in 266 of their 275
-    common cells.
-
-    So the rise from repeat 1 to repeats 2 · 3 is measured **on top of an already
-    non-empty state**, and the traces do not say what put it there. Read the table
-    above as "repeats 2 and 3 recorded more than repeat 1," not as "the cache warmed
-    up." The scope conditions in §6 — four system prompts shared across 24 tasks,
-    143–359 input tokens per cell — belong with any citation of this section for the
-    same reason.
-
-## 4 · Three things this cannot settle
-
-1. **Whether caching worked on the gpt-family rows.** Their `0` is unreadable per §2,
-   and the sealed snapshot holds nothing that would decide it. **Not determinable.**
-2. **Where the cache at the start of each run came from.** Every run's first cell was
-   already non-empty and the traces carry no information identifying the source.
-   **Not determinable.**
-3. **Causation anywhere on this page.** §3-4 records that two quantities moved
-   together. Which one moved which, or whether something else moved both, is outside
-   what a re-read of these traces can reach.
-
-Three further limits worth stating:
-
-- **The routing decision itself is not exposed** in the response or the trace, so why
-  the router picked a given backend is unknown.
-- The stability in §3-1 is an observation about three runs and not a guarantee about
-  future ones.
-- No cost claim is made here, because one of experiment 11's void findings was a
-  missing cached rate in the rate card, and cached-rate lineage was not re-checked for
-  this page.
-
-!!! abstract "Framing"
-    None of this says the Model Router is bad for caching, and none of the figures
-    above would support that. Distributing requests across backends and reusing a
-    prefix on one backend serve different ends; **they are a trade-off, not a defect.**
-    In fact, with the backend held fixed the spreading arm was not the lower one
-    (§3-3), and repeated requests for the same prompt went to the same backend (§3-1).
-
-    The precise answer to "is a cache hit guaranteed" is still **no, it is not
-    guaranteed.** What this page adds is the next sentence: in these three runs over 24
-    coding tasks in one tenant, no repeated request changed backend, cells that
-    resolved to Grok logged the whole prompt as cached from repeat 2, and the
-    gpt-family zeros remain unread.
-
-## 5 · No cache-hint mechanism in this repository
-
-The repository was searched file by file — no web lookup. **Nothing in an outgoing
-request is set as a cache key, a session hint, or a backend-affinity signal.** Cached
-tokens are only ever *read back* from the response.
-
-There are exactly two egress sites, both in `src/router/foundry_live.py`:
-
-1. **OpenAI-compatible chat completions** (`:591–598`) — the Model Router and gpt-5.x
-   path. The complete kwargs list is `model` · `messages` · `max_completion_tokens`,
-   plus `temperature` only when it is not `None`.
-2. **Azure AI Model Inference** (`_complete_foundry`, `:611–616`) — the partner path.
-   `model` · `messages` · `max_tokens`, and nothing else.
-
-No `prompt_cache_key`, `user`, `safety_identifier`, `seed`, `metadata`, `store`,
-`extra_headers`, or `extra_body`. No `default_headers` on either client constructor
-(`AzureOpenAI` `:640–653`, `ChatCompletionsClient` `:685–701`). Messages are built as
-plain `{"role", "content"}` dicts with no cache-bucket prefix. A repository-wide search
-for `extra_headers`, `default_headers`, `extra_body`, `x-ms-`, `x-request-id`,
-`request_id`, `correlation_id`, `session_id`, `affinity` and `sticky` returns nothing
-(the single `sticky` is CSS).
-
-The repository pins this absence itself:
-`tests/test_run_plan_field_readers.py:371–376` asserts that `seed` never appears in
-`foundry_live.py`'s source, and the plan's `seed.random_seed` is registered as a
-reader-less field that enters `plan_hash` and no model API.
-
-**The one mention of `prompt_cache_key` is documentation, not implementation.**
-[Core concepts](concept.md) lists `prompt_cache_key` bucketing under the Govern layer as
-design intent. There is no dependency for it in `pyproject.toml`, no bucketing code, and
-no call site. That page now states the gap directly; this section is the evidence behind
-it.
-
-The dispatch order in §3-5 is documented only as a determinism property
-(`run_plan.py:912`: `"task-major, then repeat, then arm; deterministic"`). Nothing in
-the code or its comments presents it as a cache optimisation, so the repeat pattern is
-an observation derived from that order, not the result of a design aimed at caching.
-
-## 6 · Scope
-
-Everything above is bounded by this population, and no wider:
-
-- **24 coding tasks** from `benchmarks/original-coding/tasks.jsonl` — Python 3.12
-  implement/fix exercises, `source: original` · `license: MIT` ·
-  `contamination_risk: low`, across five types and three difficulty levels.
-- **Four distinct system prompts, shared across the 24 tasks** (11 · 5 · 4 · 4).
-- **143–359 input tokens per cell** — short prompts.
-- **4 arms × 3 repeats = 288 cells per run**, over **3 runs**, in a **single tenant**
-  and a **single region**, observed on 2026-08-06 (two runs) and 2026-08-14 (one).
-- **Re-read on 2026-08-19** — thirteen days after the first two runs and five days
-  after the third. The traces were sealed before that date.
-- **The two charts** are generated from those same sealed traces by
-  `scripts/build_prompt_cache_charts.py`, which prints every figure it draws so they
-  can be checked against the tables here. What they render is the tracked
-  aggregate [`docs/assets/prompt-cache/published.json`](/foundry-cost-aware-model-routing/assets/prompt-cache/published.json)
-  — integer token sums only, no prompt or response text.
-
-`evidence_tier = directional`. Every ratio above is a value **recorded in these 24
-tasks, this tenant and these three executions** — not an estimate of a cache hit rate
-in general. Short prompts and system prompts shared between tasks are conditions that
-bear directly on what a cache record looks like, so they travel with any citation of
-this page.
-
-The narrative record of the runs themselves is in the lab notebook —
-[Experiment 11 · preregistration VOID](../lab-notebook/11-router-modes-void.md) ·
-[Experiment 12 · Routing-mode paid measured re-run](../lab-notebook/12-router-modes-measured.md) ·
-[Experiment 13 · router three modes · run 3](../lab-notebook/13-router-modes-rate-card-gap.md).
+# Does the same model mean a prompt cache hit? { #prompt-cache-observed-in-the-sealed-runs }
+
+We saw **no backend switches in 212 groups of requests** to Model Router.
+But a model name can’t tell us whether the model reused a prompt. And a zero
+in our cache log can mean either “nothing reused” or “nothing reported.”
+
+The first request of each run is a good example. We asked `model-router-cost`
+to write `span_gaps`, a Python function that turns `[2, 5, 9]` into `[3, 4]`.
+`grok-4-1-fast-reasoning` answered. **149 of 155 input tokens were already
+marked as cached** before we had repeated anything in that run.
+
+## 1. What we measured { #1-what-this-is }
+
+On **August 19, 2026**, we went back to the sealed `traces.jsonl` files from three paid
+Foundry runs. We sent **no new requests**. This is a **post-hoc observation**:
+none of the preregistrations predicted or tested caching. It changes none of the
+[published routing results](routing-measured-results.md).
+
+| Strategy | Requested deployment | Backends in HTTP 200 responses across the three runs | Rows |
+| --- | --- | --- | ---: |
+| `router-cost` | `model-router-cost` | `grok-4-1-fast-reasoning` only | 208 |
+| `router-balanced` | `model-router` | Grok, `gpt-5.4`, `gpt-5.5`, `gpt-5.6-sol`, `gpt-5.6-terra` | 209 |
+| `router-quality` | `model-router-quality` | `gpt-5`, `gpt-5.5`, `gpt-5.6-sol` | 212 |
+| `direct-premium` | `gpt-5.6-sol` | `gpt-5.6-sol` without a router | 216 |
+
+Each run had 24 tasks × 4 strategies × 3 repeats = 288 attempts, one trace row
+per attempt. We used **845 of 864 rows**. The other 19 were HTTP 408 timeouts
+with zero input tokens. We included HTTP 200 replies even when there was no
+code to grade, because the question here is about token reporting.
+
+[Experiment 11 (VOID)](../lab-notebook/11-router-modes-void.md) failed on two
+independent grounds: Quality’s grading coverage was 79.2%, below 90%, and 43.4%
+of cells were unpriced. We can read its token counters without reinstating
+the comparison. [Experiment 12](../lab-notebook/12-router-modes-measured.md)
+fixed both problems. [Experiment 13](../lab-notebook/13-router-modes-rate-card-gap.md)
+raised the read timeout and left 12 Balanced replies unpriced.
+
+## 2. What a zero can hide { #2-read-this-before-any-table-below }
+
+All **321 Grok rows** recorded a positive cached-token count. All **524 GPT
+rows** recorded zero. That split is real in the logs, but it doesn’t establish
+that one family caches prompts and the other doesn’t.
+
+Our collector writes `0` both when the API returns `cached_tokens: 0` and when
+the field is **absent**. Every `0.00%` below is a recorded value, not proof of a
+cache miss. The original usage payloads weren’t saved, so we can’t separate the
+two cases now.
+
+??? note "How the collector handles missing fields"
+
+    All three runs have a non-null `tokens.cached` in 288/288 trace rows. In
+    [the adapter](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/src/router/foundry_live.py#L944-L956),
+    `_usage_from_response` reads `usage.prompt_tokens_details.cached_tokens`
+    through `_nested_usage_field`, which defaults to `0.0`, and caps the count
+    at the number of input tokens.
+
+    The local `raw_outputs/outputs.jsonl` retains `content`, `model`,
+    `output_sha256`, `pass`, `repeat_idx` and `task_id`, not the original
+    `usage` object. Even with that file, we couldn’t recover field presence.
+
+## 3. What changed between requests? { #3-what-the-traces-show }
+
+### 3-1. Same task, same backend within a run { #3-1-the-backend-did-not-change-between-repeats }
+
+For each run, task and router strategy, we compared `pricing.resolved_model`
+across the replies we received. The direct deployment isn’t part of this check.
+
+| Run | Cost | Balanced | Quality | Groups that switched |
+| --- | ---: | ---: | ---: | ---: |
+| 11 (VOID) | 24/24 same | 23/23 same | 24/24 same | 0 |
+| 12 | 23/23 same | 23/23 same | 23/23 same | 0 |
+| 13 | 24/24 same | 24/24 same | 24/24 same | 0 |
+
+Of 216 planned groups, four had no successful replies. Of the other **212**,
+**206** had all three replies. Six had fewer: three in 11 (VOID), two in 12,
+one in 13. Counting only complete groups still gives **zero switches**.
+This check uses names, so missing cache fields can’t change it.
+
+### 3-2. Recorded share of input tokens { #3-2-recorded-cache-ratio-per-arm }
+
+For each group of HTTP 200 rows, we divide **the sum of cached tokens by the
+sum of input tokens**. It’s not an average of row percentages or a percentage of
+requests that hit a cache. In [experiment 12’s published data](/foundry-cost-aware-model-routing/assets/03d/published.json),
+for example, `result.cache` gives **24,631 / 57,742 = 42.66%**.
+
+| Strategy | 11 (VOID) | 12 | 13 |
+| --- | ---: | ---: | ---: |
+| Cost | 93.11% | 96.47% | 97.01% |
+| Balanced | 81.23% | 81.32% | 0.00% |
+| Quality | 0.00% | 0.00% | 0.00% |
+| Direct premium | 0.00% | 0.00% | 0.00% |
+| Whole run | 41.24% | 42.66% | 23.02% |
+| Input tokens from rows recording zero cached tokens | 57.01% | 56.33% | 76.27% |
+
+In every run, **more than half the denominator** comes from rows with the
+ambiguous zero. To compare Cost and Balanced, we tried holding the backend fixed.
+
+### 3-3. The comparison reverses on Grok alone { #3-3-holding-the-backend-fixed }
+
+In experiment 12, Balanced looks lower than Cost overall: 81.32% versus 96.47%.
+Keep only replies from **the same Grok model** and Balanced is higher:
+**99.10% versus 96.47%**. The GPT rows added input tokens to the Balanced
+denominator without adding any recorded cached tokens.
+
+<figure markdown="span">
+  ![Grok only: Cost and Balanced recorded 93.11% and 99.41% in experiment 11 (VOID), then 96.47% and 99.10% in experiment 12.](/foundry-cost-aware-model-routing/assets/prompt-cache/backend-fixed.en.svg)
+  <figcaption>Balanced recorded the higher fraction in both runs with Grok replies in both modes. Experiment 13 has no Balanced bar because none of its Balanced replies came from Grok.</figcaption>
+</figure>
+
+??? note "Backend counts and the token sums behind the chart"
+
+    | Run | Grok rows with a positive count | Cached / input on Grok | GPT rows recording zero |
+    | --- | ---: | ---: | ---: |
+    | 11 (VOID) | 125/125 | 95.93% | 156 |
+    | 12 | 125/125 | 97.68% | 152 |
+    | 13 | 71/71 | 97.01% | 216 |
+
+    | Run | Strategy | Grok share of replies | Cached / input on Grok |
+    | --- | --- | ---: | ---: |
+    | 11 (VOID) | Cost | 69/69 (100%) | 12,980 / 13,941 (93.11%) |
+    | 11 (VOID) | Balanced | 56/68 (82.35%) | 11,220 / 11,287 (99.41%) |
+    | 12 | Cost | 68/68 (100%) | 13,185 / 13,667 (96.47%) |
+    | 12 | Balanced | 57/69 (82.61%) | 11,446 / 11,550 (99.10%) |
+    | 13 | Cost | 71/71 (100%) | 14,005 / 14,436 (97.01%) |
+
+    In 11 (VOID), `gpt-5.4` and `gpt-5.5` accounted for the remaining 13.24%
+    and 4.41% of Balanced replies. Both recorded 0.00%.
+
+### 3-4. Eight days later, Balanced used different models { #3-4-experiment-12-13-where-the-balanced-composition-turned-over }
+
+| Balanced replies | Experiment 12 | Experiment 13 |
+| --- | ---: | ---: |
+| `grok-4-1-fast-reasoning` | 82.61% | None |
+| `gpt-5.4` and `gpt-5.5` | 13.04% and 4.35% | None |
+| `gpt-5.6-sol` and `gpt-5.6-terra` | None | 83.33% and 16.67% |
+| Recorded cached / input | **81.32%** | **0.00%** |
+
+Cost stayed entirely on Grok and moved only from 96.47% to 97.01%. In Balanced,
+the model mix and the recorded ratio changed together. The traces can’t tell us
+whether reuse changed, reporting changed or another factor affected both.
+
+### 3-5. Even the first request logged cached tokens { #3-5-within-the-three-repeats }
+
+We sent requests in fixed order: task, then repeat, then strategy. For Cost,
+all replies in every run came from Grok. Here’s the recorded fraction by repeat.
+
+| Run | Repeat 1 | Repeat 2 | Repeat 3 |
+| --- | ---: | ---: | ---: |
+| 11 (VOID) | 83.64% | 95.67% | 100.00% |
+| 12 | 89.61% | 100.00% | 100.00% |
+| 13 | 90.79% | 100.00% | 100.00% |
+
+<figure markdown="span">
+  ![In Cost mode the third repeat reached 100% recorded cached input in all three runs, starting above 83% on repeat one.](/foundry-cost-aware-model-routing/assets/prompt-cache/repeat-progression.en.svg)
+  <figcaption>Later requests recorded more cached input. Even the first call had 149 of 155 tokens marked cached, so this isn’t a measurement of warming an empty cache.</figcaption>
+</figure>
+
+??? note "Which tasks and repeats count?"
+
+    Compare repeat 2 with repeat 1 only when both Cost calls returned HTTP 200.
+    No task’s recorded fraction went down.
+
+    | Run | Tasks compared | Higher | Same | Lower |
+    | --- | ---: | ---: | ---: | ---: |
+    | 11 (VOID) | 22 | 11 | 11 | 0 |
+    | 12 | 23 | 10 | 13 | 0 |
+    | 13 | 23 | 10 | 13 | 0 |
+
+    Timeouts excluded `toll-schedule` (repeat 1) and `dedupe-stable` (repeat 2)
+    in 11 (VOID), `toll-schedule` (all three) in 12 and `align-frames`
+    (repeat 1) in 13.
+
+    Across **both** router modes that used Grok, we also counted task–strategy
+    pairs with `cached == input` on every available reply from repeats 2 and 3.
+
+    | Run | At least one later reply available | Both later replies required |
+    | --- | ---: | ---: |
+    | 11 (VOID) | 40/43 | 38/40 |
+    | 12 | 41/42 | 40/41 |
+    | 13 | 24/24 | 24/24 |
+
+    Four pairs had only one of those two replies; three of the four met the
+    condition. The first two runs also recorded identical `cached` counts on
+    266 of 275 cells they had in common. The traces don’t explain the overlap.
+
+## 4. What to record before relying on a discount { #4-three-things-this-cannot-settle }
+
+Keep the requested deployment, returned model, input count and whether the
+provider **supplied** a cache count. Record a missing field separately from zero.
+For a warm-up test, establish a cold starting state first. For a price comparison,
+verify the cached-input rate for the backend that actually answered.
+
+We didn’t establish that starting state or recheck the rates for this analysis.
+These observations say nothing about a guaranteed discount, why the router chose
+a backend, or whether routing helps or hurts caching.
+
+## 5. Did the client ask for the same backend? { #5-no-cache-hint-mechanism-in-this-repository }
+
+No. The client reads cache counts from the reply. It sends no `prompt_cache_key`,
+session hint or backend preference. The fixed request order makes the sequence
+repeatable; it isn’t a cache control. See [core concepts](concept.md).
+
+??? note "Check the outbound requests"
+
+    The [two request paths](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/src/router/foundry_live.py#L587-L622)
+    use plain role and content messages, without a cache prefix.
+
+    - OpenAI-compatible chat completions: `model`, `messages`, `max_completion_tokens`,
+      plus `temperature` only if supplied. These runs used the service default.
+    - Azure AI Model Inference for partner deployments: `model`, `messages`, `max_tokens`.
+
+    Neither path adds `user`, `safety_identifier`, `metadata`, `store`,
+    `extra_headers`, `extra_body` or custom `default_headers`.
+    [The request test](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/tests/test_run_plan_field_readers.py#L371-L387)
+    checks that `seed.random_seed` affects `plan_hash` but never reaches the model API.
+
+## 6. Scope and offline checks { #6-scope }
+
+The [24 original tasks](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/tasks.jsonl)
+cover five Python 3.12 task types and three difficulty levels (MIT, low assessed
+contamination risk). They shared just **four system prompts** across 11, 5, 4
+and 4 tasks. Inputs were short: **143–359 tokens** per successful request.
+
+One tenant, one region, two runs on August 6 and one on August 14, 2026. The
+re-read came 13 and five days later respectively. `measured=true` describes
+the source calls; `evidence_tier=directional` describes the limits of this sample.
+The ratios matched `summary.json` to four decimals: **41.2378%** for 11 (VOID),
+**42.6570%** for 12 and **23.0228%** for 13.
+
+The [chart data](/foundry-cost-aware-model-routing/assets/prompt-cache/published.json)
+provides integer aggregates, run IDs and trace hashes, not prompts or answers.
+The following check compares both charts and their values with the published
+files offline. Recomputing the aggregates from scratch requires the local sealed traces.
+
+```bash
+python -m pytest -q tests/test_build_prompt_cache_charts.py
+```
+
+To regenerate the four localized SVGs from the public data and print the values,
+use `python scripts/build_prompt_cache_charts.py --charts-only` in a clean checkout.

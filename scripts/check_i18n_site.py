@@ -21,6 +21,8 @@ Contract enforced (all hard):
   * Redirects — every legacy URL in the inventory (``story-arc-en``) resolves to
     its canonical target.
   * Internal links — every local ``<a href>`` resolves inside the site.
+  * Reader paths — links into the demo keep the article language and each
+    experiment board lists every numbered note in its language exactly once.
   * Anchors — every same-page ``#fragment`` link resolves to a real id.
   * Canonical / hreflang — each content page self-canonicalises (absolute URL
     with the repository project prefix); translated pairs carry reciprocal
@@ -51,7 +53,7 @@ import json
 import re
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MKDOCS_YML = REPO_ROOT / "mkdocs.yml"
@@ -382,6 +384,39 @@ def check_internal_links(site: Path) -> list[str]:
             if not _link_exists(dest):
                 where = html_path.relative_to(site).as_posix()
                 out.append("link: " + where + " -> " + href + " does not resolve")
+    return out
+
+
+def check_reader_paths(site: Path) -> list[str]:
+    """Check reading links separately from the theme's navigation and alternates."""
+    root = _site_url().rstrip("/") + "/"
+    out: list[str] = []
+    for key, path in _iter_pages(site):
+        if key in DEMO_PAGES or key in REDIRECT_PAGES:
+            continue
+        is_ko, relative = _norm(key)
+        page_url = root + (key + "/" if key else "")
+        notes: list[str] = []
+        for article in ARTICLE_RE.findall(path.read_text(encoding="utf-8")):
+            for href in HREF_RE.findall(LANG_SELECT_RE.sub("", article)):
+                # Absolute github.io links are local too, even with ?run=1 or ?view=measured.
+                url = urljoin(page_url, href)
+                if not url.startswith(root):
+                    continue
+                target = urlparse(url[len(root):]).path.removesuffix("index.html").rstrip("/")
+                if target in DEMO_PAGES and _norm(target)[0] != is_ko:
+                    out.append(f"demo link: {key or '<root>'} -> {href} changes language")
+                if relative == "lab-notebook" and re.fullmatch(
+                    r"(?:ko/)?lab-notebook/[0-9]{2}-[^/]+", target
+                ):
+                    notes.append(target)
+        if relative == "lab-notebook":
+            expected = sorted(
+                note.parent.relative_to(site).as_posix()
+                for note in path.parent.glob("[0-9][0-9]-*/index.html")
+            )
+            if not expected or sorted(notes) != expected:
+                out.append(f"board: {key} must link to each of its {len(expected)} notes once")
     return out
 
 
@@ -748,6 +783,7 @@ CHECKS = [
     ("locale-pairs", check_locale_pairs),
     ("redirects", check_redirects),
     ("internal-links", check_internal_links),
+    ("reader-paths", check_reader_paths),
     ("anchors", check_anchors),
     ("cross-anchors", check_cross_page_anchors),
     ("canonical/hreflang", check_canonical_hreflang),

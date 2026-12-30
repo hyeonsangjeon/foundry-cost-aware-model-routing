@@ -1,136 +1,89 @@
-# Experiment configuration (YAML)
+# Test a routing rule with YAML
 
-A **named experiment** is a small YAML file that pins the workload, the offline
-signals (fixture or synthetic), the pricing, and the policy, and adds an `expect`
-**reproducibility criteria** on top. Run one and it re-derives the before/after between
-the **premium-on-every-task baseline** and routing and **fails loudly** if the offline projection drops below the
-contracted floor.
+Try the same six tasks two ways: compare all candidates, or stop at the first one that passes. After [installing the CLI](install.md), run these examples from the repository root. They use saved checks and illustrative prices, not model calls.
 
-The repository's "install it and it just runs" promise is checked by the expect
-block: the command exits non-zero when the projection falls outside the declared
-limits.
-
-The files live in the `experiments/` directory.
-
-!!! tip "Want to see it visually first — the Experiment Atlas"
-    To see at a glance **which model** each experiment uses to do **what**, and in
-    **which way** — sequential escalation, parallel fan-out, or a single call — as
-    animated SVGs, see the **[Experiment Atlas](experiment-atlas.md)**. It also includes
-    a walkthrough of the real Azure Model Router setup (keyless Entra).
-
-## Minimal example
-
-The labels below are the English rendering of the current
-[`experiments/hero.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/experiments/hero.yaml)
-fields; the schema and values match the file.
-
-```yaml title="Equivalent English example"
-name: hero
-title: "Keep a 100% pass rate while reducing cost"
-summary: >-
-  Route 100 synthetic-workload items by trying the cheapest model that can pass
-  and escalating only after a failure. Compare with the premium-on-every-task
-  baseline. These figures are offline projections over fixed synthetic data and
-  illustrative prices, not measured call costs.
-
-dataset:
-  workload: samples/telemetry/mixed-coding-workload.sample.jsonl
-  signals: null        # null + synth:true → deterministic offline signals
-  synth: true
-
-policy: null           # null → bundled seed policy
-pricing: null          # null → bundled illustrative pricing (measured=false)
-
-spotlight: auto        # auto | <task_id> | none
-
-expect:
-  min_coverage: 1.0    # routing must keep the task pass rate at 100%
-  min_delta_pct: 0.20  # …while cutting the premium baseline by at least 20%
-  min_tasks: 100
+```bash
+cost-router experiment run ensemble
+cost-router experiment run adaptive
 ```
 
-!!! tip "The fan-out threshold — `budget:` (optional)"
-    An experiment can tune the router's fan-out threshold. Raise
-    `compare_min_value` and any task worth less than that goes down a **single path
-    (ordered)**, reducing the cost of extra candidate calls —
-    [experiment 06](../lab-notebook/06-fanout-dial.md) uses this threshold.
+## Check what changed
 
-    ```yaml
-    budget:
-      compare_min_value: 1.1      # above every task's value (max 1.0) → no fan-out at all
-      min_compare_candidates: 2   # need at least 2 candidates to go to compare
-    ```
+Both examples should show `reproducibility  PASS`, six tasks and a 100% pass rate. Both select `swift-coder` on `t-0032`, but for different reasons.
 
-!!! tip "The live measurement adapter — Azure AI Foundry Model Router (optional)"
-    The `single_call` arm — one comparison strategy evaluated against the same workload
-    under the same measurement plan — is an offline proxy for single-call routing.
-    To use the **decisions** of a real Foundry Model Router, give the dependency-free gate
-    adapter
-    `router.foundry_router.FoundryModelRouter` the environment variables below plus
-    an injected `client` callable (with no configuration the adapter is inactive and
-    the offline proxy stands in). Even with live decisions plugged in, cost and
-    pass rate remain offline projections (`measured = false`) — only the model
-    **selection** is live. See [experiment 07](../lab-notebook/07-model-router.md).
+| Example | What happens on `t-0032` |
+| --- | --- |
+| `ensemble` | Scores all three candidates. `swift-coder` and `balanced-pro` both pass. Policy order breaks the tie (`tie-broken`). |
+| `adaptive` | `mini-fast` fails the compile and test checks. `swift-coder` passes, so the router stops (`escalated`). |
 
-    | Environment variable | Meaning |
-    | --- | --- |
-    | `AZURE_AI_FOUNDRY_ENDPOINT` | Foundry endpoint (or `AZURE_OPENAI_ENDPOINT`) |
-    | `AZURE_AI_FOUNDRY_MODEL_ROUTER` | Model Router deployment name (or `AZURE_MODEL_ROUTER_DEPLOYMENT`) |
-    | `AZURE_AI_FOUNDRY_API_KEY` | API key (or `AZURE_OPENAI_API_KEY`) |
+The $0.13 in both summaries counts **only the selected models**. Add `--json` and look at `summary.fanout`: all 20 attempts across the six tasks in `ensemble` would cost about $0.50, or 3.74 times the selected-model cost. `adaptive` makes no parallel comparisons. That does not make sequential retries free.
 
-## Field reference
+## Change one threshold
+
+Save this as `one-at-a-time.yaml` in the repository root. The `signals` file supplies checks for six of the 100 workload rows.
+
+```yaml
+name: one-at-a-time
+dataset:
+  workload: samples/telemetry/mixed-coding-workload.sample.jsonl
+  signals: samples/responses/ensemble-fanout-signals.sample.json
+  synth: false
+budget:
+  compare_min_value: 1.1
+  min_compare_candidates: 2
+spotlight: t-0032
+expect:
+  min_tasks: 6
+  min_coverage: 1.0
+  min_delta_pct: 0.40
+  max_tax_ratio: 0.01
+```
+
+```bash
+cost-router experiment run ./one-at-a-time.yaml
+```
+
+The router compares candidates only when there are at least two **and** the task value meets the threshold. Values range from 0 to 1, so `1.1` forces ordered attempts. This `budget` controls **how to select**, not dollars.
+
+Now change just `compare_min_value` to `0`. Run the same command. Expect `FAIL`: the parallel cost ratio now exceeds `max_tax_ratio`. The command exits with code `1`. An `expect` failure flags the experiment; it does not retry a task.
+
+**Next:** [See the effect of intermediate thresholds](../lab-notebook/06-fanout-dial.md) or choose another example from the [experiment board](../lab-notebook/index.md).
+
+## YAML reference
+
+Use absolute paths or paths relative to the repository root, not the YAML file. `cost-router experiment list` finds files under `experiments/`. Run by filename without the extension, or pass a path as above.
 
 | Field | Meaning |
 | --- | --- |
-| `name` | Experiment name (defaults to the file stem) |
-| `title` / `summary` | Human-readable title/description |
-| `dataset.workload` | Workload JSONL path (empty → bundled sample) |
-| `dataset.signals` | Offline signals JSON path, or `null` to synthesize |
-| `dataset.synth` | If `true`, synthesize the signals deterministically |
-| `policy` | Policy YAML path (empty → bundled seed) |
-| `pricing` | Pricing YAML path (empty → bundled illustrative pricing) |
-| `budget.compare_min_value` | (optional) Fan-out threshold — compare (fan out) only when a task's value is at or above this. Higher → fewer extra candidate calls (see `adaptive.yaml`) |
-| `budget.min_compare_candidates` | (optional) Minimum candidates required to go to compare |
-| `spotlight` | `auto`, a specific `task_id`, or `none` |
-| `expect.min_coverage` | Must hold the pass rate at or above this value (the field is named `coverage` in the contract) |
-| `expect.min_delta_pct` | Must lower the premium-baseline bill by at least this fraction |
-| `expect.max_delta_pct` | (optional) **Ceiling** — savings must not exceed this fraction (blocks implausibly large savings; see `limits.yaml`) |
-| `expect.max_tax_ratio` | (optional) **Extra-call ratio ceiling** — the fan-out cost/winner ratio must not exceed this (see `adaptive.yaml`) |
-| `expect.min_escalation_gain` | (optional) **Escalation-gain floor** — the observe-then-escalate pass rate minus the `single_call` arm's pass rate must be at or above this (see `single-call.yaml`) |
-| `expect.min_tasks` | Must cover at least this many tasks |
+| `name`, `title`, `summary` | Name (defaults to the filename without its extension) and optional display text |
+| `dataset.workload` | Task JSONL. Omit for the bundled 100 rows. |
+| `dataset.signals` | JSON check results by task and candidate. Omit for the five example tasks. |
+| `dataset.synth` | `true` generates repeatable checks for every task and ignores `signals`. Setting `signals: null` alone does not enable this. |
+| `policy` | Candidate order by task class. Defaults to `COST_ROUTER_POLICY` if set, otherwise `src/policy/seed_policy.yaml`. |
+| `pricing` | Rate table, default `samples/pricing/illustrative.yaml`. Changing prices never turns a simulation into a measurement. |
+| `budget.compare_min_value` | Minimum task value for comparing all candidates (default `0.75`) |
+| `budget.min_compare_candidates` | Minimum candidate count (default `2`) |
+| `spotlight` | A task ID, `none` to hide it, or `auto` to show the passing task with the largest premium-to-selected cost ratio |
 
-Paths are written relative to the repository root, or as absolute paths.
+??? info "Set minimums and maximums under expect"
+    Fractions use `0.20` for 20%. The baseline always selects the most expensive candidate for each task.
 
-## representative task — highlight a representative task
+    | Key | Check |
+    | --- | --- |
+    | `min_tasks` | Minimum number of tasks evaluated |
+    | `min_coverage` | Minimum task pass rate |
+    | `min_delta_pct` | Minimum reduction in selected-model cost versus the baseline |
+    | `max_delta_pct` | Maximum permitted reduction, e.g. `0` in `limits.yaml` |
+    | `max_tax_ratio` | Maximum ratio of all candidate costs to selected costs for tasks compared in parallel. Zero when none are compared. |
+    | `min_escalation_gain` | Minimum pass-rate gain over choosing once (`single_call`). `0.30` means 30 percentage points. |
 
-The config field `spotlight` picks the representative task where cost-aware routing beats
-the premium baseline most visibly.
+    For the 100-task configuration, copy [`experiments/hero.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/experiments/hero.yaml) to `experiments/my-workload.yaml`, change `name` and the inputs, then run `cost-router experiment run my-workload`. `--json` shows each result under `checks`.
 
-- `auto` — among the accepted tasks, the one with the largest
-  **premium-baseline-to-routing cost ratio**
-- `<task_id>` — pin a specific task explicitly
-- `none` — disable the representative task
+??? info "Score one model choice per task"
+    [Experiment 07](../lab-notebook/07-model-router.md) picks one model up front using task difficulty. `cost-router foundry router --json` compares that rule with five saved examples. Despite `decisions=recorded`, the bundled choices, such as `premium-max` for `t-0003`, are illustrative, not evidence of what Azure Model Router chose.
 
-## What the reproducibility criteria do
+    A snapshot captured from Azure has `labels.captured_from=live`. Even then, if a choice is missing or not in the policy, the offline score uses the difficulty rule instead.
 
-After the replay, `run_experiment` checks:
+    For a custom integration, `router.foundry_router.FoundryModelRouter` needs an injected `client`, `AZURE_AI_FOUNDRY_ENDPOINT` and `AZURE_AI_FOUNDRY_MODEL_ROUTER` (aliases `AZURE_OPENAI_ENDPOINT` and `AZURE_MODEL_ROUTER_DEPLOYMENT`). For key authentication, the adapter reads `AZURE_AI_FOUNDRY_API_KEY` or `AZURE_OPENAI_API_KEY` from the environment.
 
-- `coverage ≥ min_coverage` (the pass rate against its floor)
-- `delta_pct ≥ min_delta_pct`
-- `delta_pct ≤ max_delta_pct` (only when set — a ceiling that blocks an implausibly large saving)
-- `tax_ratio ≤ max_tax_ratio` (only when set — the extra-call ratio ceiling)
-- `escalation_gain ≥ min_escalation_gain` (only when set — observe-then-escalate routing must beat the `single_call` arm on pass rate by at least this much)
-- `tasks ≥ min_tasks`
-
-If any one fails, `cost-router hero`/`experiment run` exits with a **non-zero code**.
-This prevents an "it still runs but the savings vanished" regression from passing.
-
-!!! tip "Make your own experiment"
-    ```bash
-    cp experiments/hero.yaml experiments/my-workload.yaml
-    # swap the workload/policy/pricing for your own
-    cost-router experiment run my-workload
-    ```
-    If you want measured numbers, copy `samples/pricing/illustrative.yaml` into
-    `your-tenant.yaml` (gitignored), put in your real rates, and point `pricing:` at
-    it.
+    A live client can incur charges. Replacing only the model choice still leaves the offline cost and pass rate at `measured=false`. For actual usage, [prepare a measured run](run-plan.md).

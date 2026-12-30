@@ -1,76 +1,51 @@
-# Workload inventory — what can be measured
+# Choose a workload
 
-This table lays out the **workloads (task sets)** the repository currently holds, whether
-each one **carries prompts and validation**, and which experiments run on it. The purpose is
-narrow: to pin down honestly **which experiments can be measured right now (`measured =
-true`) and which are still projection only (`measured = false`)**.
+Pick tasks that fit your question. To simulate a model choice you need task data and check results. To call a model you need prompts. To compare answer quality you also need a grader.
 
-## Current workloads
+## Check a file before using it
 
-| Workload | Tasks | Prompts? | Machine validation (`validation`)? | Experiments using it | Measurable? |
-| --- | --- | --- | --- | --- | --- |
-| `samples/telemetry/mixed-coding-workload.sample.jsonl` | 100 | ❌ none | ❌ none | 01 Try-cheap-first routing · 02 Curated · 05 Ensemble · 06 Fan-out threshold · 07 Single-call · limits · adaptive | ❌ **projection only** |
-| `samples/telemetry/curated-arena-live.sample.jsonl` | 5 | ▲ separate fixture | ❌ (human-facing `acceptance` strings) | 08 Four-way comparison (the `arena` command) · 09·10 live routing | ✅ **measured (09·10)** · pass rate ungraded |
-| `samples/prompts/curated-arena.sample.json` | 5 | ✅ `{title, prompt, acceptance}` | ❌ | prompt source for the four-way comparison/live runs above | — (prompt fixture) |
+With the [CLI installed](install.md), preview the five coding prompts from the repository root. This command sends nothing to Azure.
 
-### How to read it
+```bash
+cost-router measure catalog \
+  --workload samples/telemetry/curated-arena-live.sample.jsonl \
+  --candidates gpt-5.4-mini --pricing samples/pricing/foundry-5series.yaml --n 1
+```
 
-- **No prompts** = the task rows are just telemetry (`{task_id, class, difficulty, domain,
-  tokens}`), with no `system_prompt`/`user_prompt` to send to a model. So this workload
-  **can't call a real model** and can only *project* routing from offline signals
-  (`measured = false`).
-- **Human-facing `acceptance`** = the curated four-way comparison fixture has acceptance-criteria
-  sentences a person reads, not rules a machine uses to auto-decide pass/fail. Scoring
-  a measured pass rate needs **machine-readable `validation` rules** ([validation
-  rules](customize.md) · `router.validation`).
+Look for `tasks=5  graded=0  ungraded=5`. The `acceptance` text describes a good answer for a human reader. It is not an automatic check. `gpt-5.4-mini` is the candidate used for the estimate, not a model that answered.
 
-## So which experiments are measurable today?
+Change `--workload` to `samples/workloads/validated-smoke.example.jsonl`. Now `graded=3` means all three rows have a `validation` rule. No responses have been scored. The preview uses older settings and may print a notice about run plans.
 
-**The projection track (experiments 01–08) is still projection** — the 100-task telemetry
-above has no prompts, so it can only *project* routing from offline signals (`measured =
-false`). But **the measured track (experiments 09·10·11·12·13) has already been measured with
-`measured = true`.** Experiments 09 and 10 captured and sealed real Foundry routing on
-`curated-arena-live` (5 tasks) above. `curated-24` (24 tasks) — which carries prompts
-plus machine validation — is what experiments 11, 12 and 13 used for the paid 4-arm
-measurement, an **arm** being one comparison strategy evaluated against the same workload
-under the same measurement plan. Each of those runs measured 24 tasks × 4 arms × 3
-repeats = 288 planned cells. Experiment 11's **priced-cell total was $3.47** (excluding
-the 125 of 288 cells it withheld unpriced) and experiment 12's was **$3.27** with nothing
-withheld; the budget was $20 each. A priced-cell total sums only the cells a run could
-price and is not an Azure invoice total. Here is the current state of the measured workloads:
+**Next:** [Write your own prompts and rules](customize.md), or choose a file below to reproduce an [experiment from the board](../lab-notebook/index.md).
 
-| Measured workload | Size | `evidence_tier` | Target experiments | State |
-| --- | --- | --- | --- | --- |
-| `curated-24` | medium (24 tasks → 288 planned cells per run) | **`directional`** | 11 · 12 · 13 | ✅ **measured** (priced-cell totals: 11 $3.47 with 125 cells withheld · 12 $3.27 with none withheld · 13 $4.20 with 12 withheld; 11 is VOID — its quality arm missed the grading-coverage floor and 43.4% of its cells were unpriced) |
-| `hero-100-prompts` | 100 (proposed) | would be the first candidate for a stronger tier | 01 | ⛔ **proposed — the file does not exist in this repository** |
+## Which file should I use?
 
-!!! quote "Where the sample-size threshold comes from"
-    Microsoft's Model Router evaluation guide advises that **100 or more** workload prompts
-    are needed for a statistically reliable result, and that **fewer than 30** give only a
-    directional signal. That is why the 24-prompt `curated-24` is `evidence_tier =
-    directional`.
-    Source: <https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/model-router#evaluate-model-router-for-your-workload>
-    (accessed **2026-07-29**) · for the full rule, see
-    [Measurement protocol §3.4](measurement-protocol.md)
+| Goal | File | What it contains |
+| --- | --- | --- |
+| Simulate routing | `samples/telemetry/mixed-coding-workload.sample.jsonl` | 100 tasks with type, difficulty and token counts. No prompts. Experiments 01–07 use all or part of this set. |
+| Compare four strategies offline | `samples/prompts/curated-arena.sample.json` | Five problem descriptions for [experiment 08](../lab-notebook/08-arena.md). The display text is separate from the simulated checks. This is JSON, not a JSONL workload. |
+| Inspect past routing decisions | `samples/telemetry/curated-arena-live.sample.jsonl` | Five tasks with a `prompt` and human-readable `acceptance` criteria. Source prompts for experiments 09 and 10. |
+| Draft a prompt set | `samples/workloads/curated.template.jsonl` | Three examples of the task format, not benchmark results. |
+| Check the prompt format | `samples/workloads/validated-smoke.example.jsonl` | Three prompts with inline rules. The default run-plan template uses this file. |
+| Grade code | `benchmarks/original-coding/tasks.jsonl` | The 24 tasks called `curated-24` in experiments 11–13. A separate program grades the answers. |
 
-Because for these two workloads **the prompts are the experiment** (same pipeline, different
-prompts = a different experiment), the manifest seals a **workload fingerprint**
-(`workload_fingerprint`, SHA-256): if the prompts change, the gap view treats it as a
-different experiment. For the schema, validation rules, and swap points, see the
-[customization guide](customize.md); for a schema example, see
-`samples/workloads/curated.template.jsonl`. For any workload, **before** you run it,
-`cost-router measure catalog --workload <file>` previews the outgoing prompts, validation
-rules, candidates, and estimated cost with zero paid calls.
+For `curated-24`, the catalog reports `ungraded=24` because it counts only inline rules. The benchmark instead runs `benchmarks/original-coding/harness/grade.py`. A missing `validation` field alone does not tell you whether historical answers were graded.
 
-!!! note "Honesty boundary"
-    This table is the **current implemented state**. `curated-24` is approved and finalized,
-    so experiments 11, 12 and 13 ran as paid measurement (`measured = true`). Experiment 11
-    was judged **VOID**, but a void measurement is still a measurement. Experiments 09 and 10
-    are `measured = true` from live routing capture.
+## Match a workload to its results
 
-    `hero-100-prompts` is **a proposal, not a file**: no such workload exists in this
-    repository yet, so nothing can be measured against it and the projection track's
-    figures (experiments 01–08) remain `measured = false` projections. The tasks and
-    prompts of a measured workload are content design, so any such workload goes up **as a
-    draft and is finalized only after operator approval** — we do not fix the tasks after
-    seeing the results (the lesson of experiment 04).
+- **01–08:** offline estimates (`measured=false`). The [CLI](cli.md) reads saved checks for five tasks by default. `--synth` generates checks for all 100. The proposed `hero-100-prompts` file does not exist.
+- **09–10:** [experiment 09](../lab-notebook/09-live-routing-proof.md) sent five prompts to `model-router`. `gpt-5.4` answered three and `grok-4-1-fast-reasoning` answered two. [Experiment 10](../lab-notebook/10-measured-ledger.md) verified a saved four-way comparison without repeating the paid calls. Answers were not graded.
+- **11–13:** three paid Azure runs on the same 24 tasks. Each compared three routing modes with a direct call to `gpt-5.6-sol`, three times per task: 24 × 4 × 3 = **288 planned results** per run.
+
+??? info "Compare the three paid runs"
+    Each had a $20 budget. The totals use only results with a known price. Missing prices are not zero, and these totals are not invoices.
+
+    | Experiment | Priced total | Missing prices | Interpretation |
+    | --- | ---: | ---: | --- |
+    | [11](../lab-notebook/11-router-modes-void.md) | $3.47 | 125 | VOID. Quality mode's grading coverage was 79.2%, below 90%. Missing prices also invalidated the comparison. |
+    | [12](../lab-notebook/12-router-modes-measured.md) | $3.27 | 0 | No missing prices. 277 of 288 results could be graded. |
+    | [13](../lab-notebook/13-router-modes-rate-card-gap.md) | $4.20 | 12 | The rate card lacked `gpt-5.6-terra`. Balanced mode's cost is incomplete. |
+
+    A paid run can be `measured=true` and still be unsuitable for a savings claim. Twenty-four prompts give directional evidence only. [Microsoft's evaluation guidance](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/model-router#evaluate-model-router-for-your-workload) treats fewer than 30 prompts as directional and recommends at least 100 for more reliable comparisons. Repeats do not create new prompts.
+
+    Agree on the tasks before running them. Changing prompts changes the `workload_fingerprint`; compare like with like using the [measurement protocol](measurement-protocol.md).

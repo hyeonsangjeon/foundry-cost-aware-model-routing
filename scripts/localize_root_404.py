@@ -10,11 +10,9 @@ Korean 404 shell (Korean ``<title>``, nav, search and footer) at its root.
 
 There is no config knob for this in v1.3.x, so we repair it as an explicit
 post-build step (mirroring ``build_static_site.py`` / ``check_i18n_site.py``):
-reconstruct the English 404 from the already-built English home page — which
-carries the correct ``lang="en"``, English chrome and absolute asset paths — and
-swap its article body for an English "page not found" notice. The Korean 404
-under any ``/ko/`` path is unaffected (mkdocs does not emit one there; the root
-404 is the single not-found document).
+reconstruct the English 404 from the already-built English home page, anchor
+its relative assets and navigation at the project root, and replace its body.
+GitHub Pages uses this document for any missing URL, including ``/ko/`` paths.
 
 Usage: ``python scripts/localize_root_404.py <site-dir>``
 """
@@ -24,7 +22,7 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 CANONICAL_RE = re.compile(r'<link[^>]*\brel="canonical"[^>]*>', re.IGNORECASE)
 CANONICAL_HREF_RE = re.compile(
@@ -45,6 +43,7 @@ SECONDARY_NAV_MARKER = "md-nav--secondary"
 # also remove; retarget it to the id we give the 404 heading below.
 CONTENT_ID = "not-found-404"
 SKIP_HREF_RE = re.compile(r'href="#[^"]*"(\s+class="md-skip")', re.IGNORECASE)
+RELATIVE_URL_RE = re.compile(r'(\b(?:href|src)="|"(?:base|search)":\s*")([^"/#][^"]*)"')
 
 
 def _remove_balanced(html: str, tag: str, attr_substr: str) -> str:
@@ -101,15 +100,16 @@ def build_404(home_html: str) -> str:
 
     html = TITLE_RE.sub("<title>" + new_title + "</title>", home_html, count=1)
     # A 404 must not self-canonicalize to the home page.
-    html = CANONICAL_RE.sub("", html, count=1)
+    html = CANONICAL_RE.sub('<meta name="robots" content="noindex">', html, count=1)
+    html = re.sub(r'<link\b[^>]*\brel="(?:alternate|next)"[^>]*>', "", html)
 
     body = (
         f'\n<h1 id="{CONTENT_ID}">404 - Page not found</h1>\n'
-        "<p>This site has no page at that address. The page may have been renamed "
-        "or moved, or the link you followed may be incomplete.</p>\n"
-        f'<p><a href="{base}">Go to the home page</a> for the English manual and lab '
-        f'notebook, open <a href="{base}ko/">the Korean site</a>, or use the search '
-        "box above.</p>\n"
+        "<p>Try searching for a model or task above, or choose a starting point.</p>\n"
+        f'<p><a class="md-button md-button--primary" href="{base}lab-notebook/">'
+        f'Experiment board</a> <a class="md-button" href="{base}manual/install/">'
+        "Install and run</a></p>\n"
+        f'<p><a href="{base}">English home</a> or <a href="{base}ko/">Korean home</a></p>\n'
     )
     html, n = ARTICLE_RE.subn(r"\1" + body + r"\2", html, count=1)
     if n != 1:
@@ -121,7 +121,10 @@ def build_404(home_html: str) -> str:
     # retarget the skip link to the 404 heading, so no in-page anchor dangles.
     html = _remove_balanced(html, "nav", SECONDARY_NAV_MARKER)
     html = SKIP_HREF_RE.sub(r'href="#' + CONTENT_ID + r'"\1', html, count=1)
-    return html
+    # The browser resolves URLs against the missing path, not against 404.html.
+    # A <base> would also redirect the skip link away from this document.
+    html = RELATIVE_URL_RE.sub(lambda m: m[1] + urljoin(base, m[2]) + '"', html)
+    return html.replace('new URL(".",location)', f'new URL("{base}",location)')
 
 
 def main(argv: list[str]) -> int:

@@ -1,85 +1,57 @@
-# 실험노트 — 소개와 방법론
+---
+hide: [toc]
+description: 실험 13개를 Foundry 실측과 오프라인 예제로 나눠 사용한 모델, 선택 방식, 결과와 한계를 확인합니다.
+---
 
-이 실험노트는 저장소에서 실제로 돌린 실험의 **방법·수치·재현 절차**를 기록합니다. 랩 노트의
-목적은 마케팅 숫자가 아니라 누구나 같은 커맨드로 **같은 결과에 도달**하게 만드는 것입니다.
+# 전체 실험 13개 {#experiment-list}
 
-!!! tip "처음이라면 — [스토리 아크](story-arc.md)부터"
-    [스토리 아크 · 한눈에 보기](story-arc.md)는 실험 01–07을 3막으로 나눠 순서대로 설명합니다. 각 실험에서
-    무엇을 바꿨고 어떤 결과가 나왔으며 다음 실험이 어떤 질문에 답하는지 볼 수 있습니다.
-    [실험 08 네 방식 비교](08-arena.md)도 여기서 이어집니다. 이 페이지는 모든 실험이 함께 쓰는
-    **공통 방법론과 지표 정의**를 다룹니다.
+질문을 누르면 실험 노트가 열립니다. 숫자를 나란히 보려면
+[Foundry 실측 비교표](../manual/routing-measured-results.md)나 [오프라인 결과표](../manual/projection-results.md)를 보세요.
 
-## 공통 방법론
+<div class="lab-board" markdown>
+<fieldset class="run-filters">
+  <legend>근거별로 보기</legend>
+  <input type="radio" id="all" name="evidence" checked><label for="all">전체 <b>13</b></label>
+  <input type="radio" id="measured" name="evidence"><label for="measured">실측 <b>5</b></label>
+  <input type="radio" id="offline" name="evidence"><label for="offline">오프라인 <b>8</b></label>
+</fieldset>
 
-- **오프라인·결정론적(투영 트랙 01–08).** 네트워크·자격 증명·외부 호출이 없습니다. 합성
-  워크로드와 결정론적 신호로 매번 동일하게 재현됩니다.
-- **정직 라벨.** 투영 트랙(01–08)의 수치는 `labels.measured = false` — 합성 데이터에 대한
-  오프라인 투영입니다. 측정된 절감이 아닙니다. 실측 트랙(09–13)은 실제 Azure Foundry 호출로
-  `measured = true`입니다.
-- **자리표시자 모델.** `mini-fast`, `swift-coder`, `balanced-pro`, `deep-reasoner`,
-  `premium-max`는 모두 일반 자리표시자이며 특정 제품이 아닙니다.
-- **재현성 통과 기준.** 각 실험은 `expect` 하한을 두고 오프라인 투영이 그 아래로 떨어지면
-  실행이 실패합니다. 일부 실험은 `max_delta_pct` **상한**까지 두어(양방향 통과 기준), 과장된
-  절감이 나와도 실패합니다 — [실험 04](04-no-free-lunch.md) 참고. `max_tax_ratio`는 모든 후보를
-  부를 때 드는 추가 비용에 상한을 둡니다 — [실험 06](06-fanout-dial.md) 참고.
-  `min_escalation_gain`은 관찰-후-에스컬레이션이 단일 호출 라우팅보다 실제로 더 많은 통과율을
-  회복하도록 하한을 둡니다 —
-  [실험 07](07-model-router.md) 참고.
+<div class="runs runs-measured" markdown>
 
-## 비교 전략(arm) 정의
+- **13** [대기 시간을 늘리면 어떻게 될까?](13-router-modes-rate-card-gap.md) *일부 가격 누락*{.lab-alert} <small>시간 초과가 11건에서 1건으로 줄었습니다. Balanced에서 `gpt-5.6-terra`가 답한 12건은 가격을 매길 수 없었습니다.</small>
+- **12** [24문제를 가장 싸게 푼 경로는?](12-router-modes-measured.md) *실측* <small>Cost에서 받은 답 68건은 모두 Grok이 썼습니다. 통과한 과제는 23개, GPT 직접 호출은 24개였습니다.</small>
+- **11** [돈을 쓰고도 왜 결과를 버렸을까?](11-router-modes-void.md) *무효*{.lab-alert} <small>Quality는 채점 기준에 못 미쳤고, 별도로 전체 288건 중 125건의 가격이 빠졌습니다.</small>
+- **10** [Azure를 다시 부르지 않고 검증할 수 있을까?](10-measured-ledger.md) *실측 기록 검증* <small>09의 다섯 기록이 그대로인지 확인했습니다. 가격이 정확하다는 뜻은 아닙니다.</small>
+- **09** [한 배포 뒤에서 실제로 누가 답했을까?](09-live-routing-proof.md) *사용량 실측* <small>`gpt-5.4`가 세 번, Grok이 두 번 답했습니다. 정답 여부는 채점하지 않았습니다.</small>
 
-| arm | 선택 방식 | 성격 |
-| --- | --- | --- |
-| cost | 클래스별 가장 싼 후보 | 예시용 등가물 |
-| balanced | 클래스별 중간 후보 | 예시용 등가물 |
-| quality (프리미엄 기준선) | 클래스별 가장 비싼 후보 | before(프리미엄 기준선) 기준선 |
-| **비용을 고려하는 라우팅** | 통과하는 가장 싼 모델 먼저, 실패 시 에스컬레이션 | 이 저장소의 방식 |
+</div>
+<div class="runs runs-offline" markdown>
 
-`cost`/`balanced`/`quality` arm은 투명한 **자리표시자 baseline**이며 관리형 라우터의 내부
-구현에 대한 주장이 아닙니다.
+- **08** [가장 오래 기다린 경로는?](08-arena.md) *오프라인* <small>순서대로 재시도한 경로가 통과한 답 중 가장 저렴했지만 예상 대기 시간은 가장 길었습니다.</small>
+- **07** [먼저 고를까, 검사하고 고를까?](07-model-router.md) *오프라인* <small>합성 과제 100개에서 모델을 미리 하나만 고르면 52개, 후보를 검사한 뒤 고르면 100개를 통과했습니다.</small>
+- **06** [후보를 덜 시도해도 될까?](06-fanout-dial.md) *오프라인* <small>처음 통과한 후보에서 멈추자 시도가 20번에서 13번으로 줄었습니다. 여섯 과제 모두 선택은 같았습니다.</small>
+- **05** [후보를 전부 비교하면 얼마일까?](05-ensemble-fanout.md) *오프라인* <small>모든 후보의 비용은 채택한 답만 계산했을 때의 3.74배였습니다.</small>
+- **04** [한 푼도 아낄 수 없는 경우는?](04-no-free-lunch.md) *오프라인* <small>어려운 여섯 문제는 가장 비싼 후보만 통과했습니다.</small>
+- **03** [비싼 후보를 아예 빼면?](03-coverage-cliff.md) *오프라인* <small>마지막 후보를 빼자 100문제 중 33개는 통과할 답이 없어졌습니다.</small>
+- **02** [왜 이 모델에서 멈췄을까?](02-curated.md) *오프라인* <small>첫 시도에 통과한 경우, 다시 시도한 경우, 동점을 가린 경우를 다섯 과제에서 따라갑니다.</small>
+- **01** [모든 문제에 가장 비싼 모델이 필요할까?](01-hero.md) *오프라인* <small>싼 후보부터 시작해 100문제를 모두 풀고 채택한 답의 비용을 25.5% 줄였습니다.</small>
 
-!!! tip "비용 × 통과율 프런티어로 보기"
-    [대시보드](../manual/dashboard.md)는 `all-mini`·`all-premium`·`cost-aware mix`·`all-ensemble`·
-    `single_call` 다섯 전략을 **비용(가로) × 통과율(세로) 산점도**로 그립니다.
-    실패를 확인한 뒤 상위 모델을 다시 호출하는 방식은 낮은 비용으로 완전한 통과율을 냅니다. `all-ensemble`은 통과율 100%지만
-    모든 후보를 불러 **가장 비쌉니다**. `single_call`은 실패한 뒤 상위 모델로 옮기지 못해
-    **통과율이 낮습니다** —
-    [라이브 데모](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/demo/?run=1).
+</div>
+</div>
 
-## 지표
+<span id="_2"></span>
 
-- **통과율(pass rate)** — 수용된(자체 신호가 깨끗한) 태스크 비율. 오프라인 CLI가 출력하는
-  `coverage` 필드가 이 값이며 실측 실험(11·12·13)이 따로 보고하는 **채점 커버리지**(채점된 셀
-  비율, 측정 완전성)와는 다른 지표입니다 → [용어집](../manual/glossary.md).
-- **total_cost_usd** — 선택된 실행의 합산 비용(오프라인 투영).
-- **delta_pct** — 프리미엄 기준선(quality arm) 대비 절감 비율.
-- **대표 태스크 비율** — 대표 태스크에서 프리미엄 기준선/라우팅 비용 비율.
+## 비교할 때 확인할 것 {#method}
 
-## 재현 방법
+**Foundry 실측**(`measured=true`)은 한 환경에서 관측한 기록입니다. 09에서 프롬프트 다섯 개를 보내고
+10에서 같은 기록을 검증했습니다. 11부터 13까지는 매번 코딩 과제 24개를 경로별로 세 번씩 실행했습니다.
+경향만 보여 주는 작은 표본입니다. 빠진 가격은 0원이 아니고, 무효인 실험으로는 절감률을 주장할 수 없습니다.
 
-```bash
-pip install -e .
-cost-router experiment list
-cost-router experiment run hero --json     # 기계가 읽는 전체 요약
-```
+**오프라인 예제**(`measured=false`)는 예시 모델과 고정된 검사 결과를 씁니다.
+`cost-router experiment list`로 설정 목록을 확인하세요. `expect`는 통과율이 너무 낮거나
+절감률이 비정상적으로 높거나 추가 호출이 과하면 실패로 판정할 수 있습니다.
+[판정 기준 읽기](../manual/experiments.md) 또는 [오프라인 데모 열기](/foundry-cost-aware-model-routing/ko/demo/?run=1).
 
-각 실험 페이지 하단에 그 실험을 재현하는 정확한 커맨드가 있습니다.
-
-## 실험 목록
-
-이 저장소는 **13개 실험(01–13)**을 담습니다 — 투영 트랙(01–08)과 실측 트랙(09–13)입니다.
-투영 트랙 대표 수치의 정본은 [오프라인 실험 결과](../manual/projection-results.md)에 모았습니다.
-
-- [실험 01 · 저렴한 모델 우선 라우팅](01-hero.md) — 합성 100건, 통과율 유지하며 25.5% 절감
-- [실험 02 · 큐레이션 샘플](02-curated.md) — 눈으로 따라가는 5개 태스크, 56.7% 절감
-- [실험 03 · 통과율 절벽](03-coverage-cliff.md) — 비싼 대체 모델을 빼면 통과율 100%→67%
-- [실험 04 · 공짜 점심은 없다](04-no-free-lunch.md) — 최상위 모델만 통과하면 절감 0%, 통과율 100%
-- [실험 05 · 앙상블 팬아웃 추가 비용](05-ensemble-fanout.md) — 모든 모델을 부르면 47% 절감하지만 승자 한 명보다 3.74배를 냄
-- [실험 06 · 적응형 팬아웃 임계값](06-fanout-dial.md) — 실험 05와 비교해 지출 한도 임계값을 올리면 통과율·절감은 그대로이고 추가 호출 비율만 3.74×→0×(추가 후보 호출 비용 $0.36→$0.00)
-- **[실험 07 · 단일 호출 라우팅](07-model-router.md)** ⭐ *핵심 비교* — 일반 `single-call` 비교 전략(arm)처럼 **한 번 고르면** 어떻게 되나? 합성 데이터에서 통과율 52%입니다. 실패를 확인한 뒤 상위 모델을 다시 호출하는 방식(`cost-aware mix`)은 비슷한 비용으로 100%를 내며, 이득은 +48퍼센트포인트입니다 · *선택은 내장 라우터가, 검증·거버넌스는 이 저장소가*
-- [실험 08 · 네 방식 비교](08-arena.md) — 문제 **하나**를 네 방법으로 (프로토타입 실행)? 라우터 = 가장 싼 정답이나 순차 에스컬레이션이라 **가장 느림** (비용·정확도는 오프라인 투영, **지연은 새 예시적 투영**)
-- [실험 09 · 실측 라우팅](09-live-routing-proof.md) — 큐레이션 과제 5건에서 단일 `model-router` 배포가 실제로 **`gpt-5.4`(3건) · `grok-4-1-fast-reasoning`(2건)**으로 분기했습니다 (**저장소 최초의 라이브 Model Router 실행 · `measured = true`**, 키리스 Entra)
-- [실험 10 · 실측 원장](10-measured-ledger.md) — 라이브 실행을 해시 체인과 봉인 요율표가 있는 원장에 기록하고 한 줄로 `PASS` 재검증; **1바이트만 고쳐도 실패**
-- [실험 11 · 라우팅 모드 유료 실측](11-router-modes-void.md) — 최초 **유료 4-arm 비교**(24과제 × 4arm × n=3 = 288 계획 셀, 가격화된 셀 합계 $3.47/예산 $20)는 사전등록 게이트 **둘 다** 넘지 못해 **무효(VOID)**입니다 — quality arm 채점 커버리지 79.2%<90%, 그리고 unpriced 43.4%로 cost·balanced arm이 cost-incomplete. quality arm이 `direct-premium`보다 비쌌던 것, Cost 모드 100% Grok(Claude 아님), reasoning의 output 예산 소진도 함께 기록했습니다
-- [실험 12 · 라우팅 모드 유료 실측 재실행](12-router-modes-measured.md) — 실험 11의 Fix A/B만 고치고 같은 게이트로 재실행했습니다. 집계 채점 커버리지 90.6%→**96.18%**, quality arm 채점 커버리지 79.2%→**94.4%**로 **네 arm 전부 PASS → 발행 가능**했고, 비용 순서 `cost<balanced<premium≤quality` 예상이 적중했으며 Cost 모드 100% Grok이 두 실행 연속 재현됐습니다. 가격화된 셀 합계 $3.27/예산 $20, 재생 바이트 단위 동일, unpriced 0%
-- [실험 13 · 라우팅 모드 유료 실측 3차](13-router-modes-rate-card-gap.md) — 전송 타임아웃 상향은 제안서가 예측한 대로 작동했습니다(집계 채점 커버리지 **96.18%→99.65%**, 네 arm 모두 통과율 1.0, 비용 순서 유지). 대신 이 실행이 드러낸 것은 **우리 요율 카드**였습니다 — Balanced arm의 12개 호출을 `gpt-5.6-terra`가 처리했는데 카드에 가격 행이 없어 그 arm은 **cost-incomplete**가 되고 절감 주장을 싣지 않습니다. 가격화된 셀 합계 $4.20/예산 $20, unpriced 12셀
+**같은 기준으로 비교하세요.** 비교 전략(arm)은 같은 문제를 푸는 한 가지 방식입니다.
+통과율은 과제를, 채점 커버리지는 시도 횟수를 셉니다.
+비율을 인용하기 전에는 [용어집](../manual/glossary.md)과 [비용 계산 기준](../honesty.md)을 확인하세요.

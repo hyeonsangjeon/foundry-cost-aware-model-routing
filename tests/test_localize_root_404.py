@@ -94,6 +94,24 @@ def test_home_link_uses_project_base() -> None:
     assert 'href="/foundry-cost-aware-model-routing/"' in out
 
 
+def test_nested_missing_paths_keep_the_site_assets_navigation_and_search() -> None:
+    home = HOME_HTML.replace(
+        "</head>",
+        '<link rel="stylesheet" href="assets/lab.css">'
+        '<script>__md_scope=new URL(".",location)</script>'
+        '<script id="__config">{"base": ".", "search": "assets/worker.js"}</script>'
+        '</head>',
+    ).replace("<nav ", '<img src="assets/route.svg"><a href="lab-notebook/">Board</a><nav ', 1)
+    page = r404.build_404(home)
+    base = "/foundry-cost-aware-model-routing/"
+    assert f'href="{base}assets/lab.css"' in page
+    assert f'src="{base}assets/route.svg"' in page
+    assert f'href="{base}lab-notebook/">Board' in page
+    assert f'new URL("{base}",location)' in page
+    assert f'"base": "{base}", "search": "{base}assets/worker.js"' in page
+    assert 'href="#not-found-404"' in page
+
+
 def test_switcher_endonym_preserved() -> None:
     # The ko language switcher is a sanctioned (b) exception, not a leak.
     assert "\ud55c\uad6d\uc5b4" in r404.build_404(HOME_HTML)

@@ -1,143 +1,78 @@
-# 문제 하나, 네 가지 방법
+# 한 문제를 네 방식으로
 
-대시보드의 다른 패널이 **워크로드 전체**를 집계로 비교한다면, 이 네 방식 비교(`arena` 명령)는 신규 사용자가 가장
-먼저 던지는 질문에 답합니다: **"이 문제 하나를 두고, 각 방법은 얼마를 쓰고, 얼마나 느리고,
-정답을 맞히긴 하나?"** 태스크를 하나 고르고 네 개의 열이 채워지는 걸 지켜보는 — HuggingFace
-Spaces 같은 "누르면 바로 보이는" 화면입니다.
+`parse_duration("1h30m")`의 오류를 **$0.05** 미만으로 고칠 수 있을까요?
+이 모의 실험에서 검사를 통과하면서 예산 안에 드는 방법은 `swift-coder`를 거쳐
+`balanced-pro`를 시도하는 것뿐입니다. 화면에 표시된 선택 비용은 **$0.0328**,
+예상 대기 시간은 **33.6초**입니다.
 
-!!! success "설치 없이 바로 보기"
-    네 방식 비교 패널은 라이브 대시보드에 포함되어 있습니다.
+## 데모에서 패치 찾기
 
-    [:material-open-in-new: 라이브 데모](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/demo/){ .md-button target=_blank }
+1. [오프라인 데모](/foundry-cost-aware-model-routing/ko/demo/?run=1)를 열고
+   **과제 하나 비교**를 누르세요. 여기 있는 예제 다섯 건은 과제 100건의 모의 실험과 별개입니다.
+2. 기본으로 선택된 **저장소 패치**(`t-0003`)를 보세요. 함수는 `None` 대신 `5400`초를
+   반환해야 합니다. `"45s"`는 그대로 `45`가 나와야 하고, `""`와 `"10x"`는 거부해야 합니다.
+   기존 단일 단위 테스트도 통과해야 합니다.
+3. 카드 위에 표시된 두 번의 시도를 따라가세요. 저장된 검사 결과를 보면 `swift-coder`는
+   컴파일과 테스트에서 실패합니다. `balanced-pro`가 네 가지 검사를 모두 통과하면 순차 검사가 끝납니다.
 
-## 네 가지 방법
+## 예산 안에 드는 방식은 무엇인가요? { #comparison }
 
-같은 태스크 하나에 대해 네 접근을 점수화합니다. 집계 패널과 **완전히 같은 오프라인 기계**를
-재사용하므로 숫자는 구성상 일치합니다.
+모두 가상 모델입니다. 통과 여부와 비용은 오프라인에서 계산했습니다(`measured=false`).
+시간은 실측값이 아니라 비교를 위한 예시입니다.
 
-| 접근 | 무엇을 하나 | 비용 청구 |
-| --- | --- | --- |
-| **가장 싼 모델** | 클래스의 가장 싼 후보 하나만 호출 | 그 한 번 |
-| **프리미엄 모델** | 가장 비싼 후보 하나만 호출 (기준선의 천장) | 그 한 번 |
-| **앙상블(팬아웃)** | 후보 **전부**를 병렬 호출해 최선을 채택 | **후보 전부의 합** ([추가 호출 비용](../lab-notebook/05-ensemble-fanout.md)) |
-| **비용을 고려하는 라우터** | 값싼 것부터, 실패하면 위로 에스컬레이션 | **승자 한 번만** |
+| 방식 | 시도한 모델 | 검사 | 표시 비용 | 예상 시간 |
+| --- | --- | --- | ---: | ---: |
+| 가장 싼 모델만 | `swift-coder` | 실패 | $0.0067 | 15.5초 |
+| 프리미엄 모델만 | `premium-max` | 통과 | $0.0820 | 26.9초 |
+| 후보 전체 동시 호출 | `swift-coder`, `balanced-pro`, `deep-reasoner`, `premium-max` | 통과 | $0.1798 | 26.9초 |
+| 순서대로 재시도 | `swift-coder` → **`balanced-pro`** | 통과 | **$0.0328** | 33.6초 |
 
-!!! info "네 방법 = 내장 라우터 위에 얹히는 축들의 대비"
-    Azure AI Foundry **내장 Model Router**는 프롬프트당 **한 번 고르는 '선택'** 을 이미 잘 합니다
-    (배포 하나·크로스 프로바이더). 앙상블은 모든 후보를 부르고 모든 호출 비용을 냅니다.
-    비용을 고려하는 라우터는 결과를 검사하고 실패한 경우에만 다른 모델을 부릅니다.
-    [실험 07 · 단일 호출 라우팅](../lab-notebook/07-model-router.md)은 이 비교를 집계로 보여 줍니다.
+**먼저 통과 여부를 보세요.** 가장 싼 모델은 실패하고 나머지 세 모델은 통과합니다.
+동시 호출 카드에는 네 후보의 비용이 전부 들어갑니다. 반면 순차 검사 카드에는 선택한
+`balanced-pro`의 비용만 표시됩니다. 실패한 `swift-coder`의 비용까지 합쳐도 **$0.0395**입니다.
 
-## 세 가지 측정값
+**여기에 30초 제한도 붙여 보세요.** 통과한 방식 중 두 조건을 모두 만족하는 방법은 없습니다.
+순차 검사는 15.5초와 18.1초를 합산합니다. 동시 호출은 가장 느린 `premium-max`가 끝날 때까지
+기다리므로 프리미엄만 쓸 때와 같은 26.9초가 걸립니다. 두 방식 중에는 프리미엄만 쓰는 편이 저렴합니다.
 
-- **비용** — 태스크 토큰 수에 예시 가격을 적용. 라우터는 **승자만**, 앙상블은 **전부** 청구.
-- **정확도** — 라우터의 `is_clean` 판정(모든 오프라인 체크 통과 시 "pass"). 합성 신호 투영이지
-  채점된 라이브 답이 아닙니다.
-- **지연** — **예시적 투영**이며 측정값이 아닙니다. 번들 텔레메트리에는 타이밍이 없어, 저작한
-  합성 워크로드의 출력·추론 토큰 추정치에 티어별 처리량 모델을 씌워 밀리초로 바꿉니다. 그
-  식의 상수는 **검증되지 않았습니다**. 앙상블은 병렬 팬아웃이므로 **가장 느린 하나**(max),
-  라우터는 순차 에스컬레이션이므로 **시도한 호출들의 합**(sum)입니다.
+??? example "화면에서 반올림하기 전의 값 확인하기"
+    ```bash
+    cost-router compare --task t-0003 --json
+    ```
 
-## 기본 태스크 결과
+    JSON에서 방식별로 `models`, `chosen_model`, `passed`, `cost_usd`, `latency_ms`를
+    확인할 수 있습니다. 동시 호출은 한 모델이라도 통과하면 통과로 표시하고 `chosen_model`은
+    `null`로 둡니다. 화면에서는 공동 1위를 모두 표시하지만 CLI에서는 가장 빠른 방식 중
+    먼저 나온 하나만 표시합니다. 비용은 달러, 시간은 밀리초 단위입니다.
 
-기본 태스크 `t-0003`(repo_patch)에서 결과는:
+    ```text
+    선택 비용   0.032793
+    두 번 시도  0.006680 + 0.032793 = 0.039473
+    동시 호출   0.006680 + 0.032793 + 0.058390 + 0.081981 = 0.179844
+    순차 시간   15485.0 + 18071.4 = 33556.4 ms
+    동시 시간   max(15485.0, 18071.4, 21628.6, 26859.7) = 26859.7 ms
+    ```
 
-| 접근 | 비용 | 지연* | 정확도 |
-| --- | --- | --- | --- |
-| 가장 싼 모델 | `$0.0067` | 빠름 | ✗ 실패 |
-| 프리미엄 모델 | `$0.08` | 중간 | ✓ 통과 |
-| 앙상블(팬아웃) | `$0.18` | 중간 | ✓ 통과 |
-| **비용을 고려하는 라우터** | **`$0.03`** | **가장 느림** | ✓ 통과 |
+    `samples/prompts/curated-arena.sample.json`의 문제 설명은 화면 표시용입니다.
+    검사 결과는 `samples/responses/routing-signals.sample.json`에서 가져옵니다.
+    여기서 패치를 생성하거나 테스트를 실행하지는 않습니다. `src/router/arena.py`는
+    예상 출력 토큰 1,138개와 추론 토큰 1,929개에 모델 등급별로 가정한 처리 속도를
+    적용합니다. [실험 08](../lab-notebook/08-arena.md)에서 시간 계산 방식을 확인할 수 있습니다.
 
-라우터는 **가장 싸면서 정답도 맞히지만**(프리미엄보다 약 2.5× 저렴 — 프리미엄·앙상블도 똑같이
-정답), 순차 에스컬레이션 때문에 **지연은 가장 느립니다**. 프리미엄이 더 빠릅니다. 정확도는 이진값이라 통과한
-세 접근(프리미엄·앙상블·라우터)이 **동등하게** 정답이고 가장 싼 모델만 실패합니다. 쉬운
-태스크(`t-0001`)를 고르면 가장 싼 모델이 세 축을 모두 이기고 라우터도 그걸 그대로 고릅니다 —
-라우팅은 어려운 태스크에서 가치를 냅니다.
+    정적 페이지는 `compare.json`에서 다섯 예제를 한꺼번에 읽습니다. 로컬 서버의
+    `GET /compare`는 `tasks`, `default`, `arenas`를 반환합니다.
+    `GET /compare?task=t-0001`은 과제 목록은 그대로 두고 기본 선택만 바꿉니다.
 
-`*` 지연은 예시적 투영입니다(`measured = false`). 실제 wall-clock이 아니며 실제 타이밍은
-[라이브 실측 어댑터](foundry-live.md)에서 나옵니다.
+## 같은 과제 ID인데 왜 경로가 다를까요?
 
-## 입력 데이터 — 읽을 수 있는 문제
+- **선택 규칙이 다를 때:** 네 번째 카드는 항상 순서대로 검사합니다. 같은 검사 결과를 쓰는
+  `cost-router route-once --task-id t-0003`은 [정책의 임계값](experiment-atlas.md#selection)을
+  적용합니다. 과제 가치가 `0.75`에 이르러 네 후보를 모두 검사하고 동점인 모델 중
+  정책 순서가 가장 앞선 `balanced-pro`를 고릅니다.
+- **검사 결과가 다를 때:** 데모에서 과제 100건을 재생하는 영역으로 가서 `t-0003`을 골라 보세요.
+  예제 다섯 건에 저장된 결과 대신 자동으로 생성한 검사 결과를 씁니다. 여기서는 `balanced-pro`가
+  테스트에 실패하고 `deep-reasoner`가 처음으로 모든 검사를 통과합니다.
 
-각 태스크에는 **사람이 읽는 문제 진술**이 붙어 있습니다 — 제목, 실제로 던질 프롬프트, 합격
-기준(`expect`). CLI는 표 위에 `problem` 블록으로, 웹앱은 태스크 카드로 띄웁니다. 덕분에 "이게
-무슨 문제인지" 곧바로 보이고 네 방법이 **같은 구체적 문제**를 푼다는 게 분명해집니다.
-
-!!! warning "저작(합성) 프롬프트 — 공개 벤치마크가 아님"
-    이 문제 진술은 저장소가 **직접 저작한 합성 예시**입니다(`problem_basis =
-    authored-synthetic`, `samples/prompts/curated-arena.sample.json`). HumanEval·MBPP 같은
-    **공개 벤치마크를 갖다 붙이지 않았습니다** — 합성 pass/fail 신호를 실명 벤치마크에 붙이면
-    실측 평가인 양 오해를 낳아 정직하지 않기 때문입니다. 진짜 공개 데이터 + 실제 채점은
-    [라이브 실측 어댑터](foundry-live.md)에서만 가능합니다. 프롬프트는 **표시 전용**이라
-    분류·비용에 영향을 주지 않으며, 위 수치는 프롬프트가 없어도 동일합니다.
-
-## CLI로 보기
-
-```bash
-cost-router compare                    # 기본 태스크(t-0003)
-cost-router compare --task t-0001      # 특정 태스크
-cost-router compare --json             # 그 태스크의 네 방식 비교를 JSON으로
-```
-
-출력 예:
-
-```text
-one problem, four ways   (measured = false)
-task  t-0003   class=repo_patch   difficulty=medium
-problem   Patch parse_duration to accept combined units
-          The repo's parse_duration(text: str) -> int helper returns None for
-          combined values like "1h30m" or "2m30s". Patch it to sum consecutive
-          <number><unit> segments (h/m/s) into total seconds, reject empty or
-          malformed input, and keep the existing single-unit tests green.
-          expect: "1h30m" -> 5400, "45s" -> 45, "" and "10x" are rejected, and the
-                  existing single-unit tests still pass.
-
-approach            model(s)                            cost    latency*  result
-------------------- ---------------------------- ----------- -----------  ------
-Cheapest model      swift-coder                  $  0.006680     15485ms  ✗ fail
-Premium model       premium-max                  $  0.081981     26860ms  ✓ pass @
-Ensemble (fan-out)  4 models (swift-coder +3)    $  0.179844     26860ms  ✓ pass
-Cost-aware router   swift-coder → balanced-pro   $  0.032793     33556ms  ✓ pass $
-
-winners   cost: Cost-aware router   latency: Premium model   accuracy: 3 of 4 pass
-note      latency is an illustrative projection (measured = false), not wall-clock.
-          $ = cheapest   @ = fastest   (accuracy is pass/fail per approach)
-```
-
-## 엔드포인트
-
-| 메서드 | 경로 | 설명 |
-| --- | --- | --- |
-| GET | `/compare` | 태스크 메뉴 + 모든 큐레이션 태스크의 네 방식 비교 |
-| GET | `/compare?task=<id>` | 기본 태스크를 지정 태스크로 |
-
-페이로드는 작아서(큐레이션 5건) 전체 `{tasks, default, arenas}` 맵을 한 번에 반환합니다. 그래서
-정적 내보내기와 라이브가 동일하고 웹앱은 왕복 없이 태스크를 전환합니다.
-
-!!! note "모든 숫자는 오프라인 투영"
-    비용·정확도는 다른 패널과 **구성상 동일한** 오프라인 기계에서 나오며(`measured = false`),
-    지연은 새로 도입한 **예시적 투영**입니다. 모델 이름은 일반 자리표시자입니다.
-
-## 실측으로 보기 (`measured = true`)
-
-위 숫자는 전부 오프라인 투영(`measured = false`)입니다. **같은 큐레이션 태스크(t-0001~t-0006)를
-실제 Azure Model Router로 측정**하려면, 프롬프트가 담긴 준비된 워크로드로 라이브 실측 어댑터를
-돌리세요 — 자격 증명만 채우면 한 명령입니다:
-
-```bash
-cost-router foundry live --live \
-  --workload samples/telemetry/curated-arena-live.sample.jsonl \
-  --pricing  samples/pricing/your-tenant.yaml --store runs.jsonl
-```
-
-실제로 청구된 토큰 usage로 비용이 계산되어 `measured = true`가 되고 `--store`로 히스토리컬
-대시보드에 한 줄로 남습니다. 자세한 설정·주장 경계는 [라이브 실측 어댑터](foundry-live.md)를
-참고하세요. (정확도까지 측정하려면 `grader` 주입이 필요하며, 없으면 통과율은 오프라인 신호
-투영으로 라벨됩니다.)
-
-## 실험 기록
-
-이 프로토타입 실행 기능의 방법·수치·정직 라벨은 [실험 08 · 네 방식 비교](../lab-notebook/08-arena.md)에
-정리돼 있습니다 — 왜 한 태스크로 좁혔는지, 지연 축이 왜 예시적 투영인지, 라우터가 왜 가장
-느린지(순차 에스컬레이션)를 다룹니다.
+이제 **생성**(`t-0001`)을 고르거나 `cost-router compare --task t-0001`을 실행해 보세요.
+`slugify` 구현은 `mini-fast`가 첫 시도에 통과합니다. 첫 번째와 네 번째 방식이 같은 모델을
+한 번만 쓰므로 비용과 시간도 같아집니다.

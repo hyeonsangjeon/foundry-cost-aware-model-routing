@@ -1,63 +1,51 @@
-# 워크로드 인벤토리 — 무엇이 실측 가능한가 (B1)
+# 실험에 쓸 과제 고르기
 
-이 표는 저장소가 현재 들고 있는 **워크로드(태스크 집합)**, 각 워크로드의 **프롬프트·검증
-보유 여부**, 그리고 그 워크로드로 어떤 실험이 도는지를 정리합니다. 목적은 딱 하나 —
-**어떤 실험이 지금 당장 실측(`measured = true`) 가능하고 어떤 실험은 아직 프로젝션
-(`measured = false`)뿐인지**를 정직하게 못 박는 것입니다.
+모델 선택을 모의 실험하려면 과제 정보와 검사 결과가 필요합니다. 실제 모델을 호출하려면 프롬프트가 있어야 하고, 답변의 품질까지 비교하려면 채점기도 필요합니다.
 
-## 현재 워크로드
+## 파일부터 확인하기
 
-| 워크로드 | 태스크 | 프롬프트? | 기계 검증(`validation`)? | 사용 실험 | 실측 가능? |
-| --- | --- | --- | --- | --- | --- |
-| `samples/telemetry/mixed-coding-workload.sample.jsonl` | 100 | ❌ 없음 | ❌ 없음 | 01 저렴한 모델 우선 라우팅 · 02 큐레이션 · 05 앙상블 · 06 팬아웃 임계값 · 07 단일호출 · limits · adaptive | ❌ **프로젝션 전용** |
-| `samples/telemetry/curated-arena-live.sample.jsonl` | 5 | ▲ 별도 픽스처 | ❌ (사람용 `acceptance` 문자열) | 08 네 방식 비교(`arena` 명령) · 09·10 실측 라우팅 | ✅ **실측 완료 (09·10)** · 정확도 미채점 |
-| `samples/prompts/curated-arena.sample.json` | 5 | ✅ `{title, prompt, acceptance}` | ❌ | 위 네 방식 비교/라이브의 프롬프트 원천 | — (프롬프트 픽스처) |
+[CLI를 설치한 뒤](install.md) 저장소 최상위 폴더에서 코딩 과제 5개의 프롬프트를 미리 확인하세요. Azure로 요청을 보내지 않습니다.
 
-### 읽는 법
+```bash
+cost-router measure catalog \
+  --workload samples/telemetry/curated-arena-live.sample.jsonl \
+  --candidates gpt-5.4-mini --pricing samples/pricing/foundry-5series.yaml --n 1
+```
 
-- **프롬프트 없음** = 태스크 행이 텔레메트리(`{task_id, class, difficulty, domain, tokens}`)일
-  뿐, 모델에 보낼 `system_prompt`/`user_prompt`가 없음. 그래서 이 워크로드로는 **실제
-  모델을 부를 수가 없고** 오프라인 신호로 라우팅을 *투영*만 합니다(`measured = false`).
-- **사람용 `acceptance`** = 큐레이션 네 방식 비교 픽스처는 사람이 읽는 합격 기준 문장을 갖지만
-  기계가 통과/실패를 자동 판정하는 규칙은 아닙니다. 실측 통과율을 채점하려면
-  **기계가 읽는 `validation` 규칙**([검증 규칙](customize.md) ·
-  `router.validation`)이 필요합니다.
+`tasks=5  graded=0  ungraded=5`가 나옵니다. `acceptance`는 사람이 읽고 판단할 기준이지 자동으로 검사하는 규칙이 아닙니다. `gpt-5.4-mini`는 비용을 추정할 때 지정한 후보일 뿐 실제로 답한 모델이 아닙니다.
 
-## 그래서 지금 실측 가능한 실험은?
+`--workload`를 `samples/workloads/validated-smoke.example.jsonl`로 바꿔 보세요. 이번에는 `graded=3`이 나옵니다. 과제 3개 모두 `validation` 규칙이 있다는 뜻입니다. 아직 답변을 채점하지는 않았습니다. 미리 보기 명령은 이전 설정 방식을 쓰므로 실행 계획에 관한 안내가 나올 수 있습니다.
 
-**투영 트랙(실험 01–08)은 여전히 프로젝션입니다** — 위 100태스크 텔레메트리에는 프롬프트가
-없어 오프라인 신호로 라우팅을 *투영*만 하기 때문입니다(`measured = false`). 하지만
-**실측 트랙(실험 09·10·11·12·13)은 이미 `measured = true`로 측정됐습니다.** 실험 09·10은 위
-`curated-arena-live`(큐레이션 과제 5건)로 실제 Foundry 라우팅을 캡처·봉인했고, 프롬프트와
-기계 검증을 갖춘 `curated-24`(24과제)로는 실험 11·12·13이 유료 4-arm 실측을 돌렸습니다
-(각각 24과제 × 4arm × n=3 = 288 계획 셀). 가격화된 셀 합계는 실험 11 $3.47 · 실험 12 $3.27 ·
-실험 13 $4.20(예산 각 $20)입니다. 다섯 실험 모두 `evidence_tier = directional`입니다. 아래는
-실측 워크로드의 현재 상태입니다:
+**다음 단계:** [직접 프롬프트와 규칙을 작성](customize.md)하거나 [실험 보드](../lab-notebook/index.md)에서 본 실험을 재현할 파일을 아래에서 고르세요.
 
-| 실측 워크로드 | 규모 | `evidence_tier` | 겨냥 실험 | 상태 |
-| --- | --- | --- | --- | --- |
-| `curated-24` | 중간(24) | **`directional`** | 11 · 12 · 13 | ✅ **실측 완료** — 가격화된 셀 합계로 실험 11 $3.47 · 실험 12 $3.27 · 실험 13 $4.20(예산 각 $20). 실험 11은 사전등록 게이트 두 가지를 넘지 못해 **무효(VOID)**입니다. |
-| `hero-100-prompts` | 100 (계획값) | 더 강한 등급의 첫 후보 | 01 | 🚧 **제안 상태 · 파일 없음** — `hero-100-prompts.jsonl`은 아직 저장소에 없습니다 |
+## 목적에 맞는 파일 찾기
 
-!!! quote "표본 크기 임계값의 출처"
-    Microsoft의 Model Router 평가 가이드는 **100개 이상**의 워크로드 프롬프트라야 통계적으로
-    신뢰할 만한 결과를 얻을 수 있고, **30개 미만**은 방향성(directional) 신호만 준다고 안내합니다.
-    그래서 24개짜리 `curated-24`는 `evidence_tier = directional`입니다.
-    출처: <https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/model-router#evaluate-model-router-for-your-workload>
-    (확인일 **2026-07-29**) · 자세한 규칙은 [측정 프로토콜 §3.4](measurement-protocol.md)
+| 목적 | 파일 | 내용 |
+| --- | --- | --- |
+| 모델 선택 모의 실험 | `samples/telemetry/mixed-coding-workload.sample.jsonl` | 과제 100개의 유형, 난이도, 토큰 수가 있습니다. 프롬프트는 없습니다. 실험 01~07에서 전부 또는 일부를 씁니다. |
+| 오프라인에서 네 가지 방식 비교 | `samples/prompts/curated-arena.sample.json` | [실험 08](../lab-notebook/08-arena.md)에 표시할 문제 설명 5개입니다. 모의 검사 결과는 따로 있습니다. 과제 입력용 JSONL이 아니라 JSON입니다. |
+| 과거 모델 선택 확인 | `samples/telemetry/curated-arena-live.sample.jsonl` | 실험 09와 10에서 다룬 과제 5개입니다. 각 과제에 `prompt`와 사람이 읽을 기준인 `acceptance`가 있습니다. |
+| 프롬프트 초안 작성 | `samples/workloads/curated.template.jsonl` | 과제 형식을 보여 주는 예제 3개입니다. 벤치마크 결과가 아닙니다. |
+| 프롬프트 형식 점검 | `samples/workloads/validated-smoke.example.jsonl` | 검증 규칙이 있는 프롬프트 3개입니다. 실행 계획의 기본 템플릿에서 씁니다. |
+| 코드 채점 | `benchmarks/original-coding/tasks.jsonl` | 실험 11~13의 `curated-24`입니다. 과제 24개의 답을 별도 프로그램으로 채점합니다. |
 
-두 워크로드는 **프롬프트가 곧 실험**이므로(같은 파이프라인, 다른 프롬프트 = 다른 실험),
-manifest에 **워크로드 지문**(`workload_fingerprint`, SHA-256)이 봉인되어 프롬프트가 바뀌면
-격차 뷰가 서로 다른 실험으로 취급합니다. 스키마·검증 규칙·바꿔 끼우는 지점은
-[커스터마이징 가이드](customize.md)를, 스키마 예시는
-`samples/workloads/curated.template.jsonl`을 보세요. 어떤 워크로드든 실행 **전에**
-`cost-router measure catalog --workload <파일>`로 나갈 프롬프트·검증 규칙·후보·추정 비용을
-유료 호출 0으로 미리 볼 수 있습니다.
+`curated-24`를 미리 보면 과제에 직접 작성된 규칙만 세기 때문에 `ungraded=24`가 나옵니다. 실제 벤치마크에서는 `benchmarks/original-coding/harness/grade.py`로 채점합니다. `validation`이 없다는 이유만으로 당시 답변을 채점하지 않았다고 볼 수는 없습니다.
 
-!!! note "주장 경계"
-    이 표는 **구현된 현재 상태**입니다. `curated-24`는 승인·확정돼 실험 11·12·13이 유료 실측
-    (`measured = true`)으로 돌았고(실험 11은 사전등록 게이트 둘을 넘지 못해 **무효(VOID)** 판정
-    — 무효여도 측정은 측정입니다), 실험 09·10도 라이브 라우팅 캡처로 `measured = true`입니다.
-    반면 `hero-100-prompts`는 **제안 상태이고 워크로드 파일 자체가 아직 없습니다.** 그래서
-    투영 트랙(실험 01–08)의 수치는 여전히 `measured = false` 프로젝션입니다. 실측 워크로드의 태스크·프롬프트는 콘텐츠 설계라 **초안을
-    올리고 운영자 승인 후 확정**합니다 — 결과를 보고 태스크를 고치지 않습니다(exp04의 교훈).
+## 과제별 실험 결과 찾기
+
+- **01~08:** 오프라인 추정치입니다(`measured=false`). [CLI](cli.md)는 기본적으로 과제 5개의 저장된 검사 결과를 읽습니다. `--synth`를 붙이면 100개 전체의 검사 결과를 생성합니다. `hero-100-prompts`는 제안 단계라 파일이 없습니다.
+- **09~10:** [실험 09](../lab-notebook/09-live-routing-proof.md)에서 `model-router`에 보낸 프롬프트 5개 중 `gpt-5.4`가 3개, `grok-4-1-fast-reasoning`이 2개에 답했습니다. [실험 10](../lab-notebook/10-measured-ledger.md)은 네 가지 방식으로 비교한 기록을 다시 유료 호출하지 않고 검증했습니다. 답변은 채점하지 않았습니다.
+- **11~13:** 같은 과제 24개로 Azure 유료 실험을 세 차례 진행했습니다. 라우터의 세 모드와 `gpt-5.6-sol` 직접 호출을 과제마다 세 번씩 비교해 매 실험에서 **24 × 4 × 3 = 288건**을 계획했습니다.
+
+??? info "세 차례 유료 실험 비교"
+    실험마다 예산은 $20이었습니다. 아래 금액은 비용을 계산할 수 있는 건만 더한 값입니다. 요율이 없는 건을 무료로 간주하지 않으며 합계도 청구액과 다릅니다.
+
+    | 실험 | 비용 산정분 합계 | 요율 누락 | 해석 |
+    | --- | ---: | ---: | --- |
+    | [11](../lab-notebook/11-router-modes-void.md) | $3.47 | 125건 | 무효(VOID). 품질 우선 모드의 채점 커버리지가 79.2%로 기준인 90%에 못 미쳤습니다. 요율 누락만으로도 무효입니다. |
+    | [12](../lab-notebook/12-router-modes-measured.md) | $3.27 | 0건 | 요율 누락이 없었습니다. 288건 중 277건을 채점할 수 있었습니다. |
+    | [13](../lab-notebook/13-router-modes-rate-card-gap.md) | $4.20 | 12건 | 요율표에 `gpt-5.6-terra`가 없어 균형 모드 비용을 일부만 계산했습니다. |
+
+    유료로 실행한 실측(`measured=true`)이어도 절감률의 근거로 쓸 수 없는 경우가 있습니다. 프롬프트 24개로는 대략적인 경향만 알 수 있습니다. [Microsoft 평가 가이드](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/model-router#evaluate-model-router-for-your-workload)도 30개 미만은 경향을 파악하는 용도로 보고, 더 신뢰할 만한 비교를 위해 100개 이상을 권장합니다. 같은 과제를 여러 번 실행해도 서로 다른 프롬프트 수는 늘지 않습니다.
+
+    실험 전에 과제를 확정하세요. 프롬프트를 바꾸면 `workload_fingerprint`도 달라집니다. [측정 절차](measurement-protocol.md)에 따라 같은 과제로 실행한 결과끼리 비교하세요.

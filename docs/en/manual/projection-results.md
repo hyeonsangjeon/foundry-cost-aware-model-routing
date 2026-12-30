@@ -1,90 +1,89 @@
-# Offline experiment results · synthetic data
+# Offline results
 
-> **`measured=false` offline experiments.** This page is the **single source of
-> truth** that gathers the headline figures of **experiments 01–08** in one place.
-> Every value is a **deterministic offline calculation** over a synthetic workload,
-> not a measurement of real Azure spend. The measured (`measured=true`) results live
-> separately in [Routing-mode measured results](routing-measured-results.md).
+On 100 synthetic tasks, the default policy passed all 100. Counting **only the
+selected model** per task gave **$1.66**, 25.5% below the $2.23 premium baseline.
+Counting **all 254 attempts** instead gave **$3.36**. The choice of what to count
+reverses the cost comparison.
 
-!!! abstract "This page's role — the canonical source for the offline figures"
-    The default experiment's savings, the extra cost of calling every candidate, and the
-    single-call gap appear on several pages. When an experiment is run again, updating
-    every copy can leave conflicting numbers. This page is the **canonical source for
-    these values**, and other pages link here rather than maintaining a second copy.
+## Experiments 01–08 { #results }
 
-!!! warning "How to read this — an offline calculation is not a measurement"
-    - **`measured = false`.** An offline calculation over synthetic data. Not measured
-      Azure spend.
-    - **Deterministic and reproducible.** Each figure replays to the same value at any
-      time via the command below (0 billed calls).
-    - **A directional signal.** These values show how the design behaves on this
-      synthetic workload. They are not a performance guarantee for any specific
-      deployment.
-    - **Pass rate, emitted as `coverage`.** The offline experiments and CLI emit the pass
-      rate under the field name `coverage` (`accepted / counted`) — one quantity, two
-      names. The term is defined in the [Glossary](glossary.md).
+These are repeatable projections with placeholder models and example rates
+(`measured=false`). Each row links to its source. The last column counts every
+attempt for the **right-hand strategy**, including failures and discarded results.
+It replaces the selected cost; don't add the two. Percentages use unrounded totals.
 
-## At a glance — headline figures
+| Comparison | Projected passes | Reported cost, USD | All attempts, USD |
+| --- | --- | --- | --- |
+| [01 Premium → default policy](../lab-notebook/01-hero.md) | Both 100/100 | $2.23 → **$1.66** (−25.5%) | 254 for $3.36 |
+| [02 Premium → curated routing](../lab-notebook/02-curated.md) | Both 5/5 | $0.13 → **$0.06** (−56.7%) | 11 for $0.21 |
+| [03 Default → reduced policy](../lab-notebook/03-coverage-cliff.md) | 100/100 → **67/100** | $1.66 → $0.73 | 206 for $1.24 |
+| [04 Premium → fan-out, only premium passes](../lab-notebook/04-no-free-lunch.md) | Both 6/6 | $0.24 → $0.24 (0.0%) | 20 for $0.47 |
+| [05 Premium → fan-out](../lab-notebook/05-ensemble-fanout.md) | Both 6/6 | $0.25 → $0.13 (−47.0%) | 20 for **$0.50** |
+| [06 Premium → ordered checks](../lab-notebook/06-fanout-dial.md) | Both 6/6 | $0.25 → $0.13 (−47.0%) | 13 for **$0.19** |
+| [07 Generic single call → default policy](../lab-notebook/07-model-router.md) | **52% → 100%** of 100 | $1.59 → $1.66 | 254 for $3.36 |
+| [08 Premium → ordered checks on `t-0003`](../lab-notebook/08-arena.md) | Both pass one patch | $0.0820 → $0.0328 | 2 for $0.0395 |
 
-| Metric | Value | Source experiment |
-| --- | --- | --- |
-| Default-experiment savings — cost-aware vs the premium-on-every-task baseline | **25.5%** ($2.23 → $1.66) | [Experiment 01 · Try-cheap-first routing](../lab-notebook/01-hero.md) |
-| Pass rate (cost-aware routing, 100 synthetic tasks) | **100%** (100/100) | [Experiment 01 · Try-cheap-first routing](../lab-notebook/01-hero.md) |
-| Extra cost from calling every candidate | **3.74×** | [Experiment 05 · Ensemble fan-out](../lab-notebook/05-ensemble-fanout.md) |
-| single-call pass-rate gap | **+48 percentage points (pp)** (52% → 100%) | [Experiment 07 · Single-call routing vs observe-then-escalate](../lab-notebook/07-model-router.md) |
+**Pass rate** in 01–07 is accepted tasks divided by counted tasks (`coverage`),
+not [grading coverage](glossary.md#denominators). In 08, three of
+[four routes](head-to-head.md) pass **one** task. That isn't a 75% task pass rate.
+The time estimates in that comparison are illustrative.
 
-The reproduction command for each value is in the sections below. Every value is
-`labels.measured = false`. Percentages and dollars follow the display-precision
-convention (savings `%.1f%%`, cost `$%.2f`).
+## Why the totals differ { #accounting }
 
-## The default experiment — same pass rate, lower cost
+- **01 and 03:** Premium means the last candidate **for that class**. Removing
+  `deep-reasoner` and `premium-max` also lowers the reduced policy's own premium
+  baseline to $1.19. Its 38.9% saving and the original 25.5% use different
+  denominators. Compare the task counts first: 33 fewer pass.
+- **05 and 06:** The same six tasks select `balanced-pro` three times,
+  `swift-coder` twice and `deep-reasoner` once. In 05, all candidates cost **3.74×**
+  the selected candidates (`0.496812 / 0.132801`); the **difference** is $0.364011.
+  In 06, no task fans out, so `fanout.tax_ratio` returns `0` by convention.
+  Ordered retries still cost something in the all-attempt calculation.
+- **07:** A generic up-front pick passes 52 of 100. The default policy uses
+  ordered checks on 74 tasks and fan-out on 26. Its **+48 percentage points**
+  compare two strategies on identical synthetic checks, not two products.
 
-On a synthetic workload of **100 tasks**, cost-aware routing and the
-premium-on-every-task baseline both reach a **100% pass rate**. Calling the premium model on every task costs
-$2.23; routing costs $1.66, or **−25.5%**. The baseline here is a synthetic
-premium-on-every-task arm over placeholder models, not the measured `direct-premium` arm
-of experiment 12 ([glossary](glossary.md)).
+??? example "Which models were selected on the 100 tasks?"
+    These are selections, not attempts or passes. Each column totals 100.
 
-```bash
-cost-router hero --json        # total_cost·baseline·delta_pct·coverage
-```
+    | Alias | Default policy | Generic single call |
+    | --- | ---: | ---: |
+    | `mini-fast` | 19 | 31 |
+    | `swift-coder` | 14 | 23 |
+    | `balanced-pro` | 34 | 20 |
+    | `deep-reasoner` | 26 | 19 |
+    | `premium-max` | 7 | 7 |
 
-- **Source:** [Experiment 01 · Try-cheap-first routing](../lab-notebook/01-hero.md) · config `experiments/hero.yaml`.
+    ![Five projected strategies on 100 tasks. Cheapest-only passes 22 for $0.19. Trying every candidate passes all 100 for $4.23.](/foundry-cost-aware-model-routing/assets/frontier.svg)
 
-## Calling every candidate costs more
+    In the chart, “all-mini” uses the cheapest model **in each class**. The
+    default policy counts selected models only, while `all_ensemble` counts
+    every candidate on every task. The chart doesn't show the $3.36 sum of the
+    default policy's attempts.
 
-An ensemble calls several candidates and keeps one winner. The run still pays for
-every candidate, so it costs **3.74×** as much as the winner alone.
-Observe-then-escalate reaches the same goal without making all of those calls (see
-experiment 06).
+??? example "Reproduce a row without sending a prompt"
+    Use the bundled policy, with `COST_ROUTER_POLICY` unset. The six named runs
+    read `experiments/<name>.yaml`. Rows 03 and 08 use separate commands.
 
-```bash
-cost-router experiment run ensemble --json     # tax_ratio·fanout stats
-```
+    ```bash
+    cost-router hero --json  # 01
+    cost-router experiment run curated --json  # 02
+    cost-router policy regression --candidate experiments/policies/cost-cut.yaml --synth  # 03
+    cost-router experiment run limits --json  # 04
+    cost-router experiment run ensemble --json  # 05
+    cost-router experiment run adaptive --json  # 06
+    cost-router experiment run single-call --json  # 07
+    cost-router compare --task t-0003 --json  # 08
+    ```
 
-- **Source:** [Experiment 05 · Ensemble fan-out](../lab-notebook/05-ensemble-fanout.md) · config `experiments/ensemble.yaml`.
+    `summary.total_cost_usd` sums the chosen attempt per task, even when no
+    candidate passes. `summary.fanout` covers **compare-mode tasks only**.
+    The final column is a separate calculation from the underlying traces:
+    sum `attempts[].signals.cost_usd` across both modes before rounding.
+    For 01, inspect `cost-router replay --synth --json`. For 03, use the shared
+    checks from `synthesize_shared_signals()`, not a new run of the reduced policy
+    alone. In 08, add the two attempted models' costs for the ordered route.
 
-## The single-call gap — pick once vs observe and escalate
-
-An **arm** is one comparison strategy evaluated against the same workload under the same
-measurement plan. The `single-call` arm picks a model **once** per prompt and stops. It
-chooses by difficulty but has **no escalation**, so it reaches a **52% pass rate** over
-100 synthetic tasks. Observe-then-escalate routing (`cost-aware mix`) checks the result and moves up after a
-failure. It reaches a **100% pass rate** at **comparable cost** ($1.66 vs $1.59), a gap
-of **+48 pp**.
-
-```bash
-cost-router experiment run single-call --json  # single-call vs observe-then-escalate: coverage·cost
-```
-
-- **Source:** [Experiment 07 · Single-call routing vs observe-then-escalate](../lab-notebook/07-model-router.md) · config `experiments/single-call.yaml`.
-- This arm is a generic single-call projection over synthetic data (`measured = false`).
-
----
-
-- **Reproduction:** all three commands above are offline and deterministic and make no
-  billed calls. They replay the same values every time from the same workload and
-  signals.
-- **Honesty label:** every figure on this page is `measured = false` (an offline
-  calculation). Measured values are in the [measured results](routing-measured-results.md), and
-  the honesty boundaries as a whole are in the [Honesty Charter](../honesty.md).
+The synthetic generator guarantees a passing last candidate in the full policy.
+To see which backends actually answered and how often their outputs passed,
+use the [measured results](routing-measured-results.md) instead.

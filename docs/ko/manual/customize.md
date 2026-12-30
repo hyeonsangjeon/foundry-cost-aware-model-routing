@@ -1,115 +1,96 @@
-# 커스터마이징 가이드 — 본인 워크로드로 갈아끼우기 (D13)
+# 내 프롬프트 미리 확인하기
 
-이 저장소는 **본인 Foundry에서 그대로 돌려보라**는 전제로 만들어졌습니다. 그러려면 다섯
-군데만 바꾸면 됩니다. 각 지점은 별도 파일이라 코드를 건드리지 않고 설정만 교체하면
-됩니다. `measured = false` 프로젝션은 오프라인으로 즉시, `measured = true` 실측은 `.env`
-설정 + `az login` 후 [로컬 브라우저 실행 화면](../lab-notebook/09-live-routing-proof.md)의 승인 버튼으로.
+과제 하나를 작성하고 **모델에 요청을 보내기 전에** 프롬프트와 후보 모델, 예상 비용을 확인해 보세요. [CLI](install.md)와 텍스트 편집기만 있으면 됩니다. 미리 보기에는 Azure 계정이 필요 없습니다.
 
-## 바꾸는 곳 다섯
+## 과제 하나로 시작하기
 
-### 1. 프롬프트 (`system_prompt` / `user_prompt`)
-- **어디:** 워크로드 JSONL — `samples/telemetry/<name>.jsonl`. 태스크 행에 프롬프트 필드를 붙입니다.
-- **스키마(태스크 1건):**
-  ```json
-  {"task_id": "t-0001", "class": "generate",
-   "system_prompt": "You are a terse senior engineer.",
-   "user_prompt": "Write a Python function `solve(n)` returning the n-th prime.",
-   "validation": {"type": "regex", "pattern": "def\\s+solve"}}
-  ```
-- **고르기:** 실험 YAML의 `dataset.workload`가 어떤 파일을 쓸지 지목합니다(`experiments/*.yaml`).
-- 프롬프트가 없으면(텔레메트리 행만) 실제 모델을 부를 수 없어 **오프라인 투영만** 됩니다.
+저장소 최상위 폴더에 아래 한 줄을 `sum.jsonl`로 저장하세요. JSONL 파일은 한 줄에 완전한 JSON 객체 하나를 넣습니다. 민감한 정보 대신 예제 데이터를 쓰세요.
 
-### 2. 검증 규칙 (`validation`)
-- **어디:** 같은 태스크 행의 `validation` 블록. `router.validation`이 기계적으로 판정합니다.
-- **규칙 타입:** `contains` · `not_contains` · `equals` · `regex` · `nonempty` · `json_valid`,
-  그리고 이들을 묶는 `all` / `any`. **주관적 판정("좋아 보이면 통과") 금지** — 모두 출력
-  문자열에 대한 순수 함수입니다.
-  ```json
-  {"type": "all", "rules": [
-    {"type": "contains", "value": "def solve"},
-    {"type": "not_contains", "value": "TODO"}
-  ]}
-  ```
-- 규칙이 틀리면(알 수 없는 타입·정규식 오류) `validate_rule`이 **실행 전에 시끄럽게 실패**합니다.
-
-### 3. 플릿 — 배포 모델 목록과 역할 배정
-- **어디:** `samples/fleet/*.fleet.yaml` (예: `foundry-ext-full.fleet.yaml`, `foundry-5series.fleet.yaml`).
-- **고르기:** `.env`의 `FOUNDRY_FLEET_PATH`(또는 `COST_ROUTER_FLEET`).
-- arm별(cheapest/premium/router/ensemble) 어떤 배포를 부를지, provider가 무엇인지 정의합니다.
-
-### 4. 단가 (pricing)
-- **어디:** `samples/pricing/*.yaml` (예: `foundry-ext-full.yaml`; 본인 테넌트용은
-  `your-tenant.example.yaml`을 복사해서 실단가로).
-- **고르기:** `.env`의 `FOUNDRY_PRICING_PATH`(또는 `COST_ROUTER_PRICING`).
-- dry-run 추정과 실측 비용 환산이 **같은 단가표**를 쓰도록 `measure`가 이 경로를 존중합니다.
-
-### 5. 반복수 · 예산 (`n` · budget)
-- **어디:** 런 설정 — `benchmark.repetitions`·`benchmark.budget_usd`
-  (`benchmark plan`/`benchmark run`에서 `--budget-usd`로 상한을 덮어쓸 수 있습니다).
-  `cost-router measure run --n <반복>`은 dry-run 추정 규모를 잡을 때 그대로 씁니다.
-- `repetitions`는 셀당 반복(분산 확인용), 예산은 **하드 상한**입니다. 상한이 없으면 플랜
-  자체가 해석되지 않아 라이브 실행이 거부되고, 상한 도달 시 즉시 멈추고 `partial = true`
-  스냅샷을 남깁니다.
-
-## 5단계 레시피 — 내 워크로드 갈아끼우기
-
-1. **워크로드 작성.** `samples/telemetry/my-workload.jsonl`에 태스크를 한 줄에 하나씩 —
-   `task_id` · `class` · `system_prompt` · `user_prompt` · `validation`.
-2. **검증 규칙 확인.** 각 `validation`이 기계 판정 가능한지(`router.validation.validate_rule`로
-   로드 시 검사됨). 주관적 기준은 금지.
-3. **실험에 연결.** 실험 YAML의 `dataset.workload`를 새 파일로 지목(또는 새 실험 YAML 작성).
-4. **플릿·단가 지정.** `.env`에서 `FOUNDRY_FLEET_PATH`·`FOUNDRY_PRICING_PATH`를 본인 배포·단가로.
-5. **먼저 카탈로그로 확인, 그다음 승인 실행.** `cost-router measure catalog --workload
-   samples/telemetry/my-workload.jsonl`로 **나갈 프롬프트 전문·검증 규칙·후보 모델·추정
-   토큰·예상 비용**을 먼저 눈으로 확인 → 문제 없으면 런 설정의 `benchmark.workload`를 같은
-   파일로 지목하고 `cost-router benchmark plan --config <파일>`로 플랜을 해석한 뒤,
-   `cost-router benchmark run --config <파일> --live --approve-plan sha256:<...>`으로
-   승인 실행. 프롬프트가 바뀌면 manifest의 `workload_fingerprint`가
-   달라져 **다른 실험으로 정직하게 기록**됩니다.
-
-   이음매 주의: 3–4단계는 플랜 이전 경로(experiment YAML, `FOUNDRY_*` 환경변수)를
-   설정하지만 `benchmark plan`은 둘 다 읽지 않습니다 — arms와 단가표를 run config에서만
-   가져옵니다. 두 번 적어야 하는 것은 워크로드 하나입니다.
-
-!!! tip "실행 전에 다 보인다"
-    무엇이 나가는지는 실행 **전에** 확인할 수 있습니다 — `cost-router measure catalog`가
-    태스크 목록, 각 프롬프트 전문, 검증 규칙, 후보 모델, 추정 토큰, dry-run 비용까지
-    한 화면에 보여줍니다(유료 호출 0). "지금 이게 나갑니다"가 눈에 보인 다음에야
-    (유료) 라이브 호출이 시작됩니다.
-
-## 브라우저 실행 화면 — `cost-router dashboard --live`
-
-CLI 대신 **브라우저에서 같은 게이트**를 밟고 싶으면 브라우저 실행 화면을 씁니다. 5단계 레시피와
-정확히 같은 순서(연결 확인 → 프롬프트·dry-run → 승인 → 실행 → 스냅샷)를 대시보드에서 그대로.
-
-```bash
-az login                      # Entra 자격 증명은 환경에서 읽습니다 (브라우저에 입력란 없음)
-cost-router dashboard --live  # 127.0.0.1 전용 + 임의 포트 + 세션 토큰 URL을 콘솔에 출력
+```json
+{"task_id":"sum","class":"generate","system_prompt":"숫자로만 답하세요.","user_prompt":"2 + 2 = ?","validation":{"type":"equals","value":"4"}}
 ```
 
-- **바인딩.** `127.0.0.1`에만 붙고 임의 포트를 씁니다. 콘솔에 찍힌
-  `http://127.0.0.1:<PORT>/?cockpit=1&token=…` URL로 들어가야 브라우저 실행 화면이 열립니다. 토큰이
-  없거나 틀리면 `/cockpit/*` 라우트는 403이고 공개(정적) 빌드에는 `cockpit=1`이 없어
-  브라우저 실행 화면 자체가 렌더되지 않습니다.
-- **연결 패널.** `foundry status`의 **마스킹된** 출력을 그대로 재사용 — 엔드포인트(호스트만),
-  Entra 로그인 여부, 배포, 단가 파일. **자격 증명 입력란은 없습니다**(환경/`az login`에서 읽음).
-  누락 항목은 "무엇을 어떻게 설정하면 되는지" 인라인 안내.
-- **프롬프트 · dry-run.** 나갈 프롬프트 전문·검증 규칙·후보 모델·예상 비용을 실행 전에 표시
-  (유료 호출 0). CLI `measure catalog`와 같은 카탈로그입니다.
-- **승인하고 실행.** 예산 상한을 넣고 `승인하고 실행`을 눌러야 (유료) 스윕이 시작됩니다 —
-  이 버튼이 BOLT-01 §8의 **사람 승인 게이트**입니다. 자격 증명·예산·승인·사전등록 중 하나라도
-  비면 정직하게 거부하고 이유를 표시합니다.
-- **실시간 진행 · 스냅샷.** 진척·누적 지출 대 예산 게이지가 스트리밍되고 예산 도달 시 즉시
-  중단(`partial=true`). 완료되면 `results/cockpit/<run-id>/`를 **다시 읽어 렌더**합니다
-  (재생 경로가 곧 검증).
-
-측정이 끝나면 공개 목업이 소비할 형태로 정리합니다(테넌트 단가 마스킹, 커밋은 사람이):
+두 모델에 같은 과제를 한 번씩 보낸다고 가정하고 비용을 추정합니다.
 
 ```bash
-cost-router measure publish --run results/cockpit/<run-id>
+cost-router measure catalog --workload sum.jsonl \
+  --candidates gpt-5.4-mini,gpt-5.4 --n 1 \
+  --pricing samples/pricing/foundry-5series.yaml
 ```
 
-`--run`에는 그 런이 실제로 봉인한 스냅샷 디렉터리를 넣습니다. 위 브라우저 실행 화면이면
-`results/cockpit/<run-id>`, `benchmark run --live` 스윕이면
-`<artifacts.local_root>/run/<run-id>`입니다([측정 프로토콜](measurement-protocol.md) §3).
-발행된 JSON은 어느 쪽이든 `results/published/` 아래에 떨어집니다.
+`tasks=1  graded=1  ungraded=0`과 `pass if: output equals '4'`를 확인하세요. 여기서 `graded=1`은 답변이 통과했다는 뜻이 아니라 **규칙을 지정한 과제가 하나**라는 뜻입니다. 표에는 `gpt-5.4-mini`와 `gpt-5.4`를 한 번씩 호출할 때의 예상 비용이 나옵니다. 아직 모델을 호출하거나 선택하지 않았습니다.
+
+`measure catalog`가 이전 설정 방식을 쓴다는 안내가 나옵니다. 프롬프트 전문과 규칙을 확인하는 명령일 뿐 실행 계획을 만들거나 승인하지는 않습니다.
+
+## 과제 추가하기
+
+각 줄의 `task_id`가 겹치지 않도록 정하세요. `user_prompt`를 바꿀 때는 그에 맞게 `validation`도 수정하세요. 예상 토큰 수는 `tokens` 안에 `input`, `cached`, `output`, `reasoning`으로 지정할 수 있습니다. 생략하면 기본 추정치를 씁니다.
+
+| 검사 | 지정할 항목 |
+| --- | --- |
+| `equals`, `contains`, `not_contains` | 비교할 문자열 `value`. `case_sensitive: true`일 때만 대소문자를 구분합니다. `equals`는 기본적으로 앞뒤 공백을 제거합니다. |
+| `regex` | 정규식 `pattern`. JSON에서는 `def\\s+solve`처럼 씁니다. |
+| `nonempty`, `json_valid` | 추가 항목이 없습니다. |
+| `all`, `any` | `rules`에 규칙을 하나 이상 넣습니다. 각각 모두 통과하거나 하나 이상 통과해야 합니다. |
+
+예를 들어 아래 `validation`은 함수 정의가 있고 `TODO`가 없는지 검사합니다.
+
+```json
+{"type":"all","rules":[{"type":"regex","pattern":"def\\s+solve"},{"type":"not_contains","value":"TODO"}]}
+```
+
+미리 보기 명령을 다시 실행하세요. 알 수 없는 규칙이나 잘못된 정규식은 파일을 읽을 때 오류가 납니다. 프롬프트나 규칙을 바꾸면 `workload_fingerprint`도 달라져 다른 과제 묶음으로 구분됩니다.
+
+**다음 단계:** 코드를 평가하려면 [채점기가 있는 예제](workload-inventory.md)를 고르거나 아래에서 실행 계획을 준비하세요. 미리 보기에 규칙이 나타난다고 해서 답변이 자동으로 채점되지는 않습니다.
+
+## Azure 실행 계획 준비하기
+
+`cost-router config init`을 한 번 실행해 `.foundry.local.yaml`을 만드세요. `foundry.example.yaml`이 아니라 이 로컬 파일을 수정합니다. 자격 증명은 YAML에 넣지 마세요. 파일 경로는 계획 파일이 있는 폴더를 기준으로 지정합니다.
+
+| 설정 위치 | 지정할 내용 |
+| --- | --- |
+| `foundry`와 `arms` | 엔드포인트와 호출할 배포 이름. 특정 모델을 직접 호출할 수도 있고, 라우터 배포에 요청해 프롬프트마다 다른 모델이 답하도록 할 수도 있습니다. |
+| `benchmark.workload` | 이 예제에서는 `sum.jsonl`, 실제 실험에서는 검토를 마친 프롬프트 파일 |
+| `benchmark.rate_card` | 배포 모델별 요율표. 라우터를 쓰면 입력 토큰 추가 요금도 포함하세요. 예시는 `samples/pricing/rate-card-v2.example.yaml`입니다. |
+| `benchmark.repetitions`와 `benchmark.budget_usd` | 과제와 비교 방식별 반복 횟수, 0보다 큰 지출 한도 |
+| `benchmark.retry.max_retries` | HTTP `429` 또는 `5xx` 오류일 때의 재시도 횟수. 시간 초과나 오답은 재시도하지 않습니다. 템플릿에서는 `0`입니다. |
+
+실행 계획은 자체 `arms`와 요율표를 읽습니다. 미리 보기에서 지정한 두 후보나 [배포 모델 설정](fleet.md), [오프라인 실험 설정](experiments.md)을 자동으로 가져오지 않습니다.
+
+```bash
+cost-router benchmark plan --config .foundry.local.yaml
+```
+
+여기까지는 오프라인입니다. 과제 파일, 배포 모델, 예산, 계획한 실행 건수, `plan_hash`를 확인하세요. 처음 생성한 템플릿은 `run_mode: smoke`이고 `model-router` 배포 하나만 지정돼 있습니다. 위의 두 모델을 직접 비교하는 설정이 **아닙니다**. 의도와 다르면 수정한 뒤 다시 확인하세요.
+
+## 검토하고 승인하기 {#browser-run-screen}
+
+유료 비교 실험을 하려면 먼저 [Azure 설정](foundry-setup.md)과 [실행 계획](run-plan.md)을 준비하세요. 예시 값을 모두 바꾼 뒤에만 `template: false`로 설정하세요. 비용을 지출할 계획과 검토한 계획이 같은지 확인합니다.
+
+- **브라우저:** `cost-router dashboard --live --config .foundry.local.yaml`로 [로컬 승인 화면](dashboard.md#approved-run)을 여세요. 서버를 시작하는 것만으로는 실험이 실행되지 않습니다.
+- **터미널:** 벤치마크를 준비했다면 검토한 `sha256:…` 값을 `APPROVED_PLAN_HASH`에 지정하세요. 다음 명령은 **프롬프트를 전송하며 요금이 발생할 수 있습니다**.
+
+```bash
+cost-router benchmark run --config .foundry.local.yaml \
+  --live --approve-plan "$APPROVED_PLAN_HASH"
+```
+
+??? info "코드 채점에 필요한 조건"
+    CLI와 브라우저 모두 `run_mode: benchmark`이고 `benchmark.grader.kind`가 `exec-signals`일 때 과제 파일이 있는 폴더의 `harness/grade.py`로 코드를 채점합니다. `benchmarks/original-coding/`이 이런 구조입니다. 위의 한 줄 예제에는 채점기가 없고 `smoke` 모드에서도 채점하지 않습니다.
+
+    벤치마크에는 고정 요율표, `benchmark.smoke_authorization_ceiling_usd: null`, 평가 방법, 사전등록한 계획이 필요합니다. 자세한 내용은 [측정 절차](measurement-protocol.md)를 확인하세요. 프롬프트, 배포 모델, 요율, 예산을 바꾸면 계획의 해시가 바뀌므로 다시 검토해야 합니다.
+
+??? info "미리 보기의 다른 입력 방법"
+    `--candidates` 대신 `--fleet samples/fleet/foundry-5series.fleet.yaml`을 쓰면 `ensemble`에 지정된 모델의 비용을 추정합니다. `--n`으로 반복 횟수를 지정하고 `--budget-usd`로 한도와 추정액을 비교할 수 있습니다.
+
+    `measure catalog`에서는 직접 지정한 경로가 `FOUNDRY_FLEET_PATH`와 `FOUNDRY_PRICING_PATH`보다 우선합니다. 각각 `COST_ROUTER_FLEET`과 `COST_ROUTER_PRICING`으로도 지정할 수 있습니다. 이전 형식의 요율표가 필요하면 `samples/pricing/your-tenant.example.yaml`을 복사하세요. 기존 `measure run --live`로는 승인한 계획을 실행할 수 없습니다.
+
+??? example "실행 기록 검증과 공유용 요약 만들기"
+    `RUN_DIR`에 실제 저장 폴더를 지정하세요. 브라우저에서 실행했다면 `results/cockpit/<run-id>/`, CLI로 벤치마크를 실행했다면 `<artifacts.local_root>/run/<run-id>/`입니다.
+
+    ```bash
+    cost-router measure replay --run "$RUN_DIR"
+    cost-router measure publish --run "$RUN_DIR"
+    ```
+
+    `status: PASS`가 나오는지와 일부만 실행된 기록인지 확인하세요. 검증 대상은 답변의 정답 여부가 아니라 저장된 기록입니다. `publish`는 테넌트 요율을 가리고 `results/published/` 아래에 JSON을 저장합니다. 공유하기 전에 내용을 검토하세요. 두 명령 모두 Azure를 호출하지 않습니다.

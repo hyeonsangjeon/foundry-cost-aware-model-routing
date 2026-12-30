@@ -19,6 +19,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -76,6 +77,16 @@ def test_charts_only_render_is_deterministic(
     first = _render_into(tmp_path / "a", monkeypatch)
     second = _render_into(tmp_path / "b", monkeypatch)
     assert first == second
+
+
+def test_route_picker_counts_only_recorded_timeouts() -> None:
+    data = deepcopy(_BUNDLE)
+    failure = data["result"]["failures_detail"][0]
+    before = {row["deployment"]: row["timeouts"] for row in dash.arm_rows(data)}
+    # The number of graded attempts stays the same when the cause changes.
+    failure["fail_reason"] = "empty_output"
+    before[failure["deployment"]] -= 1
+    assert {row["deployment"]: row["timeouts"] for row in dash.arm_rows(data)} == before
 
 
 def test_render_covers_exactly_the_committed_charts() -> None:

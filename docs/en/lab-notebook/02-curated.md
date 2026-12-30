@@ -1,83 +1,44 @@
-# Experiment 02 · Which model the router chose, and why
+# 02 Why did the same model win three times?
 
-!!! abstract "One-line summary"
-    Run **5 tasks** with hand-written offline signals. Each row shows the chosen
-    model, reason, and cost from start to finish. The total is **56.7% lower** than
-    the **premium-on-every-task baseline**, which sends every task to the most expensive
-    candidate. All numbers are `measured = false`.
+We replaced the 100 generated cases with five tasks whose checks we wrote by hand.
+`mini-fast` passed twice on the first try. `balanced-pro` got the other three tasks,
+but for different reasons: two needed retries and one was a tie.
 
-<figure markdown="span">
-  ![Curated loop animation — the same escalation ladder applied to five hand-labelled tasks](/foundry-cost-aware-model-routing/assets/gif/curated.gif)
-  <figcaption>Curated loop — the same escalation ladder runs over five hand-labelled tasks, adopting a cheap candidate as soon as it passes cleanly.</figcaption>
-</figure>
+The model names are synthetic aliases. We read [fixed check results](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/routing-signals.sample.json) offline and made no live calls (`measured=false`). The task descriptions help identify the examples; no code was generated or graded.
 
-## What this experiment is
+## Five decisions you can trace
 
-- **Situation (when):** the 100-task run is too large to inspect one decision at a
-  time, so this experiment uses a small hand-built signal set.
-- **Task (what):** route **5 curated tasks** on fixed-fixture signals (`samples/responses/routing-signals.sample.json`).
-- **Experiment (what it tests):** confirm each routing decision (class, chosen model, reason, cost) at a human-verifiable scale, and reproduce the saving against the premium baseline.
+| Task | What the checks showed | Selected model | Selected cost |
+| --- | --- | --- | ---: |
+| `t-0001` Write `slugify` | The first candidate passed every check. | `mini-fast` | $0.000487 |
+| `t-0003` Patch `parse_duration` | `swift-coder` failed compilation and tests. Three other models tied. | `balanced-pro` | $0.032793 |
+| `t-0004` Plan pagination for `GET /orders` | `swift-coder` failed tests. The next candidate passed. | `balanced-pro` | $0.014663 |
+| `t-0005` Review retry delays | The first candidate passed every check. | `mini-fast` | $0.000215 |
+| `t-0006` Test `merge_intervals` | `mini-fast` and `swift-coder` both failed tests. The third candidate passed. | `balanced-pro` | $0.006880 |
 
-- **Config file:** `experiments/curated.yaml`
-- **Data:** curated fixture (`samples/responses/routing-signals.sample.json`)
-- **Reproducibility criteria:** pass rate ≥ 100%, savings ≥ 30%, tasks ≥ 3
+Why compare all four candidates on `t-0003`? The patch met the [comparison threshold](../manual/concept.md) of 0.75.
+`balanced-pro`, `deep-reasoner` and `premium-max` all passed. Policy order broke the tie in favor of the
+least expensive of the three. On the other four tasks the router stopped at the first pass.
 
-## Run
+!!! note "Five passes, two different totals"
+    The selected models cost **$0.055038**, **56.7%** below the $0.127136 for always choosing the most expensive candidate.
+    Pricing all 11 attempts instead gives **$0.206954**. The sample size, task mix and checks all changed
+    from [01](01-hero.md), so we can't attribute the larger percentage to any one of them.
+
+??? example "Which task made the biggest difference?"
+    ![Two first-try passes, two retries and one tie across the five tasks](/foundry-cost-aware-model-routing/assets/gif/curated.gif)
+
+    The largest **ratio** came from `t-0005`: `deep-reasoner` at $0.005121 cost 23.8 times as much as `mini-fast`. The largest **dollar difference** came from `t-0003`: choosing `balanced-pro` instead of `premium-max` accounted for $0.049188 of the $0.072098 gap.
+
+## Reproduce offline
 
 ```bash
 cost-router experiment run curated
+cost-router replay --json
 ```
 
-## Result — before / after
+`experiments/curated.yaml` requires at least 3 tasks, a 100% pass rate and at least a 30% reduction in selected cost.
+In the second command, compare `attempts` with `chosen`. Look for `clean-first`, `escalated` and `tie-broken` in `reason`.
+Leave off `--synth`: it generates different results for the same task IDs.
 
-```text
-before / after  (offline projection over synthetic data; labels.measured=false)
-  BEFORE  naive: premium model on every task   $0.13
-  AFTER   cost-aware routing                   $0.06
-  SAVED   $0.07  (56.7% lower)  at 100.0% coverage
-```
-
-| Metric | Value |
-| --- | --- |
-| Tasks | 5 |
-| Pass rate | 100.0% |
-| Premium-baseline cost | $0.13 |
-| Routing cost | $0.06 |
-| Savings rate | 56.7% |
-
-## The representative task
-
-```text
-spotlight  t-0005 · validate · clean-first
-  routed  mini-fast      $0.0002
-  naive   deep-reasoner  $0.0051   (23.8x more)
-```
-
-The cheapest candidate passed the check, so the router stopped there. The premium
-baseline called the more expensive model for the same task.
-
-## When to use this experiment
-
-- When you want the fastest possible check that the repo **actually works** (few tasks, instant run).
-- When you want to follow the routing logic by eye on **a small, readable dataset** rather than 100 synthetic tasks.
-
-!!! note "Curated vs the default experiment"
-    **Observation.** The curated sample's savings rate is 56.7%; [the default
-    experiment](../manual/projection-results.md)'s is 25.5%.
-
-    **Possible explanation.** The two runs differ in task count (5 against 100) and in
-    class and difficulty composition, and a larger share of the curated tasks is solved
-    by the cheapest candidate on the first try.
-
-    **Limit.** Those factors were **not separated**: this experiment does not vary task
-    count and composition independently, so it cannot attribute the gap to either one.
-    What it supports is that **the savings rate depends on workload composition**, which
-    is why the real number has to be measured on your own workload.
-
-## Reproduce this experiment
-
-```bash
-pip install -e .
-cost-router experiment run curated
-cost-router experiment run curated --json
-```
+[Next: if a cheaper model often passes, can we remove the expensive ones altogether?](03-coverage-cliff.md)

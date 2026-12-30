@@ -209,6 +209,9 @@ def test_rendered_demo_is_single_language_and_free_of_retired_wording(
     assert proc.returncode == 0, proc.stderr
     written = json.loads(proc.stdout)
     assert len(written) > 50, "the harness rendered almost nothing — check the stub DOM"
+    assert any("254" in line and "$3.36" in line for line in written), (
+        "Show the projected cost of all attempts alongside the selected answers"
+    )
     text = TAG.sub(" ", " ".join(written))
 
     hits = [term for term in RETIRED if term in text]

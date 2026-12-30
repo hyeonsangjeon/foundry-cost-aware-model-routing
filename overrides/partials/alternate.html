@@ -1,0 +1,4 @@
+{% for alt in config.extra.alternate if alt.lang != config.theme.language %}
+  {# static-i18n already points to the translated page. Don't let Material append the current path. #}
+  <a class="lab-language" href="{{ alt.link | url }}" target="_self" hreflang="{{ alt.lang }}" lang="{{ alt.lang }}">{{ alt.name }}</a>
+{% endfor %}

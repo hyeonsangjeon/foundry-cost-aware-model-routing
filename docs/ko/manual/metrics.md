@@ -1,125 +1,106 @@
-# 메트릭 & Azure Foundry
+# 실험 지표 읽고 저장하기
 
-`src/router/metrics.py`는 실험 실행 하나를 **정규화된 메트릭 레코드**로 바꾸는 단일 지점입니다.
-CLI·HTTP 서비스·대시보드가 모두 이 **공용 클래스**를 공유하므로 실험별 통계와 히스토리컬
-대시보드가 숫자를 손으로 다시 계산하지 않습니다.
+[실험 05](../lab-notebook/05-ensemble-fanout.md)에서 채택한 답변 6개만 계산하면
+**$0.132801**이지만, 검토한 후보 20개를 모두 합치면 **$0.496812**입니다.
+두 금액이 왜 다른지 실행 이력에서 확인해 보세요. 합성 데이터와 예시 단가로
+계산한 값이라 실제 Azure 청구액은 아닙니다.
 
-!!! note "저장소의 약속을 그대로 지킵니다"
-    - **오프라인·결정론적** — 추출은 순수 함수입니다. 같은 `ExperimentResult`는 같은
-      `ExperimentMetrics`(내용 주소 기반 `run_id` 포함)를 냅니다. 네트워크를 타지 않습니다.
-    - **`measured = false`** — 합성 데이터에 대한 투영이지, 측정된 Azure 지출이 아닙니다.
-    - **Foundry-ready, not Foundry-coupled** — Azure Monitor / OpenTelemetry 메트릭 형태로
-      렌더하지만 실제 전송은 **주입된 sink**로만 일어납니다.
+## 한 번 실행하고 이력에서 찾기
 
-## 핵심 구성요소
-
-| 이름 | 역할 |
-| --- | --- |
-| `fanout_stats(traces)` | compare(앙상블) 트레이스에서 팬아웃 비용을 회수합니다 — `fanout_usd` · `winner_usd` · `ensemble_tax_usd` · `tax_ratio` |
-| `ExperimentMetrics` | 실행 하나의 정규화 스냅샷(불변 dataclass) — 비용·통과율(`coverage` 필드)·팬아웃 비용 + `run_id` |
-| `ExperimentMetrics.to_metric_records()` | Azure Monitor / OTel 메트릭 데이터 포인트 리스트로 렌더 |
-| `extract_experiment_metrics(result)` | `ExperimentResult` → `ExperimentMetrics` (순수·결정론적) |
-| `JsonlMetricsStore` | append-only JSONL 히스토리 저장소 (`record` · `history` · `latest_per_experiment`) |
-| `FoundryMetricsEmitter` | 연결 문자열 인지 Foundry 이미터(오프라인 캡처 + 주입 sink) |
-| `record_experiment_metrics(...)` | 실행을 추출해 저장소·이미터로 보내는 공용 엔트리 포인트 |
-
-## 팬아웃 추가 비용
-
-비용을 고려하는 라우팅은 **가치 높은 태스크에서만** compare 모드로 모든 후보를 병렬 호출하고 이긴
-모델만 청구합니다. 트레이스의 `cost_usd`는 승자만 기록하므로 팬아웃 원가는 숨어 있습니다.
-`fanout_stats`가 그 숨은 비용을 회수합니다.
-
-```python
-from router.metrics import fanout_stats
-
-stats = fanout_stats(report.traces)
-# {'ensemble_tasks': 6, 'fanout_usd': 0.496812, 'winner_usd': 0.132801,
-#  'ensemble_tax_usd': 0.364011, 'tax_ratio': 3.741, ...}
-```
-
-`ensemble_tax_usd = fanout_usd − winner_usd` 는 **진 모델을 돌린 값**입니다. 세 필드 모두
-**compare 모드로 간 태스크만** 집계하므로, 팬아웃한 태스크가 없으면 `winner_usd`는 정의상
-0이고 이는 라우팅 총비용 `total_cost_usd`와 다른 값입니다. 자세한 실험은
-[실험 05 · 팬아웃 추가 비용](../lab-notebook/05-ensemble-fanout.md) 참고. 오프라인 대표 수치(3.74×)의 정본은 [오프라인 실험 결과](projection-results.md)입니다.
-
-## Azure Foundry 형태로 내보내기
+저장소 최상위 폴더에서 `ensemble` 실험을 실행하고 요약을 로컬 파일에 남깁니다.
+두 명령 모두 Azure에 접속하지 않습니다.
 
 ```bash
-cost-router metrics emit ensemble
-# 오프라인: "local capture (offline)" — 네트워크 송신 없음
+cost-router metrics emit ensemble --store results/local/metrics.jsonl
+cost-router metrics history --store results/local/metrics.jsonl \
+  --experiment ensemble --limit 1 --json
 ```
 
-연결 문자열이 있으면 이미터가 `configured = True`가 됩니다(그래도 기본 경로는 전송하지 않고
-로컬 캡처만 합니다 — 실제 전송은 주입된 sink의 몫):
-
-```bash
-export AZURE_AI_FOUNDRY_CONNECTION_STRING="InstrumentationKey=...;IngestionEndpoint=https://..."
-cost-router metrics emit ensemble --connection-string "$AZURE_AI_FOUNDRY_CONNECTION_STRING"
-# "Azure Foundry (configured)" — 여전히 오프라인 캡처. 전송은 sink 주입 시에만.
-```
-
-각 레코드는 Azure Monitor customMetric / OTel 데이터 포인트 형태입니다:
+첫 번째 명령은 지표 15개를 출력합니다. 두 번째 명령은 가장 최근 실행 한 건을
+목록으로 돌려줍니다. 그중 이번 비교에 필요한 필드만 추렸습니다.
 
 ```json
 {
-  "name": "router.ensemble.tax_usd",
-  "value": 0.364011,
-  "unit": "USD",
-  "timestamp": "2026-01-01T00:00:00Z",
-  "dimensions": {
-    "experiment": "ensemble", "source": "fixture",
-    "run_id": "38fb40ba53080601", "measured": "false",
-    "policy": "seed", "pricing": "illustrative"
-  }
+  "accepted": 6,
+  "baseline_usd": 0.250728,
+  "coverage": 1.0,
+  "delta_pct": 0.4703,
+  "ensemble_tax_usd": 0.364011,
+  "fanout_candidates": 20,
+  "fanout_usd": 0.496812,
+  "measured": false,
+  "routed_usd": 0.132801,
+  "source": "fixture",
+  "tax_ratio": 3.741
 }
 ```
 
-## 히스토리 저장·조회 (히스토리컬 대시보드)
+## 답변 하나를 골랐는데 왜 네 개 값을 낼까?
 
-실험을 실행하며 메트릭을 히스토리 저장소에 기록하면 대시보드의
-**Historical dashboard(실행 이력)** 패널과 `metrics history` 명령이 그 이력을 읽습니다.
+`parse_duration`을 고치는 과제(`t-0003`)의 검사 기록을 보면 `swift-coder`는
+테스트에 실패했고 `balanced-pro`, `deep-reasoner`, `premium-max`는 통과했습니다.
+동점일 때는 정책에 적힌 순서를 따르므로 `balanced-pro`를 채택합니다.
+네 이름은 모두 가상의 모델입니다. 프로그램은 모델을 호출하는 대신
+파일에 저장된 검사 결과(`source: fixture`)를 읽습니다.
 
-```bash
-cost-router experiment run ensemble --metrics-store runs.jsonl
-cost-router hero --metrics-store runs.jsonl
-cost-router metrics history --store runs.jsonl
-cost-router metrics history --store runs.jsonl --experiment ensemble --json
-```
+| 궁금한 점 | 필드 | 계산에 포함하는 값 |
+| --- | --- | --- |
+| 몇 과제를 통과했나? | `coverage` | `accepted / tasks` = 6/6입니다. 여기서는 과제 통과율이며 채점 커버리지가 아닙니다. |
+| 채택한 답변만 계산하면? | `routed_usd` | 과제마다 한 개씩 셉니다. 매번 프리미엄 모델을 쓴 경우($0.250728)보다 47.03% 저렴합니다(`delta_pct = 0.4703`). |
+| 후보를 전부 생성한다면? | `fanout_usd` | `compare` 모드에서 검토한 답변을 모두 셉니다. 이때는 $0.496812로 프리미엄 모델만 쓸 때보다 **더 비쌉니다**. |
+| 채택하지 않은 답변에 든 비용은? | `ensemble_tax_usd` | 같은 과제에서 전체 후보 비용과 채택한 답변 비용의 차이입니다. $0.496812 − $0.132801 = $0.364011입니다. |
+| 전체 후보 비용이 몇 배인가? | `tax_ratio` | 같은 과제에서 전체 후보 비용을 채택한 답변 비용으로 나누면 3.74배입니다. |
 
-라이브 서비스도 같은 저장소를 쓸 수 있습니다:
+**`routed_usd`와 `fanout_usd`를 더하지 마세요.** 채택한 답변을 두 번 세게 됩니다.
+후보가 하나인 과제와 여러 개인 과제가 섞여 있다면 `routed_usd`에
+채택하지 않은 답변 비용(`ensemble_tax_usd`)만 더하면 됩니다.
 
-```python
-from router.metrics import JsonlMetricsStore
-from router.server import RouterService, serve
+??? note "Python에서 계산 과정 확인하기"
+    `fanout_stats`는 과제별 기록에서 `mode`, `attempts`, `chosen`을 읽습니다.
+    이 함수가 돌려주는 `winner_usd`는 이력의 `routed_usd`와 달리 `compare` 모드의
+    과제만 집계합니다. 그런 과제가 없으면 `winner_usd`와 `tax_ratio`가 모두 0입니다.
 
-service = RouterService(metrics_store=JsonlMetricsStore("runs.jsonl"))
-# GET /experiment?name=ensemble 를 부를 때마다 한 줄씩 히스토리에 누적됩니다.
-```
+    ```python
+    from router.experiment import load_experiment, run_experiment
+    from router.metrics import extract_experiment_metrics, fanout_stats
 
-!!! tip "결정론과 라이브의 분리"
-    `GET /experiments`와 정적 `experiments.json`은 **순수 투영**이라 `recorded_at`이 `null`이고
-    항상 같은 값을 냅니다. `GET /experiment?name=`은 **실시간 동작**으로 현재 시각을 찍어
-    히스토리에 한 줄을 더합니다. 그래서 정적 데모는 재현 가능하고 라이브 서버는 활동에 따라
-    히스토리가 자랍니다.
+    result = run_experiment(load_experiment("ensemble"))
+    stats = fanout_stats(result.report.traces)
+    print(stats["winner_usd"], stats["fanout_usd"])  # 0.132801 0.496812
+    metrics = extract_experiment_metrics(result)
+    print(metrics.run_id, metrics.recorded_at)  # 38fb40ba53080601 None
+    ```
 
-## Foundry sink 주입 (전송이 실제로 일어나는 유일한 지점)
+## 이력을 비교할 때는 출처부터 확인하기
 
-```python
-from router.metrics import FoundryMetricsEmitter, extract_experiment_metrics
+`cost-router experiment run ensemble`이나 `cost-router hero`에
+`--metrics-store results/local/metrics.jsonl`을 붙여도 이력이 한 줄씩 쌓입니다.
+`recorded_at`은 기록한 시각(UTC)입니다. 같은 실험에서 주요 결과가 같으면
+`run_id`도 같을 수 있습니다. 이 값만으로는 실행을 구별하거나 선택 과정을 검증할 수 없습니다.
 
-def push_to_foundry(records):
-    ...  # Azure Monitor exporter 등 실제 전송 (여러분의 배포에서 구현)
+`--json`으로 `source`, `measured`, `dimensions`를 확인하세요.
+[기존 어댑터](foundry-live.md)도 같은 형식으로 `foundry-live` 행을 남깁니다.
+저장된 응답을 읽었다면 **새로 실측한 결과가 아닙니다**. 이력에 `cov=0.0%`로
+표시돼도 전부 실패한 게 아니라 채점하지 않은 경우가 있습니다.
+라우터 입력 요금도 빠져 있어 이 행으로 절감률을 계산할 수 없습니다.
 
-emitter = FoundryMetricsEmitter(
-    connection_string="InstrumentationKey=...",
-    sink=push_to_foundry,   # 전송은 오직 이 주입된 sink로만
-)
-emitter.emit(extract_experiment_metrics(result))
-```
+??? note "서비스에 이력을 남기거나 외부로 지표 보내기"
+    `JsonlMetricsStore.history()`는 오래된 기록부터, `latest_per_experiment()`는
+    실험마다 마지막 기록만 돌려줍니다. 로컬 서비스에서 파일로 저장하려면
+    `RouterService`에 `metrics_store=JsonlMetricsStore("results/local/metrics.jsonl")`을
+    넘기세요. `GET /experiment?name=ensemble`은 오프라인 실험을 한 번 실행해
+    기록하고, `GET /experiments`는 새 기록을 남기지 않고 목록만 보여줍니다.
 
-sink를 주입하지 않으면 레코드는 `emitter.captured`에만 쌓입니다 — 완전 오프라인·테스트 안전.
+    `ExperimentMetrics.to_metric_records()`는 `name`, `value`, `unit`,
+    `timestamp`, `dimensions`를 갖춘 Azure Monitor 또는 OpenTelemetry 형식으로
+    지표를 만듭니다. 예를 들어 `router.ensemble.tax_usd`는 `0.364011` USD입니다.
+    `record_experiment_metrics()`로 이력을 저장하면서 `FoundryMetricsEmitter`에
+    지표를 넘길 수도 있습니다.
 
-!!! tip "여기까지는 `measured = false` — 실측으로 넘어가려면"
-    이 페이지의 메트릭은 전부 합성 데이터에 대한 투영입니다. 실제 Azure Model Router의 토큰
-    usage로 **측정된 지출**(`measured = true`)을 얻으려면
-    [라이브 실측 어댑터](foundry-live.md)를 참고하세요.
+    `--connection-string`, `AZURE_AI_FOUNDRY_CONNECTION_STRING` 또는
+    `APPLICATIONINSIGHTS_CONNECTION_STRING`을 설정해도 `metrics emit`은
+    로컬에서만 지표를 수집합니다. 외부 전송은 별도로 연결한 `sink`가 담당합니다.
+    명령줄과 지표에 비밀값을 넣지 마세요. 식별 정보는 지우고 비용이 드는 전송은
+    반드시 사전 승인을 받으세요.
+
+합계가 아니라 특정 답변을 채택한 과정을 확인하려면 [감사 원장을 재생해 보세요](ledger.md).

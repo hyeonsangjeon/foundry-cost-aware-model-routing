@@ -1,265 +1,147 @@
-# OpenAI-compatible local proxy
+# Route a chat request to a local model
 
-Swap one `base_url` in your OpenAI SDK client to route requests through a local
-proxy that tries a fast local model first (Ollama or Apple Silicon MLX), checks the
-response, escalates to a cloud frontier model only on failure, enforces a pre-call
-spending limit, and seals every request into a hash-chained cost ledger.
+Point an OpenAI Chat Completions client at the proxy, then check the response headers to see which model answered. Start with a simulated request. For real local inference, use the **`local-offline-only`** preset so the proxy has no cloud tier.
 
-!!! info "Honesty labels — `measured=true` vs. `measured=false`"
-    - **Offline smoke runs** (`cost-router proxy --smoke` or
-      `python scripts/smoke_proxy.py`) talk to local in-process stub upstreams and
-      label every response and ledger entry `measured=false`.
-    - **Real upstream runs** targeting Ollama, Apple Silicon MLX, or cloud frontier
-      APIs label responses and ledger entries `measured=true`.
-    - Every request keeps its explicit provenance; smoke runs never masquerade as
-      measured spend.
+## Test without a model or key
 
-## 1. Drop-in endpoints
-
-The proxy speaks the OpenAI Chat Completions wire format on `127.0.0.1` by default,
-so existing Python, TypeScript, and `curl` callers switch with a single `base_url`
-change.
-
-| Method | Path | Purpose |
-| --- | --- | --- |
-| `POST` | `/v1/chat/completions` | Route a JSON chat completion (`Content-Type: application/json` required) across configured tiers, verify output, escalate on failure, enforce the spending limit, and append to the ledger. |
-| `GET` | `/v1/models` | Return the `auto` routing alias and configured tier models in OpenAI model-list format. |
-| `GET` | `/v1/budget` | Return cumulative spend, active spending limit, remaining USD budget, and request counters. |
-| `GET` | `/healthz` | Liveness probe returning status, version, active preset name, and current budget snapshot (`status`, `version`, `preset`, `budget`). |
-
-### Python OpenAI SDK quickstart
-
-```python
-from openai import OpenAI
-
-client = OpenAI(
-    base_url="http://127.0.0.1:8787/v1",
-    api_key="local-no-key-needed",
-)
-
-response = client.chat.completions.create(
-    model="auto",
-    messages=[
-        {"role": "system", "content": "Answer concisely."},
-        {"role": "user", "content": "Explain how HTTP 429 backpressure works."},
-    ],
-)
-print(response.choices[0].message.content)
-```
-
-Passing `api_key="local-no-key-needed"` satisfies the OpenAI SDK's client-side check
-without placing a real API key in application code. The proxy reads any cloud
-upstream key strictly from its own environment (`OPENAI_API_KEY`).
-
-### Inspecting models, budget, and health with `curl`
-
-```bash
-curl -s http://127.0.0.1:8787/healthz
-curl -s http://127.0.0.1:8787/v1/models
-curl -s http://127.0.0.1:8787/v1/budget
-```
-
-## 2. Bundled presets and environment variables
-
-Three presets ship out of the box so you can start without writing a YAML file.
-Cloud tiers are marked optional and are skipped automatically when `OPENAI_API_KEY`
-is unset:
-
-| Preset | Tier 1 (tried first) | Escalation tiers | Typical use |
-| --- | --- | --- | --- |
-| `ollama-to-frontier` | `local-ollama` — local Ollama (`qwen2.5-coder:7b`, `$0.00` token fee) | Optional `cloud-low-cost` (`gpt-4.1-mini`) → `cloud-frontier` (`gpt-5.4`) | Local-first coding and summarization on workstation/server GPUs with cloud escalation for hard prompts. |
-| `mlx-to-frontier` | `local-mlx` — local Apple Silicon MLX (`mlx-community/Qwen2.5-Coder-7B-Instruct-4bit`, `$0.00` token fee) | Optional `cloud-low-cost` (`gpt-4.1-mini`) → `cloud-frontier` (`gpt-5.4`) | Fast on-device inference on Apple Silicon Macs with cloud escalation only when verification fails. |
-| `local-offline-only` | `local-fast` — local Ollama (`qwen2.5-coder:7b`) | `local-strong` — local Ollama (`qwen2.5-coder:14b`), zero cloud calls | Air-gapped or zero-egress development where prompts must stay on localhost. |
-
-### Launch commands
-
-```bash
-# Ollama local-first -> cloud frontier escalation, $5.00 budget cap, ledger enabled
-cost-router proxy \
-  --preset ollama-to-frontier \
-  --port 8787 \
-  --budget-usd 5.00 \
-  --ledger proxy-ledger.jsonl
-
-# Apple Silicon MLX local-first -> cloud frontier escalation
-cost-router proxy \
-  --preset mlx-to-frontier \
-  --port 8787 \
-  --budget-usd 5.00
-
-# Strictly local routing (fast 7B -> strong 14B) with zero external calls
-cost-router proxy \
-  --preset local-offline-only \
-  --port 8787
-```
-
-### Environment variables
-
-Override preset defaults through standard environment variables. Secrets are read
-only from the process environment, and preset YAML loading rejects forbidden inline
-secret keys (`api_key`, `token`, `secret`, `password`, and similar fields) at load
-time.
-
-| Variable | Role | Default / example value |
-| --- | --- | --- |
-| `COST_ROUTER_OLLAMA_BASE_URL` | Base URL for the local Ollama OpenAI-compatible endpoint | `http://127.0.0.1:11434/v1` |
-| `COST_ROUTER_OLLAMA_MODEL` | Local Ollama model name tried on Tier 1 | `qwen2.5-coder:7b` |
-| `COST_ROUTER_MLX_BASE_URL` | Base URL for the local Apple Silicon MLX server | `http://127.0.0.1:8080/v1` |
-| `COST_ROUTER_MLX_MODEL` | Local Apple Silicon MLX model identifier tried on Tier 1 | `mlx-community/Qwen2.5-Coder-7B-Instruct-4bit` |
-| `OPENAI_API_KEY` | Bearer credential used by the proxy for cloud escalation tiers | *(exported in shell environment)* |
-| `COST_ROUTER_FRONTIER_BASE_URL` | Base URL for the frontier OpenAI-compatible upstream | `https://api.openai.com/v1` |
-| `COST_ROUTER_FRONTIER_MODEL` | Cloud frontier model identifier used on escalation | `gpt-5.4` |
-| `COST_ROUTER_PROXY_TOKEN` | Example bearer token variable passed via `--auth-token-env COST_ROUTER_PROXY_TOKEN` (required together with `--allow-remote-host` for non-loopback binding) | *(exported in shell environment)* |
-
-Optional mid-tier and offline-tier overrides are also supported (`COST_ROUTER_TIER2_BASE_URL`,
-`COST_ROUTER_TIER2_MODEL`, `COST_ROUTER_LOCAL_FAST_BASE_URL`,
-`COST_ROUTER_LOCAL_FAST_MODEL`, `COST_ROUTER_LOCAL_STRONG_BASE_URL`, and
-`COST_ROUTER_LOCAL_STRONG_MODEL`).
-
-## 3. Pre-call spending limit (budget gate)
-
-When `--budget-usd` is set, the proxy evaluates the spending limit **before** calling
-a priced upstream. If cumulative spend plus the projected call would exceed the
-configured ceiling, the proxy short-circuits locally and returns `HTTP 429` with
-error type `budget_exceeded` and code `budget_gate_blocked`:
-
-```json
-{
-  "error": {
-    "message": "proxy budget exceeded (max_budget_usd_exceeded): requested $0.008160, remaining $0.000100, cap $0.000100",
-    "type": "budget_exceeded",
-    "code": "budget_gate_blocked",
-    "param": null
-  }
-}
-```
-
-Because the check runs before the upstream HTTP request leaves localhost, a rejected
-request adds `$0.00` to your provider bill. Poll `GET /v1/budget` at any time to see
-current cumulative spend and remaining headroom.
-
-## 4. Verification and escalation
-
-Receiving an HTTP 200 from a local model does not mean the answer is usable. Before
-returning a Tier 1 completion to the caller, the proxy runs three deterministic checks
-and escalates to the next tier only when one fails:
-
-1. **HTTP or transport errors** — connection failures (for example, local runtime
-   offline), timeouts, or non-2xx status codes from the local upstream.
-2. **Empty output** — missing choices or blank assistant message content.
-3. **Invalid JSON under `json_object`** — when the caller sets
-   `response_format: {"type": "json_object"}`, the proxy parses the assistant message
-   as JSON and escalates if parsing fails instead of forwarding malformed output.
-
-```python
-response = client.chat.completions.create(
-    model="auto",
-    response_format={"type": "json_object"},
-    messages=[{"role": "user", "content": "Return {\"status\": \"ok\"} as JSON."}],
-)
-```
-
-Every rejected attempt is counted in `X-Cost-Router-Attempts` and stored in the
-ledger, so escalation overhead remains transparent rather than hidden behind the
-winning call.
-
-## 5. Observability response headers
-
-Every response from `POST /v1/chat/completions` includes routing, cost, budget, and
-integrity headers so callers and API gateways can log routing behavior without
-parsing custom JSON fields:
-
-| Header | Meaning |
-| --- | --- |
-| `X-Cost-Router-Selected-Model` | Upstream model identifier that produced the accepted answer. |
-| `X-Cost-Router-Selected-Tier` | Tier label of the accepted model from the active preset (for example `local-ollama`, `local-mlx`, `local-fast`, `local-strong`, `cloud-low-cost`, or `cloud-frontier`). |
-| `X-Cost-Router-Attempts` | Total upstream attempts executed for the request (`1` on first-tier pass, `2+` after escalation). |
-| `X-Cost-Router-Escalated` | `true` when the request escalated past the first tier; `false` otherwise. |
-| `X-Cost-Router-Estimated-Cost-Usd` | Computed USD cost for the request from recorded token usage and the active rate card. |
-| `X-Cost-Router-Remaining-Budget-Usd` | Remaining USD headroom under `--budget-usd` after recording this request (or `unlimited` when uncapped). |
-| `X-Cost-Router-Ledger-Hash` | SHA-256 hash of the sealed ledger record appended for this request. |
-| `X-Cost-Router-Measured` | `true` for real upstream calls; `false` for local stub smoke tests. |
-
-## 6. Hash-chained proxy ledger and cost-replay verification
-
-Passing `--ledger proxy-ledger.jsonl` records every proxied request in an
-append-only, hash-chained JSONL ledger. Each line captures the selected model, tier,
-attempt count, escalation state, token usage, rate snapshot, `measured` flag,
-`previous_hash`, and `record_hash`.
-
-Verify chain integrity and recompute every recorded cost from stored usage with:
-
-```bash
-cost-router ledger proxy-verify --ledger proxy-ledger.jsonl
-```
-
-Verification checks three invariants:
-
-- **Chain continuity** — every line's `previous_hash` matches the preceding line's
-  `record_hash`.
-- **Tamper detection** — modifying even a single byte in any record fails the hash
-  check immediately.
-- **Deterministic cost replay** — every record's USD amount is recalculated from its
-  stored token counts and rate snapshot; any discrepancy fails verification.
-
-For the underlying ledger architecture shared across offline and measured tracks, see
-[Audit ledger](ledger.md).
-
-## 7. Zero-key offline smoke test
-
-Test the entire proxy loop — local pass, verification-driven escalation, `HTTP 429`
-(`type: budget_exceeded`, `code: budget_gate_blocked`) enforcement, `X-Cost-Router-*`
-headers, and ledger verification — without any API key, cloud call, or local model
-download:
+After [installing the CLI](install.md), run:
 
 ```bash
 cost-router proxy --smoke
 ```
 
-You can also run the standalone smoke script directly:
+Look for `proxy smoke PASS` and `measured=false`. The test starts temporary servers on your machine, checks three outcomes and verifies the request ledger before shutting down:
+
+1. The first model returns a usable answer.
+2. The first reply is invalid JSON, so the next model answers.
+3. A tight budget blocks the next attempt with HTTP `429`. The simulated cloud call count stays unchanged.
+
+`cost-router proxy --smoke --json` shows `selected_model` for each success. With the default preset, the names are `qwen2.5-coder:7b` and `gpt-4.1-mini`. Both responses are simulated. `python scripts/smoke_proxy.py` checks all three presets.
+
+## Connect to Ollama
+
+For this step, have Ollama running at `http://127.0.0.1:11434/v1`. Check `ollama list` for both `qwen2.5-coder:7b` and `qwen2.5-coder:14b`. Keep both model addresses on localhost.
+
+In one terminal, start the proxy and record requests:
 
 ```bash
-python scripts/smoke_proxy.py
+cost-router proxy --preset local-offline-only --port 8787 \
+  --ledger proxy-ledger.jsonl
 ```
 
-The smoke run spins up local stub upstreams on loopback ports, exercises every code
-path, verifies the emitted ledger with `proxy-verify`, and shuts everything down
-cleanly. Every smoke record is marked `measured=false` (`X-Cost-Router-Measured:
-false`).
+In another terminal, send a request with `model: auto` to follow the preset order.
 
-## 8. Scope notes and security boundaries
+=== "curl"
 
-- **`stream: false` in v1** — streaming responses are not yet enabled in v1 because
-  the proxy buffers the full candidate completion to run empty-output and
-  `json_object` verification before deciding whether to accept or escalate. Requests
-  passing `stream: true` are rejected with HTTP 400 (`unsupported_stream`) instead
-  of bypassing verification.
-- **Loopback binding by default and gated remote binding** — the server binds to
-  `127.0.0.1` by default and refuses any non-loopback `--host` unless you pass
-  **both** `--allow-remote-host` **and** a non-empty bearer token via
-  `--auth-token-env` (for example, `export COST_ROUTER_PROXY_TOKEN="<random-secret>"`
-  with `cost-router proxy --host 0.0.0.0 --allow-remote-host --auth-token-env COST_ROUTER_PROXY_TOKEN`).
-  When `--auth-token-env` is active, clients must send `Authorization: Bearer <token>`
-  (or pass that token as `api_key` in the OpenAI SDK).
-- **Strict `Content-Type: application/json` enforcement** — `POST /v1/chat/completions`
-  requires `Content-Type: application/json`; requests missing that media type are
-  rejected before parsing.
-- **Loopback DNS rebinding and CSRF protection** — when bound to loopback, the proxy
-  validates incoming `Host` and `Origin` headers to block DNS rebinding attacks and
-  cross-site browser requests (CSRF).
-- **Upstream HTTP redirects refused** — the proxy refuses 3xx HTTP redirects from
-  upstream servers rather than following them automatically, so `Authorization` and
-  `api-key` credentials are never forwarded cross-origin.
-- **No inline credentials in YAML** — preset, policy, and pricing YAML files never
-  store API keys or tokens; cloud and proxy credentials are read strictly from
-  environment variables such as `OPENAI_API_KEY` and the variable named by
-  `--auth-token-env`.
-- **Honest labeling** — local stub smoke tests always record `measured=false`; real
-  Ollama, Apple Silicon MLX, and cloud upstream calls record `measured=true`.
+    ```bash
+    curl -i http://127.0.0.1:8787/v1/chat/completions \
+      -H 'Content-Type: application/json' \
+      -d '{
+        "model": "auto",
+        "messages": [{"role": "user", "content": "Return 2 + 2 as JSON with key answer."}],
+        "response_format": {"type": "json_object"},
+        "stream": false
+      }'
+    ```
 
-## Related documents
+=== "Python"
 
-- [CLI reference](cli.md)
-- [Audit ledger](ledger.md)
-- [Routing-mode measured results](routing-measured-results.md)
-- [Honesty Charter](../honesty.md)
+    Install the OpenAI SDK in the client environment (`python -m pip install openai`). The key below is a placeholder for the SDK. Disabling client retries makes it easier to count attempts by the proxy.
+
+    ```python
+    from openai import OpenAI
+
+    client = OpenAI(
+        base_url="http://127.0.0.1:8787/v1",
+        api_key="local-no-key-needed",
+        max_retries=0,
+    )
+    reply = client.chat.completions.with_raw_response.create(
+        model="auto",
+        messages=[{"role": "user", "content": "Return 2 + 2 as JSON with key answer."}],
+        response_format={"type": "json_object"},
+        stream=False,
+    )
+    print(reply.headers["X-Cost-Router-Selected-Model"])
+    print(reply.headers["X-Cost-Router-Attempts"])
+    print(reply.parse().choices[0].message.content)
+    ```
+
+If the first model passes, expect HTTP `200` with headers like these:
+
+```text
+X-Cost-Router-Selected-Model: qwen2.5-coder:7b
+X-Cost-Router-Selected-Tier: local-fast
+X-Cost-Router-Attempts: 1
+X-Cost-Router-Escalated: false
+X-Cost-Router-Measured: true
+```
+
+If the second model answers, expect `qwen2.5-coder:14b`, `local-strong` and two attempts. **`Measured: true` means the proxy is using real servers, including local ones.** It does not mean a paid API was called. These local rates are zero; they don't include hardware costs.
+
+## What triggers another attempt?
+
+With `auto`, the proxy tries the next configured model after a connection error, timeout, non-2xx HTTP status, malformed response, or blank answer without a tool call. If `response_format` is `json_object` or `json_schema`, invalid JSON also triggers another attempt. The proxy checks syntax, not schema compliance or correctness: `{"answer":5}` could pass.
+
+| Response | What to do |
+| --- | --- |
+| `400 unsupported_stream` | Omit `stream` or set it to `false`. The proxy checks the complete reply. |
+| `415 unsupported_media_type` | Send `Content-Type: application/json`. |
+| `429 budget_gate_blocked` | Inspect `/v1/budget`. The proxy did not send the blocked attempt. Earlier attempts may have incurred costs. |
+| `503 all_tiers_failed` | Check the model names, server addresses and failure reasons. No model returned an acceptable reply. |
+
+**Next:** stop the proxy with `Ctrl+C`, then verify the optional [request ledger](ledger.md).
+
+```bash
+cost-router ledger proxy-verify --ledger proxy-ledger.jsonl
+```
+
+`status: PASS` means the record hashes and links (`previous_hash` to `record_hash`) match, and the costs can be recomputed from stored token counts and rates. It does not verify an invoice.
+
+## Optional settings
+
+??? warning "Allow cloud calls only if you can send prompts and incur charges"
+    `cost-router proxy --list-presets` shows configured models. The default `ollama-to-frontier` and the Apple Silicon `mlx-to-frontier` presets **can send the prompt to the cloud** if the proxy process has `OPENAI_API_KEY`. Without that key, both cloud tiers are skipped.
+
+    | Preset | First model | Next models, in order |
+    | --- | --- | --- |
+    | `local-offline-only` | Ollama 7B | Ollama 14B only |
+    | `ollama-to-frontier` | `qwen2.5-coder:7b` | `gpt-4.1-mini`, then `gpt-5.4` |
+    | `mlx-to-frontier` | `mlx-community/Qwen2.5-Coder-7B-Instruct-4bit` | `gpt-4.1-mini`, then `gpt-5.4` |
+
+    Start **one** of these instead of the local-only server:
+
+    ```bash
+    cost-router proxy --preset ollama-to-frontier --budget-usd 5 --max-request-usd 0.50
+    ```
+
+    ```bash
+    cost-router proxy --preset mlx-to-frontier --budget-usd 5 --max-request-usd 0.50
+    ```
+
+    Before each priced attempt the proxy checks an estimate against both the process budget and the per-request limit. It returns `429` (`budget_exceeded`) instead of sending an attempt that does not fit. These are local controls, not a provider billing limit.
+
+??? example "Inspect the server, model list and spending"
+    ```bash
+    curl -s http://127.0.0.1:8787/healthz
+    curl -s http://127.0.0.1:8787/v1/models
+    curl -s http://127.0.0.1:8787/v1/budget
+    ```
+
+    The first returns the version, preset and budget. The second lists aliases, tiers and model names, not a connectivity check. The third shows spent, reserved and remaining amounts and counters.
+
+    `X-Cost-Router-Attempts` excludes skipped tiers. `X-Cost-Router-Estimated-Cost-Usd` uses reported usage across attempts, including rejected replies. `X-Cost-Router-Remaining-Budget-Usd` shows remaining headroom or `unlimited`. `X-Cost-Router-Ledger-Hash` is present when a record was saved with `--ledger`.
+
+??? info "Override addresses, models or client authentication"
+    Each prefix takes `_BASE_URL` or `_MODEL`. For example, `COST_ROUTER_OLLAMA_MODEL` changes the first model in `ollama-to-frontier`, **not** in `local-offline-only`.
+
+    | Prefix | Default address |
+    | --- | --- |
+    | `COST_ROUTER_LOCAL_FAST`, `COST_ROUTER_LOCAL_STRONG` | `http://127.0.0.1:11434/v1` |
+    | `COST_ROUTER_OLLAMA` | `http://127.0.0.1:11434/v1` |
+    | `COST_ROUTER_MLX` | `http://127.0.0.1:8080/v1` |
+    | `COST_ROUTER_TIER2`, `COST_ROUTER_FRONTIER` | `https://api.openai.com/v1` |
+
+    Keep credentials in environment variables, not preset YAML. The proxy listens on `127.0.0.1` by default and checks `Host` and `Origin` in loopback mode. It refuses upstream redirects.
+
+    Binding outside localhost requires both `--allow-remote-host` and `--auth-token-env COST_ROUTER_PROXY_TOKEN` with a nonempty token in that variable. When client authentication is enabled, send the proxy token as `Authorization: Bearer <token>` on `/v1/` requests or use it as the SDK's `api_key`. Do not use the cloud key for this.

@@ -28,8 +28,8 @@ help:
 	@echo "  policy-regression Compare CANDIDATE vs POLICY on the synth workload"
 	@echo "  lint              ruff check . (if installed)"
 	@echo "  test              pytest (if installed)"
-	@echo "  docs              Serve the Korean docs site locally (mkdocs serve)"
-	@echo "  docs-build        Build the Korean docs site (mkdocs build --strict)"
+	@echo "  docs              Serve the bilingual docs site locally (mkdocs serve)"
+	@echo "  docs-build        Build the bilingual docs site (mkdocs build --strict)"
 
 tour:
 	@echo "Model-routing experiment scaffold"

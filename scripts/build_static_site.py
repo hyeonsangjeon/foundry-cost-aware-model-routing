@@ -10,9 +10,10 @@ The injected endpoints are **relative** (``healthz.json`` — no leading slash),
 so the export works no matter where it is mounted: the site root, a Vercel
 deployment, or ``…/foundry-cost-aware-model-routing/demo/`` on project Pages.
 
-Everything is generated deterministically from the bundled synthetic workload —
-no network, no secrets, generic placeholder models only. Numbers are identical
-to ``make replay`` / the live service by construction (same pipeline call).
+The offline view is generated deterministically from the bundled synthetic
+workload, with the same pipeline as ``make replay``. The separate measured
+view reads only the published, masked experiment 12 aggregates. Neither
+view contacts a model or needs credentials.
 
 Each locale renders in its own language. ``render_dashboard(locale)`` resolves
 the per-locale prose from ``router.demo_i18n``, injects the matching measured-tab
@@ -118,12 +119,7 @@ def _payload(service: RouterService, path: str) -> object:
 
 
 def _localize(html: str, locale: str) -> str:
-    """Return the dashboard HTML with locale-correct ``lang``, reciprocal
-    ``canonical``/``hreflang`` metadata, and a visible EN<->KO switch link.
-
-    The dashboard body stays English (a locale-neutral technical cockpit); only
-    the language attribute, alternate metadata, and switch affordance change.
-    """
+    """Add Pages navigation and alternate metadata to the localized dashboard."""
     if locale not in _DEMO_URLS:
         raise SystemExit(f"unknown demo locale {locale!r} (expected en or ko)")
 
@@ -141,13 +137,19 @@ def _localize(html: str, locale: str) -> str:
     html = html.replace("<head>", "<head>\n" + meta, 1)
 
     href, other, label = _SWITCH[locale]
-    switch = (
-        f'<a class="badge" href="{href}" hreflang="{other}" rel="alternate" '
-        f'lang="{other}">{label}</a>\n    '
+    docs = "문서로 돌아가기" if locale == "ko" else "Back to docs"
+    navigation = (
+        '<nav class="page-links">'
+        f'<a href="../"><span aria-hidden="true">← </span>{docs}</a>'
+        f'<a id="localeSwitch" href="{href}" hreflang="{other}" rel="alternate" '
+        f'lang="{other}">{label}</a></nav>'
     )
-    if '<div class="badges">' not in html:
-        raise SystemExit("dashboard HTML has no .badges block for the switch link")
-    html = html.replace('<div class="badges">\n', '<div class="badges">\n    ' + switch, 1)
+    if "<!-- pages-nav -->" not in html:
+        raise SystemExit("dashboard HTML has no Pages navigation slot")
+    html = html.replace("<!-- pages-nav -->", navigation, 1)
+    # Both locale demos sit one directory below their own documentation.
+    for folder in ("manual", "lab-notebook"):
+        html = html.replace(f'href="{_SITE_URL}{folder}/', f'href="../{folder}/')
     return html
 
 

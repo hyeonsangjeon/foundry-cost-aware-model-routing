@@ -1,0 +1,31 @@
+{% autoescape true %}
+{% set labels = ['비용', '통과 과제', '채점 횟수'] if ko else ['Cost', 'Passed', 'Graded'] %}
+<table class="route-table">
+  <thead>
+    <tr>
+      <th scope="col">{{ '호출 방식과 배포' if ko else 'Route and deployment' }}</th>
+      <th scope="col">{{ '응답 모델과 횟수' if ko else 'Models and replies' }}</th>
+      {% for label in labels %}<th scope="col">{{ label }}</th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for route in routes %}
+      {% set counts = coverage[route.deployment] %}
+      <tr>
+        <th scope="row">
+          {{ ('직접 호출' if ko else 'Direct') if route.label == 'direct-premium' else route.mode }}
+          <code>{{ route.deployment }}</code>
+        </th>
+        <td>
+          {% for model, replies in route.backends.items() %}
+            <div><code>{{ model }}</code> <strong>× {{ replies }}</strong></div>
+          {% endfor %}
+        </td>
+        <td data-label="{{ labels[0] }}">{{ format_usd(route.total_usd) if route.cost_complete else ('산정 불가' if ko else 'Incomplete') }}</td>
+        <td data-label="{{ labels[1] }}">{{ route.tasks_passed }}/{{ route.tasks_planned }}<small>{{ '%.1f%%' | format(route.pass_rate * 100) }}</small></td>
+        <td data-label="{{ labels[2] }}">{{ counts.graded }}/{{ counts.planned }}<small>{{ '%.1f%%' | format(route.coverage * 100) }}</small></td>
+      </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endautoescape %}

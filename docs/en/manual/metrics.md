@@ -1,132 +1,106 @@
-# Metrics & Azure Foundry
+# Read and save run metrics
 
-`src/router/metrics.py` is the single place that turns one experiment run into a
-**normalized metrics record**. The CLI, the HTTP service, and the dashboard all share
-this **common class**, so per-experiment statistics and the historical dashboard never
-recompute the numbers by hand.
+In [experiment 05](../lab-notebook/05-ensemble-fanout.md), the six answers kept
+cost **$0.132801** in the simulation. Counting all 20 candidates brings the total
+to **$0.496812**. Use the metrics to see what that difference buys before
+comparing strategies. These are synthetic prices and outcomes, not Azure charges.
 
-!!! note "It keeps the repository's promises intact"
-    - **Offline and deterministic** — extraction is a pure function. The same
-      `ExperimentResult` yields the same `ExperimentMetrics` (including a content-addressed
-      `run_id`). Nothing touches the network.
-    - **`measured = false`** — these are projections over synthetic data, not measured
-      Azure spend.
-    - **Foundry-ready, not Foundry-coupled** — records render in the shape of Azure Monitor
-      / OpenTelemetry metrics, but the actual send happens only through an **injected sink**.
+## Save one run and read it back
 
-## Core components
-
-| Name | Role |
-| --- | --- |
-| `fanout_stats(traces)` | Recovers the **full fan-out cost** — every candidate call, not just the winner — from compare (ensemble) traces (`fanout_usd` · `winner_usd` · `ensemble_tax_usd` · `tax_ratio`) |
-| `ExperimentMetrics` | Normalized snapshot of a single run (immutable dataclass) — cost, pass rate (emitted as the `coverage` field), fan-out cost, plus `run_id` |
-| `ExperimentMetrics.to_metric_records()` | Renders a list of Azure Monitor / OTel metric data points |
-| `extract_experiment_metrics(result)` | `ExperimentResult` → `ExperimentMetrics` (pure and deterministic) |
-| `JsonlMetricsStore` | Append-only JSONL history store (`record` · `history` · `latest_per_experiment`) |
-| `FoundryMetricsEmitter` | Connection-string-aware Foundry emitter (offline capture + injected sink) |
-| `record_experiment_metrics(...)` | Common entry point that extracts a run and sends it to the store and emitter |
-
-## Ensemble fan-out cost
-
-Cost-aware routing calls every candidate in compare mode **only on high-value
-tasks**, and bills only the winning model. A trace's `cost_usd` records the winner alone,
-so the cost of the discarded candidate calls does not appear there. `fanout_stats`
-recovers it.
-
-```python
-from router.metrics import fanout_stats
-
-stats = fanout_stats(report.traces)
-# {'ensemble_tasks': 6, 'fanout_usd': 0.496812, 'winner_usd': 0.132801,
-#  'ensemble_tax_usd': 0.364011, 'tax_ratio': 3.741, ...}
-```
-
-`ensemble_tax_usd = fanout_usd − winner_usd` is **what the losing models cost to run**.
-For the full experiment, see
-[Experiment 05 · Ensemble fan-out cost](../lab-notebook/05-ensemble-fanout.md). The canonical
-source for the offline headline figure (3.74×) is [Offline experiment results](projection-results.md).
-
-## Exporting in Azure Foundry shape
+From the repository root, run the offline `ensemble` experiment and keep its
+summary in a local history file. Neither command contacts Azure.
 
 ```bash
-cost-router metrics emit ensemble
-# offline: "local capture (offline)" — no network send
+cost-router metrics emit ensemble --store results/local/metrics.jsonl
+cost-router metrics history --store results/local/metrics.jsonl \
+  --experiment ensemble --limit 1 --json
 ```
 
-With a connection string present, the emitter reports `configured = True` (even so, the
-default path sends nothing and only captures locally — the actual send belongs to the
-injected sink):
-
-```bash
-export AZURE_AI_FOUNDRY_CONNECTION_STRING="InstrumentationKey=...;IngestionEndpoint=https://..."
-cost-router metrics emit ensemble --connection-string "$AZURE_AI_FOUNDRY_CONNECTION_STRING"
-# "Azure Foundry (configured)" — still an offline capture. The send happens only when a sink is injected.
-```
-
-Each record has the shape of an Azure Monitor customMetric / OTel data point:
+The first command prints 15 data points. The second returns a list with one
+summary. These are selected fields from that row:
 
 ```json
 {
-  "name": "router.ensemble.tax_usd",
-  "value": 0.364011,
-  "unit": "USD",
-  "timestamp": "2026-01-01T00:00:00Z",
-  "dimensions": {
-    "experiment": "ensemble", "source": "fixture",
-    "run_id": "38fb40ba53080601", "measured": "false",
-    "policy": "seed", "pricing": "illustrative"
-  }
+  "accepted": 6,
+  "baseline_usd": 0.250728,
+  "coverage": 1.0,
+  "delta_pct": 0.4703,
+  "ensemble_tax_usd": 0.364011,
+  "fanout_candidates": 20,
+  "fanout_usd": 0.496812,
+  "measured": false,
+  "routed_usd": 0.132801,
+  "source": "fixture",
+  "tax_ratio": 3.741
 }
 ```
 
-## Storing and reading history (the historical dashboard)
+## Follow one task into the totals
 
-Record metrics into the history store as you run experiments, and the dashboard's
-**Historical dashboard** panel and the `metrics history` command read that history.
+For the `parse_duration` patch (`t-0003`), the saved checks say `swift-coder`
+failed a test. `balanced-pro`, `deep-reasoner` and `premium-max` passed.
+The policy breaks the tie in favor of `balanced-pro`, the first passing
+candidate in its order. All four names are placeholders. The program reads
+checks from a file (`source: fixture`); it never asks these models for code.
 
-```bash
-cost-router experiment run ensemble --metrics-store runs.jsonl
-cost-router hero --metrics-store runs.jsonl
-cost-router metrics history --store runs.jsonl
-cost-router metrics history --store runs.jsonl --experiment ensemble --json
-```
+| Question | Field | What counts |
+| --- | --- | --- |
+| How many tasks passed? | `coverage` | `accepted / tasks` = 6/6. This is the offline task pass rate, not grading coverage. |
+| What if we count only the selected answer? | `routed_usd` | One selection per task. Against the $0.250728 premium baseline, `delta_pct = 0.4703` means 47.03% less. |
+| What if we generate every candidate? | `fanout_usd` | All attempts on tasks in `compare` mode, including rejected answers. Here, $0.496812 **exceeds** the premium baseline. |
+| How much went to discarded answers? | `ensemble_tax_usd` | All candidates minus the selected ones on those same tasks: $0.496812 − $0.132801 = $0.364011. |
+| How much larger is the full amount? | `tax_ratio` | All candidates divided by the selected ones on those tasks: 3.74×. |
 
-The live service can use the same store:
+**Do not add `routed_usd` to `fanout_usd`.** That would count the selected
+answers twice here. For a mix of single and multiple candidates, add only
+`ensemble_tax_usd` to `routed_usd` to include the discarded candidates.
 
-```python
-from router.metrics import JsonlMetricsStore
-from router.server import RouterService, serve
+??? note "Where the numbers come from in Python"
+    `fanout_stats` reads each trace's `mode`, `attempts` and `chosen` fields.
+    Its `winner_usd` counts only `compare` tasks, unlike `routed_usd` in history.
+    With no such tasks, `winner_usd` and `tax_ratio` are both zero.
 
-service = RouterService(metrics_store=JsonlMetricsStore("runs.jsonl"))
-# Every call to GET /experiment?name=ensemble appends one line to the history.
-```
+    ```python
+    from router.experiment import load_experiment, run_experiment
+    from router.metrics import extract_experiment_metrics, fanout_stats
 
-!!! tip "Separating the deterministic from the live"
-    `GET /experiments` and the static `experiments.json` are **pure projections**, so
-    `recorded_at` is `null` and they always return the same values. `GET /experiment?name=`
-    is **real-time behavior**: it stamps the current time and adds one line to the history.
-    That way the static demo stays reproducible while the live server's history grows with
-    activity.
+    result = run_experiment(load_experiment("ensemble"))
+    stats = fanout_stats(result.report.traces)
+    print(stats["winner_usd"], stats["fanout_usd"])  # 0.132801 0.496812
+    metrics = extract_experiment_metrics(result)
+    print(metrics.run_id, metrics.recorded_at)  # 38fb40ba53080601 None
+    ```
 
-## Injecting the Foundry sink (the one place a send actually happens)
+## Compare history without mixing sources
 
-```python
-from router.metrics import FoundryMetricsEmitter, extract_experiment_metrics
+You can also add `--metrics-store results/local/metrics.jsonl` to
+`cost-router experiment run ensemble` or `cost-router hero`. Each recording
+adds a UTC `recorded_at`. Identical headline results can share a `run_id`;
+it is not a unique timestamp or a verification of the underlying decisions.
 
-def push_to_foundry(records):
-    ...  # the real send, e.g. an Azure Monitor exporter (implement in your deployment)
+Use `--json` to check `source`, `measured` and `dimensions`. For example, the
+[older adapter](foundry-live.md) can also write a `foundry-live` row. A recorded
+response is **not a new live run**. Its ungraded result can appear as `cov=0.0%`
+in history. That does not mean every answer failed. Its router cost omits
+an input charge and cannot support a savings claim.
 
-emitter = FoundryMetricsEmitter(
-    connection_string="InstrumentationKey=...",
-    sink=push_to_foundry,   # the send happens only through this injected sink
-)
-emitter.emit(extract_experiment_metrics(result))
-```
+??? note "Use the same format in a service or exporter"
+    `JsonlMetricsStore.history()` reads oldest first. `latest_per_experiment()`
+    returns the last row for each name. To persist new requests from a local
+    service, pass `metrics_store=JsonlMetricsStore("results/local/metrics.jsonl")`
+    to `RouterService`. `GET /experiment?name=ensemble` records an offline run;
+    `GET /experiments` lists projections without recording a new run.
 
-Without an injected sink, records only accumulate in `emitter.captured` — fully offline and
-test-safe.
+    `ExperimentMetrics.to_metric_records()` produces Azure Monitor or
+    OpenTelemetry data points with `name`, `value`, `unit`, `timestamp` and
+    `dimensions`. For example, `router.ensemble.tax_usd` is `0.364011` USD.
+    `record_experiment_metrics()` can write the row and pass the points to
+    `FoundryMetricsEmitter`.
 
-!!! tip "Up to here it's `measured = false` — to cross into measurement"
-    Every metric on this page is a projection over synthetic data. To get **measured spend**
-    (`measured = true`) from the real token usage of Azure Model Router, see the
-    [live measurement adapter](foundry-live.md).
+    `metrics emit` only captures locally, even if `--connection-string`,
+    `AZURE_AI_FOUNDRY_CONNECTION_STRING` or `APPLICATIONINSIGHTS_CONNECTION_STRING`
+    makes it say “configured”. A custom `sink` can send records outside the
+    process. Keep secrets out of commands and dimensions, remove identifiers
+    and get explicit approval before enabling a paid export.
+
+Need to check a particular selection rather than its totals? [Replay the audit ledger](ledger.md).
