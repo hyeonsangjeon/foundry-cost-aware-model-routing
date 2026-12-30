@@ -1,134 +1,60 @@
-# 실험 01 · 싼 모델로 먼저, 실패할 때만 올리기
+# 01 매번 가장 비싼 모델을 써야 할까?
 
-!!! abstract "한 줄 요약 — 이 저장소의 기본 비용·통과율 실험"
-    합성 워크로드 100건을 두 방식으로 실행합니다. 비용을 고려하는 라우팅은 **통과율 100%를
-    유지**하면서 모든 태스크에 프리미엄 모델을 쓰는 기준선보다 비용이 **25.5% 낮습니다**. 모든 수치는 `measured = false`.
+매번 가장 비싼 모델을 쓰는 대신, 검사를 모두 통과한 후보 중 가장 저렴한 모델을 골랐습니다.
+두 방식 모두 **코딩 과제 100건을 전부 통과**했습니다. 그중 49건은 더 저렴한 모델로 충분했습니다.
+선택한 모델의 비용만 더하면 **$2.23에서 $1.66으로 25.5%** 줄었습니다.
 
-<figure markdown="span">
-  ![기본 실험 루프 애니메이션 — 프리미엄 기준선 경로와 비용을 고려한 경로가 나란히 도는 모습](/foundry-cost-aware-model-routing/assets/gif/hero.gif)
-  <figcaption>기본 실험 루프 — 프리미엄 기준선 경로는 모든 태스크를 프리미엄으로 보내고, 비용을 고려한 경로는 값싼 후보부터 시도해 실패한 검사에서만 한 단계 올린다.</figcaption>
-</figure>
+아래 다섯 이름은 합성 데이터에 쓰는 모델 별칭입니다. 실제 모델을 호출하지 않고 미리 생성한 검사 결과와 예시 요율로 계산했습니다(`measured=false`).
 
-## 이 실험은 무엇인가
+## 어떤 과제에 어떤 모델을 골랐을까?
 
-- **상황(언제):** 저장소를 처음 열어 30초 안에 "정말 동작하는지" 확인하고 싶은 순간. 난이도가
-  섞인 실제형 코딩 에이전트 워크로드를 가정합니다.
-- **작업(무엇을):** `plan`·`generate`·`test`·`validate`·`repo_patch` 다섯 클래스가 섞인 합성
-  태스크 **100건**을 라우팅합니다.
-- **실험(무엇을 검증):** 비용을 고려하는 라우팅이 프리미엄 기준선(항상 프리미엄) 대비 **통과율 100%를
-  지키면서** 비용을 낮추는지, 그리고 그 결과가 재현성 통과 기준(`expect`)의 하한을 통과하는지.
+[라우팅 정책](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/src/policy/seed_policy.yaml)에 따라 과제 유형마다 후보가 다릅니다.
+모델 옆의 숫자는 라우터가 그 모델을 고른 횟수입니다. 비교 기준은 항상 맨 오른쪽 열의 모델을 쓰는 방식입니다.
 
-- **설정 파일:** `experiments/hero.yaml`
-- **데이터:** 합성 워크로드 100건 (`--synth`, 결정론적 신호)
-- **정책/가격:** 번들 시드 정책 / 번들 예시 가격
-- **재현성 통과 기준:** 통과율 ≥ 100%, 절감 ≥ 20%, 태스크 ≥ 100
+| 과제 유형 | 더 저렴한 모델을 고른 경우 | 가장 비싼 모델을 고른 경우 |
+| --- | --- | --- |
+| 코드 작성 (`generate`) | `mini-fast` 10건, `swift-coder` 7건 | `balanced-pro` 13건 |
+| 테스트 작성 (`test`) | `mini-fast` 5건, `swift-coder` 4건 | `balanced-pro` 11건 |
+| 검토 (`validate`) | `mini-fast` 4건, `balanced-pro` 6건 | `deep-reasoner` 8건 |
+| 계획 수립 (`plan`) | `swift-coder` 1건, `balanced-pro` 2건 | `deep-reasoner` 12건 |
+| 저장소 수정 (`repo_patch`) | `swift-coder` 2건, `balanced-pro` 2건, `deep-reasoner` 6건 | `premium-max` 7건 |
 
-## 실행
+검토 과제 `t-0078`에서는 첫 후보인 `mini-fast`가 바로 통과했습니다. 예상 비용은 $0.000293입니다.
+처음부터 `deep-reasoner`를 골랐다면 **24.1배**인 $0.007059가 들었을 겁니다. 100건 중 비용 차이가 배수로 가장 컸습니다.
+
+저장소를 수정하는 `t-0084`에서는 `swift-coder`와 `balanced-pro`가 컴파일에 실패했습니다. `deep-reasoner`도 테스트와 린트 검사를 통과하지 못했습니다. `premium-max`만 통과해 두 방식의 선택이 같았습니다.
+
+!!! note "25.5% 줄었다는 계산에서 빠진 비용"
+    CLI는 **과제마다 선택한 모델 하나**의 비용만 더합니다. 실패하거나 선택되지 않은 후보까지
+    [모든 시도를 합치면](../manual/projection-results.md#accounting) **254회에 $3.36**으로, 매번 가장 비싼 모델을 고를 때보다 오히려 높습니다.
+    차액 $0.57만큼 실제 요금이 줄었다는 뜻은 아닙니다. 마지막 후보가 항상 통과하는 것도 합성 데이터에 미리 정해 둔 조건입니다.
+
+??? info "100건의 선택과 비용을 나눠 보면"
+    ![mini-fast부터 premium-max까지 모델별 선택 횟수는 차례로 19건, 14건, 34건, 26건, 7건](/foundry-cost-aware-model-routing/assets/gif/hero.gif)
+
+    막대는 라우터가 고른 횟수입니다. 과제별로 가장 비싼 모델을 고르는 기준선에서는 `balanced-pro`가 50건, `deep-reasoner`가 33건, `premium-max`가 17건입니다.
+
+    **74건**은 저렴한 순서대로 검사했습니다. 19건은 첫 시도에, 55건은 재시도 끝에 통과했습니다. 나머지 **26건**은 후보를 모두 비교했습니다. 18건은 한 모델만 최고점을 받았고 8건은 동점이라 정책에 적힌 순서로 골랐습니다.
+
+    | 선택 방식 | 통과율 | 선택한 모델의 비용 |
+    | --- | ---: | ---: |
+    | 가장 저렴한 후보만 사용 | 22% | $0.19 |
+    | 가격이 중간인 후보만 사용 | 38% | $1.32 |
+    | 가장 비싼 후보만 사용 | 100% | $2.23 |
+    | 검사 결과를 보고 선택 | 100% | $1.66 |
+
+    위험도가 높은 32건에 $1.23이 들었습니다. 위험도가 보통인 42건은 $0.37, 낮은 26건은 $0.06입니다.
+    같은 과제를 난이도로 나누면 어려운 22건은 $0.63, 보통인 41건은 $0.86, 쉬운 37건은 $0.17입니다.
+
+## 오프라인으로 재현하기
 
 ```bash
 cost-router hero
+cost-router route-once --synth --task-id t-0078
 ```
 
-## 결과 — before / after
+`experiments/hero.yaml`의 통과 기준은 과제 100건 이상, 통과율(`coverage`) 100%, 선택한 모델의 비용 절감률 20% 이상입니다.
+한 가지라도 충족하지 못하면 첫 명령은 오류로 끝납니다. 두 번째 명령으로는 한 건의 선택 과정을 볼 수 있습니다.
+전체 기록을 나중에 다시 검증하려면 [감사 원장](../manual/ledger.md)을 이용하세요.
 
-```text
-before / after  (offline projection over synthetic data; labels.measured=false)
-  BEFORE  naive: premium model on every task   $2.23
-  AFTER   cost-aware routing                   $1.66
-  SAVED   $0.57  (25.5% lower)  at 100.0% coverage
-```
-
-| 지표 | 값 |
-| --- | --- |
-| 태스크 수 | 100 |
-| 통과율 | 100.0% |
-| 프리미엄 기준선 비용 | $2.23 |
-| 라우팅 비용 | $1.66 |
-| 절감액 | $0.57 |
-| 절감률 | 25.5% |
-
-> 정본: 이 실험의 대표 수치는 [오프라인 실험 결과](../manual/projection-results.md)에 모여 있습니다 — 다시 실행하면 그 페이지가 기준입니다.
-
-## 대표 태스크
-
-`spotlight: auto`가 고른, 프리미엄 기준선/라우팅 비율이 가장 큰 수용 태스크입니다.
-
-```text
-spotlight  t-0078 · validate · clean-first
-  routed  mini-fast      $0.0003
-  naive   deep-reasoner  $0.0071   (24.1x more)
-```
-
-`validate` 태스크는 가장 싼 후보(`mini-fast`)가 첫 시도에 깨끗하게 통과했습니다. 프리미엄 기준선
-방식은 같은 태스크에 `deep-reasoner`를 써서 **24.1배** 더 지출했을 것입니다.
-
-## 왜 '가장 싼 청구서'가 아닌가 — 비교 전략(arm)별 대조
-
-| arm | 통과율 | 비용 | 메모 |
-| --- | --- | --- | --- |
-| cost | **22%** | $0.19 | 가장 싸지만 통과율 붕괴 |
-| balanced | 38% | $1.32 | 중간 |
-| quality (프리미엄 기준선) | 100% | $2.23 | 통과율 100%지만 최대 비용 |
-| **비용을 고려하는 라우팅** | **100%** | **$1.66** | 통과율 유지 + 절감 |
-
-가장 싼 arm은 태스크의 22%만 풉니다. 비용을 고려하는 라우팅은 검사에 실패하면 다른 모델로 옮겨
-완전한 통과율을 유지하면서 프리미엄 기준선보다 비용을 낮춥니다.
-
-## 라우팅 전략 분해
-
-```text
-strategy  single-route=74 ensemble=26  |  clean-first=19 compared=18 escalated=55 tie-broken=8
-```
-
-- **single-route 74 / ensemble 26** — 4분의 3은 단일 경로로 해결, 나머지는 지출 한도가 앙상블로
-  승격.
-- **clean-first 19** — 가장 싼 후보가 첫 시도에 통과.
-- **escalated 55** — 값싼 경로가 검사에 실패해 상위 후보로 이동.
-- **compared 18 / tie-broken 8** — 앙상블 비교와 심판 타이브레이크.
-
-## 계층(strata) — 위험/난이도별 비용
-
-| 위험(risk) | 태스크 | 비용 |
-| --- | --- | --- |
-| high | 32 | $1.23 |
-| moderate | 42 | $0.37 |
-| low | 26 | $0.06 |
-
-| 난이도 | 태스크 | 비용 |
-| --- | --- | --- |
-| hard | 22 | $0.63 |
-| medium | 41 | $0.86 |
-| easy | 37 | $0.17 |
-
-high-risk 태스크가 비용 대부분을 씁니다. 라우팅은 이 태스크에 더 쓰고 나머지에는 덜 씁니다.
-
-## 재현성 자체 점검
-
-```text
-reproducibility  PASS
-  PASS  coverage: 100.0% ≥ 100.0%
-  PASS  savings: 25.5% ≥ 20.0%
-  PASS  tasks: 100 ≥ 100
-```
-
-계약을 통과하지 못하면 `cost-router hero`는 0이 아닌 코드로 종료합니다.
-
-## 감사 원장
-
-**감사 원장**은 라우팅 결정을 한 줄씩 쌓는 추가 전용(append-only) 해시 체인 기록입니다.
-저장된 입력만으로 같은 결정과 같은 비용을 다시 계산할 수 있어야 검증을 통과합니다
-([감사 원장](../manual/ledger.md)).
-
-```bash
-cost-router hero --ledger reports/hero.jsonl
-cost-router ledger replay --ledger reports/hero.jsonl   # status: PASS
-```
-
-## 이 실험 재현하기
-
-```bash
-pip install -e .
-cost-router hero
-# 기계가 읽는 전체 요약:
-cost-router hero --json
-```
+[다음 실험에서는 과제 다섯 건을 첫 검사부터 최종 선택까지 따라갑니다.](02-curated.md)

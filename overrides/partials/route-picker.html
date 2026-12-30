@@ -1,0 +1,42 @@
+{% autoescape true %}
+<fieldset class="route-picker">
+  <legend>{{ '호출 방식을 선택하세요' if ko else 'Choose a route' }}</legend>
+  {% for route in routes %}
+    {% set direct = route.label == 'direct-premium' %}
+    {% set counts = coverage[route.deployment] %}
+    <input type="radio" name="route" id="{{ route.label }}" aria-controls="path-{{ loop.index }}"
+           aria-describedby="path-{{ loop.index }}" {% if route.mode == 'Balanced' %}checked{% endif %}>
+    <label for="{{ route.label }}">{{ ('직접 호출' if ko else 'Direct') if direct else route.mode }}</label>
+    <div class="route-panel" id="path-{{ loop.index }}">
+      <div class="route-map">
+        <div class="route-origin">
+          <span>{{ '요청한 배포' if ko else 'Deployment' }}</span>
+          <code>{{ route.deployment }}</code>
+        </div>
+        <div class="route-targets">
+          <span>{{ '응답 모델과 횟수' if ko else 'Models and replies' }}</span>
+          <ul>
+            {% for model, replies in route.backends.items() %}
+              <li><code>{{ model }}</code><b>{{ replies }}</b></li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+      <dl class="route-stats">
+        <div>
+          <dt>{{ '사용량 비용' if ko else 'Usage cost' }}</dt>
+          <dd>{{ format_usd(route.total_usd) if route.cost_complete else ('산정 불가' if ko else 'Incomplete') }}</dd>
+        </div>
+        <div>
+          <dt>{{ '통과한 과제' if ko else 'Tasks passed' }}</dt>
+          <dd>{{ route.tasks_passed }}<small> / {{ route.tasks_planned }}</small></dd>
+        </div>
+        <div>
+          <dt>{{ '시간 초과' if ko else 'Timeouts' }}</dt>
+          <dd>{{ route.timeouts }}<small> / {{ counts.planned }}</small></dd>
+        </div>
+      </dl>
+    </div>
+  {% endfor %}
+</fieldset>
+{% endautoescape %}

@@ -5,10 +5,10 @@ Each experiment gets a *distinct* visual metaphor so they never look alike:
 
   hero          a live 100-task histogram stacking across the five tiers
   curated       five readable rows, each routed to its real cheapest-passing model
-  ensemble      a fan-out to every candidate -> compare -> winners, with the extra-call meter
-  adaptive      a rotating knob that collapses the fan-out and drains the extra calls to zero
+  ensemble      the model pool across six tasks, with an all-attempts cost meter
+  adaptive      a rotating knob comparing full comparisons with sequential attempts
   limits        the honest wall: the cheap arm fails at a 0% pass rate, equal spend bars
-  model-router  two pass-rate gauges, one up-front pick (52%) vs observe-and-escalate (100%)
+  model-router  two pass-rate gauges, one up-front pick (52%) vs checked routing (100%)
 
 Every number is the offline projection (labels.measured=false) and is taken from
 `cost-router experiment run <name> --json/--ledger`. Frames are drawn with Pillow
@@ -202,11 +202,11 @@ def counter(d, x, y, label, value_text, color) -> None:
 def draw_hero(d, t, spec):
     panel(d, 40, 160, W - 40, 600, GREEN, "ROUTED · where the 100 tasks actually land")
     base = 560
-    max_h, max_c = 300, max(HERO_HIST)
-    centers = [round(300 + i * (980 - 300) / 4) for i in range(5)]
-    d.text((70, 214), "premium on every task puts all 100 on premium-max ($2.23) — routing spreads",
+    max_h, max_c = 278, max(HERO_HIST)
+    centers = [160 + 200 * i for i in range(5)]
+    d.text((70, 212), "Premium ($2.23): 50 balanced-pro, 33 deep-reasoner, 17 premium-max.",
            font=font("mono", 13), fill=MUTED, anchor="lm")
-    d.text((70, 234), "only 7 reach premium-max, 33 clear on a cheap tier.",
+    d.text((70, 229), "Routing: $1.66 for 100 selections, $3.36 for all 254 attempts.",
            font=font("mono", 13), fill=MUTED, anchor="lm")
     for i, (name, col) in enumerate(TIERS):
         cx = centers[i]
@@ -217,7 +217,7 @@ def draw_hero(d, t, spec):
         shown = round(HERO_HIST[i] * grow)
         d.text((cx, base - h - 16), str(shown), font=font("monob", 20), fill=col, anchor="mm")
         d.text((cx, base + 18), name, font=font("mono", 12), fill=INK, anchor="mm")
-    d.line([292, base, 988, base], fill=blend(BG, INK, 0.3), width=2)
+    d.line([100, base, W - 100, base], fill=blend(BG, INK, 0.3), width=2)
 
 
 def draw_curated(d, t, spec):
@@ -250,32 +250,23 @@ def draw_curated(d, t, spec):
                    fill=reason_col[reason], anchor="lm")
 
 
-def _fan(d, x_app, x_cmp, y, t, active, spread=66, labels=False, solo=None):
+def _fan(d, x_app, x_cmp, y, t, spread):
     ys = [y - spread, y - spread / 2, y, y + spread / 2, y + spread]
     x_out = x_app + 55
     x_in = x_cmp - 50
     x_cand = round(x_out + 0.44 * (x_in - x_out))
-    cw = 128 if labels else 0
-    for i in range(5):
-        if abs(i - 2) > (active - 1) / 2:
-            continue
-        name, col = TIERS[i]
-        if solo is not None and active == 1:
-            col = solo
+    for i, (name, col) in enumerate(TIERS):
         line_col = blend(BG, col, 0.5)
-        chip_l, chip_r = x_cand - cw / 2, x_cand + cw / 2
+        chip_l, chip_r = x_cand - 64, x_cand + 64
         d.line([x_out, y, chip_l, ys[i]], fill=line_col, width=2)
         d.line([chip_r, ys[i], x_in, y], fill=line_col, width=2)
         for k in range(2):
             frac = ((k / 2) + t + i * 0.13) % 1.0
             glow_dot(d, x_out + frac * (chip_l - x_out),
                      y + frac * (ys[i] - y), 4, col)
-        if labels:
-            d.rounded_rectangle([chip_l, ys[i] - 15, chip_r, ys[i] + 15], radius=8,
-                                fill=blend(BG, col, 0.18), outline=col, width=2)
-            d.text((x_cand, ys[i]), name, font=font("mono", 12), fill=INK, anchor="mm")
-        else:
-            glow_dot(d, x_cand, ys[i], 5, col)
+        d.rounded_rectangle([chip_l, ys[i] - 15, chip_r, ys[i] + 15], radius=8,
+                            fill=blend(BG, col, 0.18), outline=col, width=2)
+        d.text((x_cand, ys[i]), name, font=font("mono", 12), fill=INK, anchor="mm")
     node(d, x_app, y, 108, 48, "workload", BLUE, sub="high-value")
     d.rounded_rectangle([x_cmp - 50, y - 24, x_cmp + 50, y + 24], radius=10,
                         fill=blend(BG, AMBER, 0.14), outline=AMBER, width=2)
@@ -285,9 +276,9 @@ def _fan(d, x_app, x_cmp, y, t, active, spread=66, labels=False, solo=None):
 
 
 def draw_ensemble(d, t, spec):
-    panel(d, 40, 160, W - 40, 600, GREEN, "ENSEMBLE · fan out to all five, keep the best")
+    panel(d, 40, 160, W - 40, 600, GREEN, "6 tasks, 3 or 4 candidates each, 5 models in all")
     y = 336
-    _fan(d, 128, 662, y, t, 5, spread=116, labels=True)
+    _fan(d, 128, 662, y, t, spread=116)
     flow(d, 712, 866, y, t, GREEN, n=2)
     node(d, 946, y, 150, 52, "best-of-N", GREEN, sub="cheapest passing", glow=True)
     d.text((150, 498), "winners kept:", font=font("mono", 13), fill=MUTED, anchor="lm")
@@ -296,31 +287,30 @@ def draw_ensemble(d, t, spec):
         x = pill(d, x, 488, f"{cnt}x {name}", INK, blend(BG, TIER_COLOR[name], 0.28),
                  font("monob", 12)) + 10
     tax = ease(min(1.0, t / 0.8)) * 3.74
-    meter(d, 150, 560, 360, tax / 4.0, AMBER, "extra candidate calls (all calls / winners)",
+    meter(d, 150, 560, 360, tax / 4.0, AMBER, "cost of all attempts / selected cost",
           sub=f"{tax:3.2f}x")
-    d.text((540, 555), "winners $0.133  ·  all calls $0.497", font=font("mono", 12),
+    d.text((540, 555), "6 selections $0.133  /  20 attempts $0.497", font=font("mono", 12),
            fill=MUTED, anchor="lm")
 
 
 def draw_adaptive(d, t, spec):
-    panel(d, 40, 160, W - 40, 600, GREEN,
-          "ADAPTIVE · one setting trades the extra candidate calls away")
+    panel(d, 40, 160, W - 40, 600, GREEN, "6 tasks, same selections, different work")
     on = t < 0.5
-    prog = min(1.0, max(0.0, (t - 0.5) / 0.5)) if not on else 0.0
-    dial_prog = ease(min(1.0, t / 0.9))
+    dial_prog = ease(t)
     accent = AMBER if on else GREEN
-    d.text((250, 210), "compare_min_value", font=font("monob", 15), fill=INK, anchor="mm")
+    d.text((250, 240), "compare_min_value", font=font("monob", 15), fill=INK, anchor="mm")
     knob(d, 250, 380, 92, dial_prog, accent)
-    d.text((250, 495), "LOW · fan-out ON" if on else "HIGH · fan-out OFF",
+    d.text((250, 495), "0.75 / compare all" if on else "1.10 / stop at a pass",
            font=font("monob", 14), fill=accent, anchor="mm")
-    active = 5 if on else 1
-    _fan(d, 470, 800, 360, t, active, spread=100, solo=GREEN)
-    node(d, 968, 360, 128, 50, "swift-coder", GREEN, sub="same winner", glow=True)
-    flow(d, 850, 904, 360, t, GREEN, n=2)
-    tax = 3.74 * (1 - prog) if not on else 3.74 * (t / 0.5)
-    meter(d, 470, 540, 360, tax / 4.0, accent, "extra candidate calls", sub=f"{tax:3.2f}x")
-    d.text((470, 578), "savings -47% vs premium on every task — unchanged",
-           font=font("monob", 13), fill=GREEN, anchor="lm")
+    d.text((460, 240), "Compare every candidate" if on else "Check candidates in order",
+           font=font("sansb", 22), fill=INK, anchor="lm")
+    meter(d, 460, 325, 500, 1 if on else 13 / 20, accent, "Attempts across six tasks",
+          sub="20 attempts" if on else "13 attempts")
+    meter(d, 460, 405, 500, 1 if on else 0.187694 / 0.496812, accent, "All attempts",
+          sub="$0.497" if on else "$0.188")
+    meter(d, 460, 485, 500, 0.132801 / 0.496812, GREEN, "Selected answers", sub="$0.133")
+    d.text((460, 547), "14 unselected attempts" if on else "7 failed attempts across 6 tasks",
+           font=font("monob", 15), fill=accent, anchor="lm")
 
 
 def draw_limits(d, t, spec):
@@ -333,45 +323,47 @@ def draw_limits(d, t, spec):
                             fill=blend(BG, RED, 0.10), outline=blend(BG, col, 0.5), width=2)
         d.text((cx, yy - 6), name, font=font("monob", 14), fill=INK, anchor="mm")
         d.text((cx, yy + 12), "FAIL", font=font("monob", 12), fill=RED, anchor="mm")
-    pill(d, 470, yy - 16, "pass rate 0%  ·  cheap-only spend $0.020 buys nothing",
+    pill(d, 510, yy - 16, "Cheapest per task: $0.020 and 0 of 6 passed",
          blend(INK, RED, 0.5), blend(BG, RED, 0.16), font("monob", 13))
-    d.text((470, yy + 24), "the work truly needs the top model per task",
+    d.text((510, yy + 24), "Only the last candidate passes these sample checks.",
            font=font("mono", 13), fill=MUTED, anchor="lm")
-    panel(d, 40, 396, W - 40, 600, GREEN, "SO ROUTING COSTS THE SAME · no free lunch")
+    panel(d, 40, 396, W - 40, 600, GREEN, "SELECTED COST / all six choices match")
     prog = ease(min(1.0, t / 0.8))
     for i, (lab, col) in enumerate((("premium on every task", RED),
-                                    ("routed · cheapest-first escalation", GREEN))):
+                                    ("compare all / selected only", GREEN))):
         by = 470 + i * 60
         d.text((70, by), lab, font=font("mono", 13), fill=MUTED, anchor="lm")
         d.rounded_rectangle([360, by - 12, 360 + 560 * prog, by + 12], radius=6,
                             fill=blend(BG, col, 0.7))
         d.text((930, by), "$0.2368", font=font("monob", 14), fill=INK, anchor="lm")
-    d.text((360, 560), "identical spend  ->  savings 0.0%", font=font("monob", 14),
+    d.text((360, 560), "20 attempts would cost $0.4665 in all", font=font("monob", 14),
            fill=AMBER, anchor="lm")
 
 
 def draw_model_router(d, t, spec):
-    panel(d, 40, 160, W - 40, 600, BLUE, "PASS RATE · one pick vs observe-and-escalate")
+    panel(d, 40, 160, W - 40, 600, BLUE, "PASS RATE / 100 synthetic tasks")
     prog = ease(min(1.0, t / 0.8))
     arc_gauge(d, 320, 400, 108, prog * 0.52, AMBER, f"{prog * 52:.0f}%", "single-call")
-    arc_gauge(d, 800, 400, 108, prog * 1.00, GREEN, f"{prog * 100:.0f}%", "escalate")
+    arc_gauge(d, 800, 400, 108, prog, GREEN, f"{prog * 100:.0f}%", "checked")
     d.text((320, 250), "pick one tier up front", font=font("monob", 14), fill=INK, anchor="mm")
-    d.text((320, 272), "(any single-call router)", font=font("mono", 12), fill=MUTED, anchor="mm")
+    d.text((320, 272), "sample difficulty rule", font=font("mono", 12), fill=MUTED, anchor="mm")
     d.text((320, 540), "$1.59 · commits before any check", font=font("mono", 13),
            fill=MUTED, anchor="mm")
-    d.text((800, 250), "observe, raise only on fail", font=font("monob", 14), fill=INK, anchor="mm")
-    d.text((800, 272), "(this repo's layer on top)", font=font("mono", 12), fill=MUTED, anchor="mm")
-    d.text((800, 540), "$1.66 · every task passes", font=font("mono", 13),
+    d.text((800, 250), "check before choosing", font=font("monob", 14), fill=INK, anchor="mm")
+    d.text((800, 272), "74 ordered, 26 compare all", font=font("mono", 12), fill=MUTED, anchor="mm")
+    d.text((800, 540), "$1.66 for selected answers only", font=font("mono", 13),
            fill=MUTED, anchor="mm")
     d.text((560, 380), "+48", font=font("monob", 30), fill=GREEN, anchor="mm")
     d.text((560, 410), "points", font=font("mono", 12), fill=MUTED, anchor="mm")
-    d.text((560, 428), "for ~4% cost", font=font("mono", 11), fill=MUTED, anchor="mm")
+    d.text((560, 428), "in pass rate", font=font("mono", 11), fill=MUTED, anchor="mm")
+    d.text((800, 564), "$3.36 for all 254 attempts", font=font("mono", 13),
+           fill=MUTED, anchor="mm")
 
 
 SPECS = {
     "hero": {
-        "title_a": "Cheap-first —", "title_b": "same pass rate, lower cost",
-        "subtitle": "Experiment 01 · 100 synthetic tasks · premium on every task vs cheap-first",
+        "title_a": "Routing —", "title_b": "lower selected cost",
+        "subtitle": "Experiment 01 / 100 synthetic tasks / top candidate vs checked selection",
         "score": ("$2.23", "$1.66", RED, GREEN), "score_note": "-25.5% · 100% pass rate",
         "reproduce": "cost-router experiment run hero", "draw": draw_hero,
     },
@@ -382,28 +374,28 @@ SPECS = {
         "reproduce": "cost-router experiment run curated", "draw": draw_curated,
     },
     "ensemble": {
-        "title_a": "Ensemble —", "title_b": "best-of-N, at a real cost",
-        "subtitle": "Experiment 05 · 6 high-value tasks · fan out to all candidates, keep the best",
-        "score": ("$0.251", "$0.133", RED, GREEN), "score_note": "-47% vs premium · 3.74x calls",
+        "title_a": "Ensemble —", "title_b": "count every candidate",
+        "subtitle": "Experiment 05 / 6 synthetic tasks / selected answers vs all attempts",
+        "score": ("$0.133", "$0.497", GREEN, AMBER), "score_note": "3.74x the selected cost",
         "reproduce": "cost-router experiment run ensemble", "draw": draw_ensemble,
     },
     "adaptive": {
-        "title_a": "Adaptive —", "title_b": "the fan-out setting, turned off",
-        "subtitle": "Experiment 06 · same workload · one setting drops the extra calls to zero",
-        "score": ("3.74x", "0.00x", AMBER, GREEN), "score_note": "extra calls gone · -47% kept",
+        "title_a": "Adaptive —", "title_b": "stop after a pass",
+        "subtitle": "Experiment 06 / full comparisons vs sequential checks",
+        "score": ("$0.497", "$0.188", AMBER, GREEN), "score_note": "cost of all attempts",
         "reproduce": "cost-router experiment run adaptive", "draw": draw_adaptive,
     },
     "limits": {
         "title_a": "Limits —", "title_b": "there is no free lunch",
-        "subtitle": "Experiment 04 · genuinely hard tasks · only the top model passes · saves 0%",
+        "subtitle": "Experiment 04 / 6 synthetic tasks / only the last candidate passes",
         "score": ("$0.237", "$0.237", RED, RED), "score_note": "0.0% · 100% pass rate",
         "reproduce": "cost-router experiment run limits", "draw": draw_limits,
     },
     "model-router": {
-        "title_a": "Single-call —", "title_b": "pick once vs escalate",
-        "subtitle": "Experiment 07 · one up-front tier pick vs observe-and-escalate",
+        "title_a": "Single-call —", "title_b": "pick once or check?",
+        "subtitle": "Experiment 07 / one up-front pick vs checked routing",
         "score": ("52%", "100%", AMBER, GREEN),
-        "score_note": "+48 percentage points · ~4% more cost",
+        "score_note": "+48 percentage points",
         "reproduce": "cost-router experiment run single-call", "draw": draw_model_router,
     },
 }

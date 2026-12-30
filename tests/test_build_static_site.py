@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -101,6 +103,79 @@ def test_endpoint_map_injected_before_dashboard_script(site: Path) -> None:
     html = (site / "index.html").read_text(encoding="utf-8")
     # The injected map must be set before the dashboard module reads it.
     assert html.index("window.__ENDPOINTS__") < html.index("const EP =")
+
+
+@pytest.mark.parametrize(
+    ("locale", "docs", "switch"),
+    [("en", "Back to docs", "../ko/demo/"), ("ko", "문서로 돌아가기", "../../demo/")],
+)
+def test_only_pages_links_back_to_its_locale(locale: str, docs: str, switch: str) -> None:
+    builder = _load_builder()
+    standalone = builder.render_dashboard(locale)
+    assert 'href="../"' not in standalone
+    assert 'id="localeSwitch"' not in standalone
+    pages = builder._localize(standalone, locale)
+    assert 'href="../"' in pages and docs in pages
+    assert f'id="localeSwitch" href="{switch}"' in pages
+    assert 'href="../manual/measurement-protocol/"' in pages
+    assert 'href="../manual/routing-measured-results/"' in pages
+
+
+def test_measured_deep_link_and_offline_fallback(site: Path) -> None:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not available")
+    html = (site / "index.html").read_text(encoding="utf-8")
+    # Exercise the exported tab handlers with the real snapshot but no browser or network.
+    script = html[html.index("const M_ARMS =") : html.index("function renderMeasured(")]
+    script += html[
+        html.index("async function initMeasuredTab(") : html.index("async function loadCliff(")
+    ]
+    script += """
+const assert = require("node:assert/strict");
+const snapshot = require("./published.json");
+const EP = {measured: "published.json"};
+const fetch = async () => ({ok: true, json: async () => snapshot});
+const url = new URL("https://example.org/project/demo/?view=measured&run=1");
+const history = {replaceState: (_, __, path) => {url.href = new URL(path, url);}};
+const window = {location: url, history};
+let els = {};
+const $ = id => els[id] ??= {
+  hidden: true, classList: {toggle() {}}, setAttribute() {},
+  getAttribute() { return "../ko/demo/"; },
+  addEventListener(name, fn) { this[name] = fn; },
+};
+let rendered;
+function renderMeasured(data) { rendered = data; }
+(async () => {
+  await initMeasuredTab();
+  assert.equal(rendered, snapshot);
+  assert.equal($("tabpanelMeasured").hidden, false);
+  assert.equal($("localeSwitch").href, "../ko/demo/?view=measured");
+  $("tabOffline").click();
+  assert.equal(url.search, "?run=1");
+  assert.equal($("tabpanelOffline").hidden, false);
+  $("tabMeasured").click();
+  assert.equal(url.searchParams.get("view"), "measured");
+  const timeout = snapshot.result.failures_detail.pop();
+  assert.equal(measuredAvailable(snapshot), false);
+  snapshot.result.failures_detail.push(timeout);
+  snapshot.result.cost.cost_complete = false;
+  rendered = null;
+  els = {};
+  await initMeasuredTab();
+  assert.equal(rendered, null);
+  assert.equal($("tabbar").hidden, true);
+  assert.equal($("tabpanelMeasured").hidden, true);
+  assert.equal($("tabpanelOffline").hidden, false);
+  assert.equal($("measuredStatus").hidden, false);
+  assert.equal($("measuredStatus").textContent, M_STR.unavailable);
+})();
+"""
+    proc = subprocess.run(
+        [node, "-e", script], cwd=site, capture_output=True, text=True, timeout=30
+    )
+    assert proc.returncode == 0, proc.stderr
 
 
 def test_static_export_keeps_cockpit_dark(site: Path) -> None:

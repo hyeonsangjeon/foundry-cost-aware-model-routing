@@ -1,22 +1,68 @@
-# 감사 원장
+# 라우팅 기록 검증하기
 
-라우팅 결정을 **추가 전용(append-only) 해시 체인 JSONL 원장**에 기록합니다. 이 원장을 **감사
-원장**이라 부릅니다 — 저장된 입력만으로 결정과 비용을 다시 계산할 수 있는 실행 기록입니다.
-검증은 저장된 선택 입력을 다시 돌려 정규 최종 페이로드를 **바이트 단위로** 대조합니다. 모든
-결정이 재현되고 필수 필드 완전성이 99% 이상일 때에만 검증을 통과합니다.
+프롬프트를 다시 보내지 않고도 과거 결과를 확인할 수 있습니다. 원장에는 합계뿐 아니라
+모델을 고르거나 비용을 계산할 때 쓴 입력값도 남습니다. **`PASS`는 다시 계산한 값이
+기록과 일치한다는 뜻입니다.** 요금 항목이 빠진 계산도 이 검사를 통과할 수 있습니다.
 
-## 기록
+## Azure에 접속하지 않고 실측 비용 확인하기
+
+저장소 최상위 폴더에서 [실험 10](../lab-notebook/10-measured-ledger.md)의
+과제 5개를 검증합니다. 기존 원장과 요금 관련 주석을 읽기만 하므로 자격 증명이 필요 없습니다.
 
 ```bash
-cost-router replay --synth --ledger reports/routing.jsonl
-cost-router route-once --task-id t-0003 --synth --ledger reports/one.jsonl
-cost-router hero --ledger reports/hero.jsonl
+cost-router ledger measured-replay \
+  --ledger samples/ledger/arena-measured.ledger.jsonl
 ```
 
-## 검증(재생)
+출력에서 다음 줄을 찾으세요.
+
+```text
+records: 5
+replayed: 5
+  → each recorded call cost re-derived from its usage × the pinned rate card
+  → router arm cost is pricing incomplete — missing Router input markup
+```
+
+요금이 누락됐다는 경고가 나오지만 마지막 줄은 `status: PASS`입니다.
+원장 한 줄에는 API 호출 한 번이 아니라 **과제 하나를 네 가지 전략으로 실행한 결과**가
+들어 있습니다. 마지막 과제는 `merge_intervals` 테스트를 작성하는 `t-0006`입니다.
+이 행의 `outcome.arms`에서 두 전략을 비교해 보세요.
+
+| 필드 | 라우터 호출(`router.calls[0]`) | 직접 호출(`premium.calls[0]`) |
+| --- | --- | --- |
+| 요청한 배포 `deployment` | `model-router` | `gpt-5.4` |
+| 응답에 기록된 모델 `model` | `grok-4-1-fast-reasoning` | `gpt-5.4` |
+| 입력 토큰 `usage.input` (그중 캐시) | 59 (59) | 65 (0) |
+| 추론을 제외한 출력 토큰 `usage.output` | 0 | 368 |
+| 추론 토큰 `usage.reasoning` | 1,042 | 0 |
+
+검증기는 각 행의 `record_hash`, 직전 행과의 연결(`previous_hash`), 저장된 요율표의
+`pricing_hash`를 확인합니다. 그런 다음 사용량(`usage`)과 당시 요율표(`pricing_snapshot`)로
+호출별 비용을 다시 계산합니다. 답변을 다시 채점하거나 청구서와 대조하지는 않습니다.
+
+2026년 7월 20일에 쓴 요율표에는 라우터의 입력 토큰 추가 요금이 빠졌습니다.
+토큰 사용량과 직접 호출 기록은 참고할 수 있지만 **이 라우터 금액으로 절감률을 제시하면 안 됩니다.**
+
+??? note "누락된 요금을 원장에 바로 고치지 않는 이유"
+    나중에 나온 요율표로는 호출 당일의 단가를 입증할 수 없습니다.
+    `samples/annotations/legacy-router-pricing.annotation.json`에 원본을 바꾸지 않고
+    누락 사유를 기록했습니다. 사용량 기록, 네 전략의 비교 보고서, 원장을 각각 경로와
+    바이트 수, SHA-256으로 식별하고 원장 다섯 행의 해시와 마지막 해시도 보관합니다.
+
+    이 주석이 없거나 원본과 맞지 않으면 해당 라우터 기록의 검증은 실패합니다.
+    원본은 그대로 보관하세요. 비용을 고쳐 발표하려면 당시 단가와 적용일을 입증하는
+    자료(`reprice.rate_basis`)와 별도 해시를 붙인 대체 파일(`reprice.superseding_artifact`)이
+    필요합니다.
+
+## 모의 실험에서 특정 답변을 고른 이유 확인하기
+
+이번에는 비용이 아니라 **모델 선택 과정**을 검증합니다. 로컬 파일에 결정을 기록하고
+다시 재생하세요. 두 단계 모두 오프라인입니다. 같은 파일을 쓰면 뒤에 행이 더해지므로
+아래와 같은 건수가 나오려면 새 경로를 쓰세요.
 
 ```bash
-cost-router ledger replay --ledger reports/routing.jsonl
+cost-router replay --synth --ledger results/local/routing.jsonl
+cost-router ledger replay --ledger results/local/routing.jsonl
 ```
 
 ```text
@@ -26,139 +72,41 @@ completeness: 100.0%
 status: PASS
 ```
 
-## 측정 원장 — 같은 무결성을 실측 실행에도
+합성한 검사 결과 대신 저장된 검사 결과로 과제 하나만 확인하려면
+`cost-router route-once --task-id t-0003 --ledger results/local/one.jsonl`을
+실행하세요. `swift-coder`는 테스트에 실패하고 `balanced-pro`가 통과해 채택됩니다.
+둘 다 가상의 모델입니다. 비용에는 검토한 답변 전체가 아니라 채택한 답변만
+포함합니다(`selected-execution-only`).
 
-오프라인 원장은 계약상 `measured = false`입니다. 실제 라이브 호출(네 방식 비교(`arena` 명령) 등)은
-**분리된 측정 원장**(`src/router/ledger/measured.py`, `MeasuredArenaLedger`)에 쌓이며
-오프라인 원장을 **전혀 건드리지 않고** 같은 두 가지 보장을 받습니다:
+??? note "선택 기록이 검증을 통과하려면"
+    검증기는 과제의 특성과 예산에 따른 판단(`gate_decision`)을 재현하고 정책, 요율,
+    `raw_candidates`에 저장된 후보 순서와 실행 신호를 확인합니다. 그 결과로 다시 내린
+    결정이 원장의 `final`과 같아야 합니다. 기록이 한 건 이상이고, 모든 결정이 일치하며,
+    필수 필드 완성도가 99% 이상이어야 통과합니다. 형식이 잘못된 행은 그 전에 거부될 수 있습니다.
 
-- **변조 감지** — 각 줄은 정규 페이로드의 `record_hash`로 봉인되고 `previous_hash`로 앞줄과
-  연결됩니다(오프라인 원장과 동일한 해시 프리미티브 → 바이트 단위로 동일한 해시).
-- **결정론적 비용 재생** — 각 줄은 채점에 쓴 `pricing_snapshot`을 품어 검증이 **기록된
-  usage × 그 요율표**로 모든 호출 비용을 다시 계산해 일치를 확인합니다. 측정된 usage는 고정
-  증거, 비용은 그 순수 함수 — 오프라인 원장이 "저장된 입력으로 결정을 재생"하는 것과 같은 정신.
+    Python에서는 `synth_signal_source()`와 `fixture_signal_source(path)`로 검사 결과를
+    공급합니다. 오프라인 원장은 `SignalSource`의 출처가 `synth` 또는 `fixture`인
+    경우만 받아들입니다. `measured`나 `live`는 기록할 수 없습니다.
+
+## JSONL 파일이 아니라 벤치마크 폴더라면
+
+공개 요약본이나 개별 호출 기록이 아니라 `manifest.json`이 있는 비공개 실행 폴더가
+필요합니다. `<run-id>`를 저장한 실행 ID로 바꾸세요.
 
 ```bash
-cost-router ledger measured-replay --ledger runs/arena.jsonl
+RUN='results/local/run/<run-id>'
+cost-router measure replay --run "$RUN"
 ```
 
-```text
-records: 5
-replayed: 5
-  → each recorded call cost re-derived from its usage × the pinned rate card
-  → router arm cost is pricing incomplete — missing Router input markup
-     Model Router-derived cost omits the router input-token markup component. Retained as historical output; not publishable and not usable for a savings claim.
-status: PASS
-```
+`summary byte-identical : yes`, `file fingerprints match: yes`, `status: PASS`를
+확인하세요. 값이 다르면 원본은 보존하고 `--json`을 붙여 `fingerprint_issues`와
+`cost_mismatches`를 살펴보세요. 검증 실패를 해결하려고 유료 실험을 다시 실행할 필요는 없습니다.
 
-마지막 두 줄은 원장에 `model-router` 배포로 기록된 행이 있을 때만 나옵니다 — 라우터 파생
-금액은 라우터 input 마크업이 빠져 **불완전**하기 때문입니다. 그런 행이 있는데 pricing
-annotation을 못 읽거나 해시가 어긋나면 검증은 **`status: FAIL`로 닫힙니다**.
+| 다른 기록 | 확인 방법 |
+| --- | --- |
+| 로컬 프록시 원장 | `cost-router ledger proxy-verify --ledger <file>` |
+| 해시로 연결하지 않은 합계 이력 | [실험 지표 읽기](metrics.md) |
+| 공유용 보고서 | `cost-router measure publish --run "$RUN" --json`은 로컬에서만 내보냅니다. 공유 전 식별 정보, 프롬프트, 비공개 단가를 확인하고 제거하세요. 자격 증명과 `raw_outputs`는 공개하면 안 됩니다. |
 
-!!! note "두 원장은 일부러 분리됩니다"
-    오프라인 원장은 오프라인 투영만, 측정 원장은 실측 usage만 담습니다. 공유하는 것은 순수 해시
-    프리미티브뿐이라 어느 쪽도 상대의 엄격함/정직 라벨을 흐리지 않습니다.
-
-## 봉인된 기록을 고치지 않고 정정하기 — pricing annotation
-
-봉인된 원장은 **불변**입니다. 그런데 나중에 *"이 금액을 계산한 요율 근거 자체가 불완전했다"*
-는 사실이 드러나면 어떻게 할까요? 바이트를 고치면 해시가 깨지고 무엇보다 **증거를 조작**하는
-셈입니다. 그래서 이 저장소는 원본을 그대로 두고 **versioned annotation**을 덧붙입니다.
-
-실제 사례가 하나 있습니다.
-[`samples/annotations/legacy-router-pricing.annotation.json`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/annotations/legacy-router-pricing.annotation.json)
-
-- **무엇이 틀렸나** — Azure Model Router 과금은 **복합 요율**입니다: 라우터 input 토큰 마크업 +
-  라우터가 고른 하위 모델의 input·output. 커밋된 요율 카드에는 마크업 항목이 **없어서** 라우팅된
-  호출의 금액에는 청구 항목 하나가 빠져 있습니다. 근사치가 아니라 **불완전**입니다.
-- **무엇은 멀쩡한가** — 토큰 usage, 라우터가 고른 모델, 지연, 인증, 그리고 해시 체인 무결성.
-  단일 배포를 직접 부르는 비교 전략(arm) `cheapest`·`premium`·`ensemble`은 마크업 대상이 아니므로
-  금액도 **영향 없습니다**.
-- **왜 재산정하지 않았나** — 캡처 시점에 적용 가능한 마크업 요율이 저장소 어디에도
-  고정돼 있지 않습니다. 추정으로 역산하면 그건 **역사적 비용을 지어내는 것**이라 원금액을
-  히스토리 출력으로 남기고 비용·절감 주장에서만 제외합니다.
-
-annotation은 대상 아티팩트를 **경로 + `sha256` + 바이트 크기**로 지목하고 원장에 대해서는
-**레코드 해시 5개와 체인 헤드**까지 함께 적어 둡니다. 로더가 매 호출마다 파일을 다시 읽고
-다시 해싱하므로 아티팩트가 바뀌었거나 annotation이 변조되면 즉시 어긋납니다.
-
-```json
-"effects": {
-  "pricing_incomplete": true,
-  "publishable": false,
-  "savings_claim_allowed": false
-},
-"reprice": { "repriced": false }
-```
-
-!!! danger "fail-closed — 없으면 더 조용해집니다"
-    `router` 금액을 렌더하거나 발행하는 모든 표면(네 방식 비교 리포트, `foundry live` 요약,
-    `ledger measured-replay`, `/fleet/run` 발행기, 대시보드, 정적 빌드)이 이 annotation을
-    **로드·강제**합니다. 파일이 없거나, 스키마가 깨졌거나, 아티팩트 해시가 어긋나거나,
-    `repriced: false`인데 `savings_claim_allowed`를 `true`로 올려 두면 — 라우터 비용/절감
-    출력은 **더 엄격한 쪽으로 닫힙니다**(그리고 `measured-replay`는 `status: FAIL`).
-    "annotation을 지우면 경고가 사라진다"는 우회로는 없습니다.
-
-    재산정이 정당해지려면 annotation이 `reprice.rate_basis`(마크업 요율·하위 요율·적용
-    일자)와 해시로 지목된 `reprice.superseding_artifact`를 **증거로** 들고 와야 합니다.
-    그게 없으면 로더가 거부합니다 — *증명 없는 재산정은 불가*가 스키마에 박혀 있습니다.
-
-## 원장 레코드에 담기는 것
-
-각 레코드는 하나의 자기완결적·재생 가능한 오프라인 라우팅 결정입니다.
-
-- **정책/가격 해시 + 스냅샷** — 어떤 정책·요율로 결정했는지 고정
-- **정규화된 태스크 프로필** — 클래스·난이도·위험(risk)
-- **후보 순서와 신호** — 각 후보의 사전값, 오프라인 신호, 수용 여부
-- **게이트 결정** — 선택 모드·값·이유(budget-gate-v1)
-- **선택된 모델과 비용** — 그리고 정직한 오프라인 라벨
-- **해시 체인** — `previous_hash` → `record_hash`로 이어지는 무결성 체인
-
-## 청구 기준(billing basis)
-
-현재 라우터는 **미리 계산된 오프라인 신호**에서 실행 하나를 선택합니다. 그 신호 조회는 모델
-호출이 아닙니다. 그래서 원장 비용은 명시적으로 `selected-execution-only` 기준을 씁니다.
-
-!!! warning "라이브 팬아웃은 별도 회계가 필요합니다"
-    미래의 라이브 팬아웃 계층(여러 후보를 실제로 호출하는 앙상블)은 모든 패널/심판 호출을
-    **각각 별도로** 회계해야 합니다. 오프라인 투영의 `selected-execution-only`를 라이브 비용으로
-    오해하면 안 됩니다. 모든 레코드는 `labels.measured = false`를 유지합니다.
-
-## 신호 출처 경계 — 오프라인 원장의 주장 경계
-
-라우터는 태스크별 `모델 → {applies, compiles, tests_pass, lint_pass}` 신호 맵에 대고 결정을
-채점합니다. **그 신호가 어디서 오는지**는 이제 흩어진 `synth` / `signals_path` 불리언이 아니라,
-하나의 주입 가능한 객체 `router.signals.SignalSource`로 표현됩니다:
-
-| 출처 | `kind` | 오프라인 원장 허용? | 결정성 |
-| --- | --- | --- | --- |
-| `synth_signal_source()` | `synth` | ✅ | 워크로드+정책에서 결정론적 파생(무 I/O) |
-| `fixture_signal_source(path)` | `fixture` | ✅ | 체크인된 JSON 스냅샷 재생 |
-| measured / live 제공자 | `measured`·`live` | ❌ | 후보를 실제 실행한 실측(이 저장소 범위 밖) |
-
-`SignalSource`는 단지 `(workload, policy) -> SignalBundle` 콜러블입니다. `SignalBundle`은
-신호와 그 **출처(`kind`)**를 함께 묶어 원장으로 흐르는 라벨이 신호와 절대 어긋나지 않게 합니다.
-모든 실행 진입점(`run_replay` · `run_bundled_replay` · `run_route_once` · `run_evals`)이
-`signal_source=`를 받아 흐름 코드를 건드리지 않고 출처를 갈아끼울 수 있습니다.
-
-```python
-from router import run_bundled_replay, synth_signal_source
-
-# 기본(오프라인): synth/fixture 그대로 — 결정론적
-report = run_bundled_replay(synth=True)
-
-# 미래의 실측 제공자를 주입 (kind="measured")
-report = run_bundled_replay(signal_source=my_measured_source)
-```
-
-**주장 경계(핵심):** 엄격한 해시 체인 오프라인 원장은 **오프라인 투영만** 감사합니다.
-`OFFLINE_SIGNAL_KINDS = {synth, fixture}` 밖의 `kind`(measured·live)는 레코드가 만들어지기
-**전에** `assert_offline_ledger_kind`가 막습니다 — 실측 신호를 `--ledger`와 함께 주입하면
-경계 특화 오류가 나고 **아무 것도 기록되지 않습니다**. 실측 지출은 별도의 측정 감사 경로로
-가야 하며 그래야 오프라인 투영이 오염되지 않습니다.
-
-## 왜 원장인가
-
-라우팅의 헤드라인 가치는 "가장 싼 청구서"가 아니라 **모든 라우팅 결정에 대한 감사 추적과
-함께** 같은 통과율을 더 낮은 비용으로 얻는 것입니다. 원장은 그 감사 추적을 **재현 가능하게**
-만듭니다 — 저장된 입력만으로 동일한 결정을 다시 만들어낼 수 있어야 검증을 통과합니다.
+기록이 일치해도 채점한 답변이 부족하거나 일부 요금이 빠졌을 수 있습니다.
+결론을 내리기 전에 [실측 결과의 판단 기준](measurement-protocol.md)을 확인하세요.

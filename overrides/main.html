@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+  {% if page and page.parent %}
+    {% set ko = config.theme.language == "ko" %}
+    {% set number = page.file.name[:2] %}
+    <div class="lab-kicker{% if not number.isdigit() %} lab-section{% endif %}">
+      {% if number.isdigit() %}
+        <a href="{{ ('ko/lab-notebook/' if ko else 'lab-notebook/') | url }}">{{ '실험 보드' if ko else 'Experiment board' }}</a>
+        <span aria-hidden="true">/</span>
+        {% if number | int <= 8 %}
+          <span>{{ '오프라인 예제' if ko else 'Offline simulation' }}</span>
+        {% elif number == '09' %}
+          <span class="lab-measured">{{ 'Foundry 사용량 실측' if ko else 'Foundry usage only' }}</span>
+        {% elif number == '10' %}
+          <span class="lab-measured">{{ 'Foundry 기록 재검증' if ko else 'Foundry record check' }}</span>
+        {% else %}
+          <span class="lab-measured">{{ 'Foundry 실측' if ko else 'Foundry measurement' }}</span>
+        {% endif %}
+        {% if number == '11' %}<span class="lab-alert">{{ '무효' if ko else 'Void' }}</span>{% endif %}
+        {% if number == '13' %}<span class="lab-alert">{{ 'Balanced 가격 일부 누락' if ko else 'Balanced cost incomplete' }}</span>{% endif %}
+      {% else %}
+        {{ page.parent.title }}
+      {% endif %}
+    </div>
+  {% endif %}
+  {{ super() }}
+{% endblock %}

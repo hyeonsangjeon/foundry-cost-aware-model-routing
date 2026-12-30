@@ -1,183 +1,125 @@
-# Experiment 12 · Comparing the router's three modes · run 2 (measurement succeeded)
+# 12 Two changes made the cost comparison possible
 
-!!! abstract "One-line summary"
-    [Experiment 11](11-router-modes-void.md) was **VOID** on two independently
-    sufficient grounds: its `router-quality` arm reached a grading coverage of 79.2%,
-    below the 90% floor, and 43.4% of its cells were unpriced. This run changed **only
-    the two causes** identified there (Fix A · Fix B), then repeated the same 4-arm
-    comparison — an **arm** being one comparison strategy evaluated against the same
-    workload under the same measurement plan — with the same gate and estimand.
-    Grading coverage improved on both denominators: the **run aggregate rose 90.6% →
-    96.18%**, and the **`router-quality` arm rose 79.2% → 94.4%**. **All four arms
-    cleared the gate — publishable.**
-    The measured cost order matched the preregistered order
-    (`cost < balanced < premium ≤ quality`). The priced-cell total was **$3.27 / $20**, replay was
-    byte-for-byte identical, and unpriced was **0%**. Experiment 11 recorded
-    "discipline forced a void". This experiment recorded
-    "a valid result came out under discipline". Both use **the same gate twice,
-    without loosening.**
+We gave the models more room to finish their code and set a price for cached
+Grok input. We kept the **90% grading threshold** that [experiment 11](11-router-modes-void.md)
+missed. This time all four strategies cleared it, and no price was missing.
+Cost mode was cheapest, but it lost one task to timeouts.
 
-!!! warning "This page also records a real paid run — spend the operator approved"
-    Just like experiment 11, this re-run is **a real Azure inference run executed after passing
-    explicit approval gates**. The **priced-cell total was $3.269553 against a $20.00
-    budget**; unlike experiments 11 and 13, no cell was withheld, so it covers all 288
-    cells. It is still a priced-cell total, not an Azure invoice total. Keyless Entra,
-    sequential execution in a deterministic dispatch order (task-major → repeat → arm; the arm
-    order is the same on every task and every repeat). `max_output_tokens` is the only request
-    parameter that comes from the plan; sampling temperature is the service default, which this
-    repository neither sets nor records. The prompt and response **text
-    is not published** — the sealed snapshot stays local (gitignored), and only `output_sha256`
-    (grading evidence) rides in the public trail.
+## Two answers and a timeout
 
-## What was fixed — only the two causes the negative result pointed to
+For `weekday-label` we asked `model-router-cost` to replace a chain of `if`
+statements with a table mapping numbers to days of the week. Grok returned
+working code twice. The third request timed out. **The task still passed**:
+we required two passing answers in three tries.
 
-Experiment 11 produced three findings, and this re-run fixed **the two causes that voided the
-run**. The gate, estimand, workload, and dispatch order were **not changed at all.**
+Here’s where the [24 Python tasks](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/tasks.jsonl)
+went. Each strategy had **72 attempts**. We count a backend only when a reply
+identified it, never by guessing which model was behind a timeout.
 
-| Fixed | Why it was a problem in experiment 11 | Effect in this re-run |
-| --- | --- | --- |
-| **Fix A — `grok-4-1-fast.cached: 0.2`** (rate card) | Grok returned cached input, but Azure Retail had no cached meter, so the guard failed closed and withheld the cost rather than guessing at a missing rate → unpriced 43.4% | **unpriced 0%.** The cost and balanced arms are priced cost-complete |
-| **Fix B — `max_output_tokens` 2048 → 8192** (config) | reasoning models spent the budget on reasoning and emitted no code → `router-quality` grading coverage 79.2% | **`router-quality` grading coverage recovered to 94.4%, and the run aggregate to 96.18%.** Every arm clears the 90% gate |
+| Strategy | Requested deployment | Models in replies across all tasks | Timeouts |
+| --- | --- | --- | ---: |
+| Cost | `model-router-cost` | `grok-4-1-fast-reasoning` 68 | 4 |
+| Balanced | `model-router` | Grok 57, `gpt-5.4` 9, `gpt-5.5` 3 | 3 |
+| Quality | `model-router-quality` | `gpt-5` 39, `gpt-5.5` 29 | 4 |
+| Direct premium | `gpt-5.6-sol` | `gpt-5.6-sol` 72 | 0 |
 
-Both fixes change the config / rate card, so **`plan_hash` changes**, and the [new
-preregistration (`prereg-03d2-router-modes.md`)](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/prereg-03d2-router-modes.md)
-was re-committed and re-approved **before seeing the results** — the failure criteria
-(grading coverage 90%, min_pass 0.60, max_drop 10 percentage points, budget $20) are **kept as-is, without loosening.**
+## What fixed the two failures?
 
-## Result — grading coverage · pass rate · cost · cost-per-pass per arm
+**A price for cached input.** In experiment 11, 125 Grok replies had cached
+tokens but no applicable rate. The August 6 Azure Retail lookup found no separate
+Grok cache-discount meter. For this run we set `grok-4-1-fast.cached` to the
+ordinary input rate, **$0.20 per million tokens**, not zero. Again, every Cost
+reply came from Grok. This time the rate card covered all 125 Grok replies across
+Cost and Balanced. The unpriced share fell from **43.4% to 0%**.
 
-**Arm labels:** `router-cost` (Model Router in Cost mode) · `router-balanced` (Model Router
-in Balanced mode) · `router-quality` (Model Router in Quality mode) · `direct-premium`
-(calling the premium model directly · `gpt-5.6-sol`).
+**Enough tokens to return code.** We raised `max_output_tokens` from **2,048 to
+8,192**. In the first run, 15 Quality responses used the entire allowance on
+reasoning. This time every response that arrived could be graded.
 
-<figure markdown="span">
-  ![Horizontal bars of total cost per arm: router-cost $0.06, router-balanced $0.31, direct-premium $1.34, router-quality $1.56, each bar annotated with pass rate and cost-per-pass](/foundry-cost-aware-model-routing/assets/03d/arm-cost-comparison.en.svg)
-  <figcaption>Total cost per arm — router-cost is cheapest and router-quality is most expensive. Each bar also shows pass rate and cost per pass. These are the same measured values as the table below.</figcaption>
-</figure>
+| Grading coverage | Experiment 11 (VOID) | Experiment 12 |
+| --- | ---: | ---: |
+| Quality only | 57/72 (79.2%) | **68/72 (94.4%)** |
+| All four strategies | 261/288 (90.6%) | **277/288 (96.18%)** |
 
-| arm | routing mode | grading coverage | task pass rate | measured cost | cost_complete | cost-per-pass |
-| --- | --- | --- | --- | --- | --- | --- |
-| `router-cost` | Cost | 94.4% (68/72) | 95.8% (23/24) | **$0.064867** | ✅ | **$0.00282** |
-| `router-balanced` | Balanced | 95.8% (69/72) | 95.8% (23/24) | $0.305492 | ✅ | $0.01328 |
-| `direct-premium` | — (`gpt-5.6-sol`) | 100% (72/72) | 100% (24/24) | $1.340535 | ✅ | $0.05586 |
-| `router-quality` | Quality | 94.4% (68/72) | 95.8% (23/24) | $1.558659 | ✅ | $0.06777 |
+We registered both changes together before the new run. We didn’t reprice old
+calls or remove timeouts from either denominator.
 
-- **Priced-cell total $3.269553 / $20 budget**, covering all 288 cells because none was
-  withheld · 288/288 completed (partial=false) · 429 throttles **0** ·
-  11 timeouts (HTTP408) · aggregate grading coverage **96.18% (277/288)** · unpriced **0%** ·
-  replay **byte-for-byte identical** (`cost_mismatches: []`).
-- **Cost order: `cost ($0.065) < balanced ($0.305) < premium ($1.341) < quality ($1.559)`.**
+## What did the lower price buy?
 
-## Quality-gate verdict — **all four arms PASS → publishable**
+For this workload in one tenant, **Cost mode came in 95.2% below direct premium**:
+**$0.064867 versus $1.340535**. That’s recorded usage multiplied by the rates
+we fixed before the run, not an Azure invoice. The trade-off was one task.
+Each router mode passed **23/24 (95.8%)**; direct premium passed **24/24**.
+The 4.17 percentage point gap was within the 10-point limit, and every strategy
+cleared the 60% minimum pass rate.
 
-<figure markdown="span">
-  ![Cost vs pass-rate scatter: direct-premium costs less and has a higher pass rate than router-quality; router-cost has the lowest cost at the same pass rate](/foundry-cost-aware-model-routing/assets/03d/cost-vs-quality-scatter.en.svg)
-  <figcaption>Cost vs pass-rate scatter — router-cost has the lowest cost at the same pass-rate band. router-quality costs more and has a lower pass rate than direct-premium.</figcaption>
-</figure>
+Cost and Balanced lost `toll-schedule`, a function to calculate tolls when
+multiple rates overlap. Quality lost `dedupe-stable`, a refactor that removes
+duplicates without changing their order. In each case **all three tries timed
+out**. The gap tells us about getting an answer in time, not how good the
+missing code would have been.
 
-| gate | criterion | result |
-| --- | --- | --- |
-| grading coverage (per arm) | ≥ 90% | lowest arm 94.4% → **PASS** |
-| minimum pass rate (per arm) | ≥ 0.60 | lowest 0.958 → **PASS** |
-| pass-rate drop vs premium | ≤ 10 percentage points | router 0.958 vs premium 1.000 = **4.17 percentage points** → **PASS** |
-| budget | ≤ $20 | $3.27 → **PASS** |
+The [full results and charts](../manual/routing-measured-results.md) show all
+four prices and the cost per passed task. You can also
+[explore the recorded run](/foundry-cost-aware-model-routing/demo/?view=measured)
+without sending a request to Azure.
 
-The **grading-coverage gate that helped void the comparison in experiment 11 passed on every
-arm** this time, the unpriced share fell to zero, and the remaining gates were met, so this
-run is **publishable as a savings comparison.** Its headline savings figure is 95.2%,
-`router-cost` against `direct-premium`; the bundle's `savings_pct` of 95.8% compares the
-cheapest cost-complete arm with the highest-cost cost-complete arm
-([glossary](../manual/glossary.md)).
+??? note "Prices, comparators and the three denominators"
 
-## The preregistered prediction was **right** — write the prediction first, the result after
+    - **Prices.** The [v2 rate card](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/foundry-ext-router.yaml)
+      adds $0.14 per million router input tokens to the backend charges.
+      Direct calls skip that markup. Grok output and reasoning cost $0.50 per
+      million tokens. For `gpt-5.4`, `gpt-5.5` and `gpt-5.6-sol` the card uses
+      the higher long-context rates because the response doesn’t identify the
+      tier. This can overstate short-prompt costs. The total was **$3.269553**
+      against a $20.00 budget.
+    - **Order.** `router-cost` ($0.064867), `router-balanced` ($0.305492),
+      `direct-premium` ($1.340535), then `router-quality` ($1.558659) matched
+      the revised prediction.
+      Quality recorded 63,337 reasoning tokens versus 17,170 for direct premium;
+      the markup alone doesn’t explain the difference. Per passed task the
+      figures were $0.00282, $0.01328, $0.05586 and $0.06777 in that order.
+    - **Two comparisons.** The [public bundle](/foundry-cost-aware-model-routing/assets/03d/published.json)
+      reports `savings_pct=95.8` for the cheapest versus the most expensive
+      complete strategy, **Cost versus Quality**. The 95.2% above uses
+      **Cost versus direct premium**, calculated before rounding to cents.
+    - **Different counts.** The bundle’s `grading` counts 277 graded attempts
+      out of 288 planned. Its `coverage` counts **274 accepted out of 277 graded**.
+      Neither is the [task pass rate](../manual/glossary.md), which counts
+      24 tasks per strategy. Cost, Balanced, Quality and direct premium had
+      grading coverage of 68/72, 69/72, 68/72 and 72/72 respectively.
 
-The cost-direction prediction written into the re-run preregistration was **`cost < balanced <
-direct-premium ≤ quality`** (a prediction updated to reflect experiment 11's measurement, where
-quality cost more than premium). The measurement **confirmed it exactly**: `cost ($0.065) <
-balanced ($0.305) < premium ($1.341) < quality ($1.559)`.
+??? note "Run 03D-2: what stayed fixed and what you can verify"
 
-!!! quote "Why this doesn't contradict experiment 11's 'overturning'"
-    Experiment 11's prediction was a hypothesis from **before the first measurement** (`cost ≤
-    balanced ≤ quality ≤ premium`), and it was overturned. This re-run's prediction is a new
-    hypothesis (`premium ≤ quality`) that **learned from** that overturning, and this time it was
-    right. Each document pins its prediction of the moment with a timestamp — experiment 11's
-    account was **not edited.** The reason Quality mode costs more than direct premium is the
-    same in both runs: **the router's input markup rides on top of the premium backend it
-    resolves to**, so the composite amount exceeds the direct call.
+    The [new preregistration](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/prereg-03d2-router-modes.md)
+    and fresh approval bound the August 6, 2026 run `20260806T075344Z` to
+    `plan_hash sha256:d640dc07…91d2921e`. We kept the same 24 tasks, four
+    strategies, three repeats, execution tests, thresholds and budget. All
+    288 attempts were recorded (`partial=false`); there were no HTTP 429s.
 
-## A reproduced finding — **Cost mode 100% Grok, two runs in a row**
+    Calls used keyless Microsoft Entra ID, in fixed task → repeat → arm order.
+    Only `max_output_tokens` came from the plan as a generation setting. The
+    API received no seed and the service’s default temperature wasn’t recorded.
+    One run on one tenant in one region is directional evidence (`measured=true`,
+    `evidence_tier=directional`). The [benchmark notes](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/tree/main/benchmarks/original-coding)
+    cite a recommendation of at least 100 prompts for a more reliable result.
+    Repeating the same 24 tasks doesn’t give us 288 different problems.
 
-<figure markdown="span">
-  ![Stacked bars of the backends actually routed per arm: router-cost is 100% grok-4-1-fast-reasoning; router-quality splits across gpt-5 and gpt-5.5 with no grok; direct-premium is 100% gpt-5.6-sol](/foundry-cost-aware-model-routing/assets/03d/backend-distribution.en.svg)
-  <figcaption>The backends actually routed per arm — Cost mode sends every cell to Grok, Quality mode splits across the gpt family with no Grok. This renders the table below as a figure.</figcaption>
-</figure>
+    The public bundle includes `result.backends` and `result.failures_detail`.
+    The manifest, traces and answers remain local. With those sealed files,
+    `cost-router measure replay --run <run-directory>` reproduced the summary
+    byte for byte (`cost_mismatches: []`). The later [cache analysis](../manual/prompt-cache-observed.md)
+    used no new calls and wasn’t part of this preregistration.
 
-| arm | backends actually routed (top) |
-| --- | --- |
-| `router-cost` | **`grok-4-1-fast-reasoning` 100%** (68/68) |
-| `router-balanced` | `grok-4-1-fast-reasoning` 83% · `gpt-5.4` 13% · `gpt-5.5` 4% |
-| `router-quality` | `gpt-5` 57% · `gpt-5.5` 43% (Grok 0) |
-| `direct-premium` | `gpt-5.6-sol` 100% |
+## What if we waited longer?
 
-Cost mode sent **every cell to Grok** in both experiment 11 (void) and this re-run.
-The preregistration said it "expects the same routing
-behavior", and the second measurement produced that behavior again.
+All eleven HTTP 408s arrived at **90.0–90.7 seconds**, right at the read limit:
+seven on `toll-schedule` (including one in Quality), three on `dedupe-stable`
+and one on `weekday-label`. The slowest success took 81.8 seconds (Grok), the
+99th percentile was 74.8 seconds, and direct premium topped out at 33.5 seconds.
 
-## The 11 timeout cells — counted in grading coverage and pass rate
-
-When the 8192 cap (Fix B) was on, reasoning cells took longer to generate, and 11 cells exceeded
-the **fixed timeouts (read 90s / overall 120s)** — **all in router arms** (cost 4 · balanced 3 ·
-quality 4), with direct-premium at 0 (its longest was 33.5s). By task: `toll-schedule` 7 ·
-`dedupe-stable` 3 · `weekday-label` 1.
-
-Each timeout affects two metrics:
-
-- **Excluded from grading coverage** — with no body, `output_sha256 = None` → dropped from the
-  grading-coverage numerator.
-- **And simultaneously failed on pass rate** — counted as `pass = False`, docking pass rate too.
-
-The router arms' **4.17 percentage point pass-rate drop is entirely due to timeouts, not code
-quality**. The gate was not changed to remove that penalty; the run passed with the
-timeouts counted as written.
-
-!!! danger "What this run does not claim (limits — read these together)"
-    - **Statistical confidence**: 24 tasks = `evidence_tier` **directional**. Confirming it
-      statistically would need **~100** tasks. This result points a direction; it does not give a
-      confidence interval.
-    - **No generalization**: a single tenant · a single region · **one measurement**. Do not carry
-      these numbers to another workload, time, or region.
-    - **Timeout asymmetry**: the fixed timeout works against **the router arms only** (a structural
-      trait: the router goes to slower reasoning backends with routing latency added on top). Do not
-      read the pass-rate gap as a "quality difference." [Experiment 13](13-router-modes-rate-card-gap.md)
-      later raised the ceiling and every arm then solved every task.
-    - **The savings narrative is specific to this configuration**: clearing the gate does not
-      guarantee savings on an arbitrary workload.
-
-## Next — a Fix C candidate (what this run newly surfaced)
-
-The remaining issue is the **11 timeout cells** above. The longest successful-cell
-latency was 81.8s (Grok reasoning), p99 was 74.8s, and **all 11 cells reached
-`read_timeout` 90s** without reaching overall 120s. The [Fix C proposal](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/fix-c-timeout-proposal.md)
-suggests read 90→180s / overall 120→240s. This is a config change, so **`plan_hash`
-changes and a new preregistration + re-approval are required**. The operator decides
-whether to apply it; this page records the proposal only.
-
----
-
-!!! note "Reproduction · evidence"
-    - **Preregistration (public · committed):**
-      [`benchmarks/original-coding/prereg-03d2-router-modes.md`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/prereg-03d2-router-modes.md)
-      — the gate, estimand, **updated prediction**, and void criteria are pinned with a timestamp
-      **before** the results.
-    - **Sealed snapshot (local · gitignored):** the manifest, summary, traces, and source text are
-      sealed and bound to `plan_hash` (`sha256:d640dc07…91d2921e`), and `measure replay`
-      re-confirms **byte-for-byte identity** (`cost_mismatches: []`). The source text is not
-      published, by contract.
-    - **Invariant:** this paid run **does not touch** the bytes of the offline ledger
-      (`measured = false`) or [experiment 10](10-measured-ledger.md)'s measurement ledger.
-      Experiment 11's void verdict account is also **preserved as-is.**
-
-The cache tokens left in this run's sealed traces were re-aggregated after the fact, with
-zero paid calls — [Prompt cache observed in the sealed runs](../manual/prompt-cache-observed.md).
-That re-read happened after the preregistered analysis, outside the preregistration gate, and
-no figure on this page changed.
+The [timeout proposal](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/fix-c-timeout-proposal.md)
+called for doubling the read limit instead of cutting the token allowance again.
+It also raised the configured overall value from 120 to 240 seconds, though
+the client didn’t enforce a separate overall deadline.
+[Experiment 13](13-router-modes-rate-card-gap.md) tried that under a new plan.

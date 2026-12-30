@@ -1,151 +1,92 @@
-# Dashboard
+# Follow a task in the dashboard
 
-You can bring up the same routing pipeline as a small offline service built on the standard
-library alone (`http.server`). No web framework, no provider calls, nothing sent over the
-network.
+Use a browser to see which model the router picked and why. The published demo reads saved data. No installation, account or new model call is needed.
 
-## Running it
+## Explore the offline simulation
+
+[Play the 100-task example](/foundry-cost-aware-model-routing/demo/?run=1)
+
+1. Compare **$2.23** for the most expensive model on each task with **$1.66** for the answers the router selected. Both pass all 100 simulated tasks. Counting all 254 attempts, including failures and discarded answers, brings the routed total to **$3.36**.
+2. Under **Why this model?**, select `t-0078`. `mini-fast` passed on the first try, so the router never tried `balanced-pro` or `deep-reasoner`. These are sample names, not deployed models.
+3. Choose **Try one task**. The default example, `t-0003`, asks for a change to parse `1h30m`. Here `swift-coder` fails the simulated compile and test checks. The sequential strategy tries `balanced-pro` next and stops when it passes.
+
+The four-way comparison uses five hand-written examples, so a task can differ from the generated 100-task simulation. Both show `measured=false`. Even the response times are estimates. [See the four strategies side by side](head-to-head.md).
+
+## Read a past Azure run
+
+[Open experiment 12](/foundry-cost-aware-model-routing/demo/?view=measured) to compare the **deployment requested** with the **model that answered**. `measured=true` describes the original paid run. Opening this view does not repeat it.
+
+| Request | Model seen in graded responses |
+| --- | --- |
+| Cost mode (`model-router-cost`) | `grok-4-1-fast-reasoning` in all 68 graded responses |
+| Direct call (`gpt-5.6-sol`) | `gpt-5.6-sol` in all 72 |
+
+Cost mode passed **23 of 24 tasks**. With three repeats per task, 68 of 72 attempts could be graded; four timed out. The model counts exclude those timeouts. The [full results](routing-measured-results.md) describe this run only. Costs use recorded tokens and fixed rates, not an Azure invoice.
+
+## Run the offline dashboard locally
+
+After [installing the CLI](install.md), start the server from the repository root:
 
 ```bash
-cost-router serve                 # http://127.0.0.1:8000
-# or together with a hero run
-cost-router hero --serve
+cost-router serve
 ```
 
-Open `http://127.0.0.1:8000` in a browser and the dashboard comes up. The page is a single
-inline HTML/CSS/JS with no external assets or fonts, and makes same-origin fetches only to this
-service's JSON endpoints.
+Open the printed address, normally `http://127.0.0.1:8000/`. If that port is busy, use the port shown instead. Append `?run=1` or `?autorun` to start automatically. `cost-router hero --serve` prints the autoplay link. Stop with `Ctrl+C`.
 
-!!! success "See it instantly, no install"
-    This dashboard is also published statically on GitHub Pages, so you can open it directly with
-    no clone or install.
-
-    [:material-open-in-new: Live demo (autoplay)](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/demo/?run=1){ .md-button target=_blank }
-
-## What it shows
-
-- **Policy table** — candidate models ranked per class, with their priors.
-- **before / after** — the **premium-on-every-task baseline** vs. cost-aware routing.
-- **Cost × pass-rate frontier** — plots five strategies (`all-mini`, `single_call`,
-  `cost-aware mix`, `all-premium`, `all-ensemble`) as a cost (x) × pass rate (y) scatter,
-  under the chart's own axis label `coverage`.
-  Observe-then-escalate routing (`cost-aware mix`) reaches a 100% pass rate at lower cost
-  than all-premium — the panel labels this "both-win" (same pass rate at lower cost).
-  `all-mini` costs less but has a lower pass rate, and the two points added below
-  (`all-ensemble` and `single_call`) show the price of the other two shortcuts.
-- **Representative-task card** — highlights the one task where cost-aware routing beat the
-  premium baseline by the most, with two cards (routing vs. premium baseline) and a
-  multiplier (e.g. `24.1×` cheaper). The replay summary carries it in the `spotlight`
-  field.
-- **Four-way comparison (the `arena` command; one problem, four ways)** — Pick one task and send **the
-  same problem** four ways: the cheapest model, a premium model, an ensemble that fans out
-  to every candidate in parallel, and a cost-aware router that climbs up from the cheapest.
-  Each card fills in three axes — **cost · illustrative latency · accuracy** — and
-  highlights the winner for each measure. On the default task
-  (`t-0003`) the router is **the cheapest and also right** (premium and ensemble are right too) but
-  the **slowest on latency** because escalation is sequential. It reads from `/compare`
-  (live) or `compare.json` (static), and task switching is handled
-  client-side with no round trip. For details, see [One problem, four ways](head-to-head.md).
-- **Pass-rate cliff (policy A/B)** — compares the same workload side by side against a `cost-cut`
-  candidate that removes the seed policy's expensive fallback. The candidate costs less,
-  but the pass rate drops **100% → 67% (−33 percentage points)**. This comes from `/regression`, independently of
-  replay, and hides silently when there's no data. For the full reading, see [Experiment 03 ·
-  Pass-rate cliff](../lab-notebook/03-coverage-cliff.md).
-- **Fan-out threshold (threshold sweep)** — sweeps the budget gate's `compare_min_value` from 0 → 1.01
-  and shows fan-out task count, pass rate, savings, and extra candidate-call cost.
-  **Pass rate (100%) and savings (47%) stay unchanged** while the extra-call ratio falls
-  **[3.74×](projection-results.md) → 0.00×** and the extra cost falls **$0.36 → $0.0000**.
-  It comes from `/fanout-sweep` and hides when there's no data.
-  See [Experiment 06 · Adaptive fan-out threshold](../lab-notebook/06-fanout-dial.md).
-- **Experiments (click for statistics)** — click an experiment tab and that experiment's cost,
-  pass rate, extra candidate-call cost, and reproducibility criteria appear at once. It reads
-  Azure-Foundry-shaped offline metrics from `GET /experiments` (live) or `experiments.json` (static
-  export). To see **which models and how** each tab is built as an animated SVG, see [Experiment
-  atlas](experiment-atlas.md); for reading the extra candidate-call cost, see
-  [Experiment 05 · Extra candidate-call cost](../lab-notebook/05-ensemble-fanout.md).
-- **Historical dashboard** — a table of recorded experiment-run history. On a live server, one row
-  accumulates each time you run an experiment (`GET /metrics/history`); in the static demo, it shows
-  a deterministic baseline snapshot per experiment.
-- Two of the frontier's five points deserve a note. `all-ensemble` is the
-  "just run everything" strategy: it calls every model on every task and reaches 100%
-  a 100% pass rate at the highest cost. `single_call` (**blue dot**) is Azure AI Foundry
-  Model Router–shaped **single-call routing** — it picks one model per prompt in advance
-  with no escalation, so it has a **lower pass rate**. It is a placeholder arm over
-  synthetic data, not a measurement of the built-in router.
-  For the full reading, see [Experiment 07 · Single-call routing vs observe-then-escalate](../lab-notebook/07-model-router.md).
-- **Per-task routing-decision animation** — class, selected model, reason, cost.
-- **Aggregates** — cost by class, model usage, mode/reason statistics.
-- **Fleet & live routing** — the Fleet is the catalog of deployed models plus the
-  assignment of each model to a role. This panel shows that catalog and picks **which
-  model backs each arm** via router (main)/cheapest/premium dropdowns and an ensemble
-  checkbox. **Run
-  selection** honestly re-labels a committed measured snapshot as `measured = false` · `provenance =
-  recorded` and replays it (the web path **never makes a paid call**), and prints the exact terminal
-  command to measure your selection live. It reads from `GET /fleet` · `POST /fleet/run` and hides
-  silently when it's not a live server. For details, see [Fleet registration & model
-  selection](fleet.md).
-
-Flip the `full synthetic workload (100 tasks)` toggle at the top and the whole synthetic workload
-replays, filling in before/after clearly within 20 seconds. The representative-task card is
-rendered from the replay summary's `spotlight` field, which names the task selected
-automatically.
-
-!!! tip "Autorun"
-    Open the `http://127.0.0.1:8000/?run=1` address that `cost-router hero --serve` points you to,
-    and replay starts the moment the page loads. With the query parameter `?run=1` (or `?autorun`)
-    present, replay runs automatically after the policy loads.
-
-!!! note "Every number is an offline projection"
-    The dashboard's figures are **identical by construction** to `make replay`/the service (the same
-    pipeline calls), not measurements. Model names are generic placeholders.
-
-## Endpoints
-
-| Method | Path | Description |
-| --- | --- | --- |
-| GET | `/` · `/dashboard` | Dashboard HTML |
-| GET | `/healthz` | Liveness probe |
-| GET | `/policy` | Policy version and candidates per class |
-| GET | `/fleet` | Fleet catalog + current role assignment + live-readiness state |
-| POST | `/fleet/run` | Validates the selected role assignment, then replays a recorded four-way comparison snapshot |
-| GET | `/replay?synth=true` | Workload replay result (traces + summary) |
-| GET | `/regression` | Policy A/B regression (pass-rate cliff) summary |
-| GET | `/fanout-sweep` | Fan-out threshold sweep (adaptive fan-out threshold) summary |
-| GET | `/compare` · `/compare?task=<id>` | Four-way comparison: one problem, four ways (cost · latency · accuracy) |
-| GET | `/experiments` | All experiment cards + Foundry-shaped offline metrics |
-| GET | `/experiment?name=<name>` | Runs one experiment and records it in history (live timestamp) |
-| GET | `/metrics/history` | Recorded run history for the historical dashboard |
-| POST | `/route` | Route a single task |
-| POST | `/batch-route` | Route several tasks |
+In another terminal, check the server:
 
 ```bash
 curl -s http://127.0.0.1:8000/healthz
-curl -s "http://127.0.0.1:8000/replay?synth=true" | head -c 400
 ```
 
-## Exporting to a static site
+Expect `status: ok` and `offline: true`. Switch between five examples and 100 generated tasks. The [deployment selector](fleet.md) can also show a recorded comparison (`provenance=recorded`, `measured=false`). Changing a role does **not** change that recording or call the selected deployment.
 
-Instead of the live service, you can pre-render the payloads for static hosting.
+## Approve a paid Azure run {#approved-run}
+
+This is a separate local screen. You need [Foundry access](foundry-setup.md), the Azure CLI and a [configured run plan](run-plan.md) with deployments, prompts, a rate card and a budget. The unedited template is not ready to run.
 
 ```bash
-python scripts/build_static_site.py cost-router-dashboard
+az login
+cost-router benchmark plan --config .foundry.local.yaml
+cost-router dashboard --live --config .foundry.local.yaml
 ```
 
-It bakes the `/healthz`, `/policy`, `/replay`, `/regression`, `/fanout-sweep`, `/compare`,
-`/experiments`, and `/metrics/history` JSON into flat files and injects an endpoint map so the same
-dashboard HTML/JS fetches those files instead of the live routes. The injected paths are **relative**
-(`healthz.json` etc., with no leading `/`), so it works wherever you put it — the site root or a
-project Pages subpath (`…/foundry-cost-aware-model-routing/demo/`). The result is deterministic and
-is generated from the bundled synthetic workload only.
+1. Open the private localhost URL printed in the terminal. It contains a session token. Keep it private; sign in from the terminal, not the page.
+2. Match `plan_hash` to the reviewed plan. Check the prompts, validation rules, deployments, repeat count, retry limit and budget. The browser shortens long prompts; [preview the full text](customize.md) before approving. Change the budget **in the plan**, then restart and review it again.
+3. **Only if you authorize spending**, check the approval box and choose **Approve & run**. Opening the screen is not approval. Without `--config`, the server refuses to start a paid run.
+4. Watch progress and cost. Stopping the run cannot recall a request already sent. For a complete, verified measurement, `replay ok`, `summary matches` and `measured` must all be `true`. A partial run can pass verification without being complete. Look for the saved files in `results/cockpit/<run-id>/`.
 
-This repository's `docs` workflow builds the manual site and then uses this script to bake the
-dashboard into `_site/demo/` and deploy it alongside. That's why the [live
-demo](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/demo/?run=1) above always
-reflects the latest routing results.
+## More dashboard tools
 
-## Running in a container
+??? info "Read the other comparisons"
+    - The policy lists candidates in order for each task class. The cost versus pass-rate chart compares cheapest only, premium only, [one upfront choice](../lab-notebook/07-model-router.md), trying again after failure and trying every candidate. Here `coverage` is the task pass rate.
+    - [Policy comparison](../lab-notebook/03-coverage-cliff.md): removing expensive alternatives in the `cost-cut` example lowers the pass rate from 100% to 67%.
+    - [Candidate threshold](../lab-notebook/06-fanout-dial.md): on six tasks, raising `compare_min_value` from 0 to 1.01 takes the [extra cost of parallel comparisons](../lab-notebook/05-ensemble-fanout.md) from about $0.36 to $0. The selected answers cost the same, and sequential retries still cost money.
+    - Experiment details show the checks and costs for each configuration. History on the published site is a fixed sample, not your local run history.
 
-```bash
-make docker-build     # build the image
-make docker-run       # run the service on port 8000
-```
+??? example "Query the local service"
+    | Method and path | Result |
+    | --- | --- |
+    | `GET /` or `GET /dashboard` | Dashboard HTML |
+    | `GET /healthz`, `GET /policy` | Server status or model order by task class |
+    | `GET /replay?synth=true` | Traces and summary for 100 tasks; omit the query for five |
+    | `GET /compare?task=t-0003` | Four strategies on one task |
+    | `GET /regression`, `GET /fanout-sweep` | Policy comparison or threshold results |
+    | `GET /experiments` | Offline metrics and checks |
+    | `GET /experiment?name=curated` | Run one offline experiment and add a history row |
+    | `GET /metrics/history` | Local experiment history |
+    | `GET /fleet`, `POST /fleet/run` | List deployments or validate roles and return a recording |
+    | `POST /route`, `POST /batch-route` | Route one `task` or several `tasks` from JSON |
+
+    ```bash
+    curl -s "http://127.0.0.1:8000/replay?synth=true" | head -c 400
+    ```
+
+??? example "Export the demo or run a container"
+    ```bash
+    python scripts/build_static_site.py cost-router-dashboard en
+    ```
+
+    The export uses relative JSON links and includes the read-only experiment 12 snapshot. Use `ko` instead of `en` for Korean. It has no local deployment selector or paid-run controls.
+
+    To run the offline server in Docker instead, use `make docker-build`, then `make docker-run` (port 8000 by default).

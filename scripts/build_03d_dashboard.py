@@ -29,7 +29,11 @@ import os
 import sys
 from collections import Counter
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit, urlunsplit
+
+if TYPE_CHECKING:
+    from mkdocs.config.defaults import MkDocsConfig
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -230,6 +234,11 @@ def arm_rows(bundle: dict) -> list[dict]:
     qual = bundle["result"]["quality"]["by_candidate"]
     backends = bundle["result"]["backends"]
     cov = bundle["result"].get("coverage_by_arm", {})
+    timeouts = Counter(
+        failure["deployment"]
+        for failure in bundle["result"]["failures_detail"]
+        if failure["fail_reason"] == "timeout"
+    )
     rows = []
     for dep in ARM_ORDER:
         label, mode = ARM_META[dep]
@@ -246,10 +255,33 @@ def arm_rows(bundle: dict) -> list[dict]:
                 "tasks_planned": q["tasks_planned"],
                 "cost_per_pass": q["cost_per_pass_usd"],
                 "coverage": (cov.get(dep) or {}).get("coverage"),
+                "timeouts": timeouts[dep],
                 "backends": _by_share(backends[dep]),
             }
         )
     return rows
+
+
+def on_page_content(html: str, *, config: MkDocsConfig, **kwargs: object) -> str | None:
+    """Render the two bilingual views of experiment 12 from the charts' public data."""
+    for view in ("route-picker", "route-table"):
+        marker = f"<!-- {view} -->"
+        if marker not in html:
+            continue
+        bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
+        result = bundle["result"]
+        rows = {row["deployment"]: row for row in arm_rows(bundle)}
+        template = config.theme.get_env().get_template(f"partials/{view}.html")
+        return html.replace(
+            marker,
+            template.render(
+                ko=config.theme["language"] == "ko",
+                routes=[rows[deployment] for deployment in ARM_META],
+                coverage=result["coverage_by_arm"],
+                format_usd=format_usd,
+            ),
+        )
+    return None
 
 
 # --------------------------------------------------------------------------- #

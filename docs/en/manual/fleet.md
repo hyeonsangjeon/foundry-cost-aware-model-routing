@@ -1,178 +1,111 @@
-# Fleet · model catalog & role assignment
+# Assign models to roles
 
-The measured four-way comparison (the `arena` command, `cost-router foundry arena`) and
-the dashboard run **four strategy arms**, an **arm** being one comparison strategy
-evaluated against the same workload under the same measurement plan: **router (the main
-one)**, **cheapest (the floor)**, **premium (the ceiling)**, and **ensemble (a parallel
-fan-out to several candidates)**. Which **real deployed model** backs
-each arm used to be hardcoded in the code. `src/router/fleet.py` promotes that
-mapping into a small **environment file (the fleet config)** that you own — this is
-exactly the "register the models you will use in an environment file" step.
+Which deployments would receive the same prompt? A **fleet** is the local
+list used by the older four-way comparison. Assign the small model, premium
+model, parallel candidates and router here. For a new benchmark, set `arms`
+in the [run plan](run-plan.md) instead. It does not import this file.
 
-!!! note "Fleet — the catalog of deployed models plus role assignment"
-    - **Catalog**: the list of models you have actually deployed. Each entry has the
-      logical `name` used in the pricing table and reports, the Azure `deployment`
-      name the live client calls, and a free-form `tier`.
-    - **Role assignment**: which catalog model backs which arm. `name` and
-      `deployment` are usually the same, but they are **deliberately separate** so a
-      single logical model can point at a differently named deployment.
+## Count the requests before picking models
 
-## 1. The fleet config file
+Read the sample from the repository root. This command neither discovers
+deployments in Azure nor sends prompts.
 
-```yaml
-# samples/fleet/foundry-5series.fleet.yaml
-version: 1
-models:
-  - { name: gpt-5.4-nano, deployment: gpt-5.4-nano, tier: small,    label: "GPT-5.4 nano — cheap floor" }
-  - { name: gpt-5.4-mini, deployment: gpt-5.4-mini, tier: mid,      label: "GPT-5.4 mini — mid tier" }
-  - { name: gpt-5.4,      deployment: gpt-5.4,      tier: frontier, label: "GPT-5.4 — frontier ceiling" }
-  - { name: model-router, deployment: model-router, tier: router,   label: "Foundry Model Router" }
-roles:
-  router: model-router
-  cheapest: gpt-5.4-nano
-  premium: gpt-5.4
-  ensemble: [gpt-5.4-nano, gpt-5.4-mini, gpt-5.4]
+```bash
+cost-router models show --fleet samples/fleet/foundry-5series.fleet.yaml
 ```
 
-How to point a run at this file (highest precedence first):
+```text
+  current slate
+    router (main)     : model-router  ->  model-router
+    cheapest          : gpt-5.4-nano  ->  gpt-5.4-nano
+    premium           : gpt-5.4  ->  gpt-5.4
+    ensemble / fan-out: gpt-5.4-nano + gpt-5.4-mini + gpt-5.4
+```
 
-1. The `--fleet PATH` flag
-2. The `FOUNDRY_FLEET_PATH` (or `COST_ROUTER_FLEET`) environment variable — auto-loaded if you put it in `.env`
-3. The bundled sample `samples/fleet/foundry-5series.fleet.yaml`
-4. The in-code default (always works even with no file at all — preserving offline determinism)
+| Role | What happens for one prompt | Requests |
+| --- | --- | ---: |
+| `cheapest` | Send directly to `gpt-5.4-nano`. You assign the role; the tool does not search prices. | 1 |
+| `premium` | Send directly to `gpt-5.4` for a fixed comparison. | 1 |
+| `ensemble` | Call nano, mini and `gpt-5.4` in parallel. Count all three costs and the slowest latency. This adapter keeps the **last model listed** (`gpt-5.4`), not the best graded answer. | 3 |
+| `router` | Ask `model-router` once. Only the response tells you the backend, for example `grok-4-1-fast-reasoning`. | 1 |
 
-Change `deployment` to the name your resource actually has, and match `name` to the
-row in the pricing YAML.
+That is **six requests per prompt**, not four. The five prompts in
+[the recorded comparison](../lab-notebook/10-measured-ledger.md) took 30 calls.
+The direct calls were not reused for the parallel group. The report has no
+quality grades, and its router price lacks the input markup.
 
-### 1-1. `provider` — which call surface to use (multi-provider)
+## Match catalog names to deployments
 
-A **single** Foundry (`kind=AIServices`) resource hosts both Azure OpenAI models and
-partner/OSS models on the **same endpoint**. The **wire path (surface)** the actual
-call goes out on, however, splits in two. A catalog entry's `provider` field picks
-between them:
-
-| `provider` | Call surface | Target models |
-|---|---|---|
-| `openai` (default) | Azure OpenAI chat-completions (`*.openai.azure.com`) | Model Router, GPT-5.x / GPT-4o family |
-| `foundry` | Azure AI Model Inference (`*.services.ai.azure.com/models`) | DeepSeek · Mistral · xAI · Moonshot · Meta (Llama) · Cohere · MS (Phi) and other partner/OSS |
+In the output above, the left side of `->` is the local `name`; the right
+side is the Azure `deployment`. They can differ. For example, change one
+entry in a private copy of the sample:
 
 ```yaml
 models:
-  - { name: gpt-5.6-sol,      deployment: gpt-5.6-sol,      tier: frontier }              # provider omitted = openai
-  - { name: deepseek-v4-pro,  deployment: deepseek-v4-pro,  tier: frontier, provider: foundry }
+  - name: gpt-5.4-nano
+    deployment: nano-demo
+    tier: small
+    provider: openai
 ```
 
-- For the OpenAI family you can just **omit** `provider` (defaults to `openai`, and
-  it stays out of the YAML too).
-- The partner-surface endpoint is derived automatically from the resource name in
-  `AZURE_AI_FOUNDRY_ENDPOINT` (`https://<resource>.services.ai.azure.com/models`).
-  If it differs, override it with `AZURE_AI_FOUNDRY_INFERENCE_ENDPOINT`. Auth uses
-  the **same Entra ID (keyless)** credential as the OpenAI surface.
-- A real example that registers all 13 deployments (OpenAI 5 + partner 7 +
-  embedding) is `samples/fleet/foundry-ext-full.fleet.yaml` (pricing at
-  `samples/pricing/foundry-ext-full.yaml`). The **surface** column of
-  `cost-router models list` shows at a glance which surface each model uses.
+Leave `roles.cheapest: gpt-5.4-nano` in the copy. The client will target
+`nano-demo`. Check the model reported in the response against your rates;
+`tier` is just a label. A router returning Grok does not require a separate
+Grok deployment in your catalog.
 
-!!! note "Rate-card schema — offline is v1, bench/paid is v2 (fail-closed)"
-    The `samples/pricing/foundry-ext-full.yaml` above is the **v1** pricing table
-    that offline experiments use. The `benchmark`/paid-measurement path, by contrast,
-    bills with a **v2 rate card** (`schema_version: 2`; e.g.
-    `samples/pricing/foundry-ext-router.yaml`) — its core is a synthetic formula that
-    composes the router's input-token markup with the resolved backend's rates, plus a
-    **fail-closed** rule that seals any backend with no priced row as unpriced instead of
-    filling it with an arbitrary rate. For the path split between the two schemas see
-    [measurement protocol §6.1](measurement-protocol.md#61-v1-vs-v2).
+## Save a local selection
 
-!!! note "Where the `provider` tag matters"
-    The Model Router arm already routes many of these partner models **cross-provider,
-    internally** (no separate deployment needed —
-    [experiment 07](../lab-notebook/07-model-router.md)). So this `provider` tag
-    matters when an arm that calls **directly** without going through the router —
-    cheapest · premium · ensemble fan-out — calls a partner surface. Multi-provider
-    routing itself is a built-in feature (table stakes), and this repository's value
-    sits on the validation · ensemble · spending-rule · audit axes above it.
-
-!!! warning "`provider: foundry` is scoped out of benchmarks (retiring SDK, 2026-08-26)"
-    The partner surface (`provider: foundry`) runs on the beta SDK
-    `azure-ai-inference`. That SDK has a **documented retirement on 2026-08-26**, so this
-    repository **scoped it out rather than migrating it** — the golden path (Model
-    Router + the direct gpt-5.x arms) is already the `openai` v1 surface, and the
-    partner arm enters no benchmark arm, so migrating would only widen the scope
-    without changing the measured result. The paid runs recorded here (2026-08-06 and
-    2026-08-14) all predate that retirement date. This scope-out is **enforced in code**: if a
-    `provider=foundry` arm enters benchmark mode or a publishable path,
-    `router.foundry_live.assert_provider_benchmark_safe` blocks it fail-closed
-    (opt-in integration smoke tests are still allowed). To carry a measured cost claim
-    before retirement, you must first move to the OpenAI v1 surface.
-
-## 2. Select in the terminal (the `/model` picker)
-
-Look at the catalog and pick which model goes in each arm. The selection is saved to
-the gitignored `.foundry-fleet.local.yaml`, so real deployment names are never
-committed.
+This example removes nano from the parallel group. It writes
+`.foundry-fleet.local.yaml`, **overwriting any previous selection**. Use `--out`
+for a different path. The second command reads back that exact file.
 
 ```bash
-cost-router models list            # catalog + current role assignment + live-readiness
-cost-router models show            # just the resolved role -> deployment
-cost-router models select          # interactive: enter a number or a name per arm (/model style)
+cost-router models select --fleet samples/fleet/foundry-5series.fleet.yaml \
+  --router model-router --cheapest gpt-5.4-nano --premium gpt-5.4 \
+  --ensemble gpt-5.4-mini,gpt-5.4
+cost-router models show --fleet .foundry-fleet.local.yaml --json
 ```
 
-Non-interactively (scripts · CI) you specify it directly with flags:
+Expect `valid: true` and two deployments under `slate.ensemble`. `roles`
+contains catalog names; `slate` contains request targets. The preview is free.
+**Do not run the printed `--live` command without explicit spending approval.**
+It is a separate, billable command, with no plan-hash check.
 
-```bash
-cost-router models select \
-  --router model-router --cheapest gpt-5.4-nano \
-  --premium gpt-5.4 --ensemble gpt-5.4-nano,gpt-5.4-mini,gpt-5.4
-```
+??? note "Pick interactively or diagnose a missing model"
+    `cost-router models list` shows the catalog and the configured provider for
+    each model. `credentialed` indicates local configuration, not authorization.
+    In `cost-router models select`, enter a number or name, or leave a role
+    blank to keep it. Use commas for multiple candidates.
 
-After saving, run **the role assignment you chose** as a measurement:
+    A saved file is not selected automatically. Lookup order is `--fleet`,
+    `FOUNDRY_FLEET_PATH`, `COST_ROUTER_FLEET`, the bundled sample, then built-in
+    defaults. `models show --json` lists errors such as duplicate catalog names,
+    roles assigned to unknown models or an empty candidate list.
 
-```bash
-cost-router foundry arena --fleet .foundry-fleet.local.yaml --live
-```
+    ```python
+    from router.fleet import FleetRegistry
 
-## 3. Select from the dashboard
+    fleet = FleetRegistry.resolve("samples/fleet/foundry-5series.fleet.yaml")
+    changed = fleet.with_roles(ensemble=["gpt-5.4-mini", "gpt-5.4"])
+    print(changed.slate().ensemble)  # ('gpt-5.4-mini', 'gpt-5.4')
+    ```
 
-Bring up the dashboard with `cost-router serve` (or `cost-router hero --serve`) and
-the **"Fleet & live routing"** panel shows the same catalog — router/cheapest/premium
-dropdowns and an ensemble checkbox. Press **Run selection** and it replays the
-committed **measured snapshot** and prints the exact terminal command to measure your
-selection live.
+??? note "One deployment or multiple providers?"
+    `samples/fleet/single-deployment.example.yaml` points all four roles at
+    `gpt-4o`. This still means four requests per prompt. It can test a connection
+    but cannot compare models.
 
-!!! danger "Honesty boundary — the web path never makes a paid call"
-    The dashboard's `Run selection` makes no new Azure call. It replays the committed
-    measured snapshot, **honestly re-labeled `measured = false` ·
-    `provenance = recorded`** (a captured measurement, not a new one). So choosing a
-    different role assignment
-    in the web does not change the offline numbers — they reflect the captured
-    **reference fleet**, which is spelled out in the response's `note` and
-    `recorded_fleet`. To **actually measure your selection**, use the terminal command
-    (`... --live`) the panel printed.
+    `samples/fleet/foundry-ext-full.fleet.yaml` has 12 entries including
+    `model-router` and `gpt-5.6-sol`. The default `provider: openai` uses Azure
+    OpenAI Chat Completions. Seven entries use `provider: foundry`, the older
+    partner model connector at `https://<resource>.services.ai.azure.com/models`
+    (`AZURE_AI_FOUNDRY_INFERENCE_ENDPOINT`, Microsoft Entra ID).
 
-## 4. If you have only one deployment
+    The `azure-ai-inference` SDK has a retirement date of 2026-08-26.
+    `assert_provider_benchmark_safe` blocks this connector for benchmarks and
+    publishable measurements. Treat it as a legacy connectivity option only.
+    The partner rates in `samples/pricing/foundry-ext-full.yaml` are illustrative.
 
-A head-to-head usually spans several deployments, but even with a single deployment
-you can prove the **entire live path** end to end (keyless Microsoft Entra ID → real
-call → real token usage → pricing → hash-chained ledger). Point every arm at that one
-deployment and the arms tie — which is exactly the point: it is not a spread, it is a
-genuine *measured* smoke test.
-
-```bash
-cp samples/fleet/single-deployment.example.yaml my-fleet.local.yaml
-# edit deployment in my-fleet.local.yaml to your resource's name
-cost-router foundry arena --fleet my-fleet.local.yaml --live --max-output-tokens 512
-```
-
-## 5. Use it as a library
-
-```python
-from router.fleet import FleetRegistry
-
-reg = FleetRegistry.resolve()                       # --fleet/env/bundled/default precedence
-reg = reg.with_roles(premium="gpt-5.4-mini")        # swap a role (validated, immutable)
-slate = reg.slate()                                 # the FleetSlate the live arena consumes
-print(reg.validation_errors())                      # [] means valid
-```
-
-`FleetRegistry` is immutable, so `with_roles(...)` returns a validated new registry —
-the CLI and dashboard selection flows never touch shared state.
+If the local dashboard shows `recorded_fleet`, the numbers describe the old
+recording, **not your selection**. [Read the recorded responses](foundry-live.md)
+or [preview a new benchmark](run-plan.md).

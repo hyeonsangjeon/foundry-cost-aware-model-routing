@@ -1,6 +1,6 @@
 name: docs
 
-# Build the Korean MkDocs Material site and publish it to GitHub Pages.
+# Build both locales and publish the site to GitHub Pages.
 # Enable once in repo settings: Settings → Pages → Build and deployment →
 # Source: "GitHub Actions".
 
@@ -9,9 +9,13 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "overrides/**"
       - "mkdocs.yml"
       - "requirements-docs.txt"
+      - "scripts/build_03d_dashboard.py"
       - "scripts/build_static_site.py"
+      - "scripts/localize_root_404.py"
+      - "scripts/check_i18n_site.py"
       - "src/**"
       - "samples/**"
       - ".github/workflows/docs.yml"

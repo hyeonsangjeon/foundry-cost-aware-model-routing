@@ -1,155 +1,82 @@
-# One problem, four ways
+# One task, four routes
 
-Where the dashboard's other panels compare the **whole workload** in aggregate, this four-way comparison (the `arena` command)
-answers the question a new user asks first: **"For this one problem, how much does each
-approach spend, how slow is it, and does it even get the answer right?"** Pick a task and
-watch four columns fill in — a "press it and you see it" screen in the spirit of HuggingFace
-Spaces.
+Can you fix `parse_duration("1h30m")` for less than **$0.05**? In this
+simulation, only one passing route fits: try `swift-coder`, then `balanced-pro`.
+The demo shows **$0.0328** for the selected model and **33.6 seconds** of
+illustrative waiting time.
 
-!!! success "See it instantly, no install"
-    The four-way comparison panel is part of the live dashboard.
+## Find the patch in the demo
 
-    [:material-open-in-new: Live demo](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/demo/){ .md-button target=_blank }
+1. [Open the offline demo](/foundry-cost-aware-model-routing/demo/?run=1)
+   and click **Try one task**. These five examples are separate from the
+   100-task simulation.
+2. Choose **Repo patch** (`t-0003`, the default). The function should return
+   `5400` seconds instead of `None`, keep `"45s"` → `45`, reject `""` and
+   `"10x"`, and still pass the single-unit tests.
+3. Follow the two attempts above the cards. The saved checks show that
+   `swift-coder` fails compilation and tests. `balanced-pro` passes all four
+   checks, so the ordered route stops.
 
-## The four ways
+## Which route fits the budget? { #comparison }
 
-The same single task is scored across four approaches. It reuses the **exact same offline
-machinery** as the aggregate panels, so the numbers agree by construction.
+All names are placeholders. The checks and costs are offline projections
+(`measured=false`); the times are illustrations, not stopwatch readings.
 
-| Approach | What it does | Cost billed |
-| --- | --- | --- |
-| **Cheapest model** | Calls only the class's single cheapest candidate | that one call |
-| **Premium model** | Calls only the most expensive candidate — the premium-on-every-task ceiling | that one call |
-| **Ensemble (fan-out)** | Calls **all** candidates in parallel and takes the best | **the sum of all candidates** ([extra call cost](../lab-notebook/05-ensemble-fanout.md)) |
-| **Cost-aware router** | Starts cheap, escalates upward on failure | **the winner only** |
+| Route | Models tried | Checks | Cost shown | Time |
+| --- | --- | --- | ---: | ---: |
+| Cheapest only | `swift-coder` | Fail | $0.0067 | 15.5 s |
+| Premium only | `premium-max` | Pass | $0.0820 | 26.9 s |
+| All candidates in parallel | `swift-coder`, `balanced-pro`, `deep-reasoner`, `premium-max` | Pass | $0.1798 | 26.9 s |
+| Retry in order | `swift-coder` → **`balanced-pro`** | Pass | **$0.0328** | 33.6 s |
 
-!!! info "The four ways = a contrast of the axes layered on top of the built-in router"
-    The Azure AI Foundry **built-in Model Router** already does the **per-prompt "selection"**
-    well (one deployment, cross-provider). The ensemble calls every candidate and
-    bills every call; the cost-aware router checks the result and calls another model
-    only after failure. [Experiment 07 · Single-call routing vs observe-then-escalate](../lab-notebook/07-model-router.md)
-    shows the aggregate comparison.
+**Filter by pass first.** The cheapest model fails. The three other models
+pass, but the parallel card counts all four costs, not just one passing model.
+The ordered card counts only `balanced-pro`. Even counting the failed
+`swift-coder` attempt, the two together would cost **$0.0395**.
 
-## The three measures
+**Now try a 30-second limit.** No passing route meets both limits. Sequential
+routing adds both waits (15.5 + 18.1 seconds). The parallel route waits only
+for the slowest model, `premium-max`, so it ties premium alone at 26.9 seconds.
+Of those two, premium alone costs less.
 
-- **Cost** — applies example prices to the task's token count. The router bills the **winner
-  only**; the ensemble bills **all**.
-- **Accuracy** — the router's `is_clean` verdict ("pass" when every offline check passes). It's
-  a synthetic-signal projection, not a graded live answer.
-- **Latency** — an **illustrative axis**, not a measurement. The bundled telemetry has no
-  timing, so a per-tier throughput model turns each task's authored synthetic `output` and
-  `reasoning` token estimates into milliseconds for a relative comparison. Neither those
-  estimates nor the model's presentation constants have been validated against a
-  measurement. The ensemble is a parallel fan-out, so it takes the **slowest single call**
-  (max); the router escalates sequentially, so it takes the **sum of the calls it
-  attempted**.
+??? example "Check the numbers before display rounding"
+    ```bash
+    cost-router compare --task t-0003 --json
+    ```
 
-## Result on the default task
+    The JSON includes `models`, `chosen_model`, `passed`, `cost_usd` and
+    `latency_ms` for each route. The parallel route passes if any candidate passes
+    and sets `chosen_model` to `null`. The UI highlights both routes tied for
+    fastest pass; the CLI marks only the first. The calculations use USD and milliseconds:
 
-On the default task `t-0003` (repo_patch), the result is:
+    ```text
+    selected     0.032793
+    both tries   0.006680 + 0.032793 = 0.039473
+    parallel     0.006680 + 0.032793 + 0.058390 + 0.081981 = 0.179844
+    sequential   15485.0 + 18071.4 = 33556.4 ms
+    parallel     max(15485.0, 18071.4, 21628.6, 26859.7) = 26859.7 ms
+    ```
 
-| Approach | Cost | Latency* | Accuracy |
-| --- | --- | --- | --- |
-| Cheapest model | `$0.0067` | fast | ✗ fail |
-| Premium model | `$0.08` | medium | ✓ pass |
-| Ensemble (fan-out) | `$0.18` | medium | ✓ pass |
-| **Cost-aware router** | **`$0.03`** | **slowest** | ✓ pass |
+    `samples/prompts/curated-arena.sample.json` supplies the problem text for
+    display only. `samples/responses/routing-signals.sample.json` supplies the
+    checks. No patch was generated or tested here. `src/router/arena.py` uses
+    the estimated 1,138 output and 1,929 reasoning tokens with assumed speeds
+    per tier. [Experiment 08](../lab-notebook/08-arena.md) explains the timing model.
 
-The router is **the cheapest and gets it right** (about 2.5× cheaper than premium — and
-premium and ensemble are equally right), but sequential escalation gives it the
-**slowest latency**. Premium is faster. Accuracy is binary, so the three approaches that pass
-(premium, ensemble, router) are **equally** correct and only the cheapest model fails. Pick an
-easy task (`t-0001`) and the cheapest model wins all three axes, and the router picks exactly
-that — routing earns its value on the hard tasks.
+    The static page reads all five examples from `compare.json`. On the local
+    server, `GET /compare` returns `tasks`, `default` and `arenas`.
+    `GET /compare?task=t-0001` changes the default, not the set of tasks.
 
-`*` Latency is an illustrative axis (`measured = false`). It is not real wall-clock; real
-timing comes from the [live measurement adapter](foundry-live.md).
+## Why does the same task ID show a different route?
 
-## Input data — a problem you can read
+- **Different rule:** The fourth card always checks in order. With the same
+  saved checks, `cost-router route-once --task-id t-0003` applies the
+  [policy threshold](experiment-atlas.md#selection). This patch reaches `0.75`,
+  so the router compares all four and breaks the tie in favor of `balanced-pro`.
+- **Different checks:** Pick `t-0003` in the demo's 100-task replay. It uses
+  generated checks, not the five fixed examples. There, `balanced-pro` fails
+  the tests and the first passing model is `deep-reasoner`.
 
-Every task carries a **human-readable problem statement** — a title, the prompt it will
-actually send, and the pass criterion (`expect`). The CLI shows it as a `problem` block above
-the table; the web app shows it as a task card. That makes it immediately clear "what problem
-this is" and that the four ways solve **the same concrete problem**.
-
-!!! warning "Authored (synthetic) prompts — not a public benchmark"
-    These problem statements are **synthetic examples the repository authored itself**
-    (`problem_basis = authored-synthetic`, `samples/prompts/curated-arena.sample.json`). It
-    **did not bolt on a public benchmark** like HumanEval or MBPP — attaching synthetic
-    pass/fail signals to a named benchmark would dishonestly imply a measured evaluation. Real
-    public data plus real grading is possible only in the [live measurement
-    adapter](foundry-live.md). The prompts are **display-only** — they don't affect
-    classification or cost, and the numbers above are identical with or without them.
-
-## Viewing it from the CLI
-
-```bash
-cost-router compare                    # default task (t-0003)
-cost-router compare --task t-0001      # a specific task
-cost-router compare --json             # that task's arena as JSON
-```
-
-Example output:
-
-```text
-one problem, four ways   (measured = false)
-task  t-0003   class=repo_patch   difficulty=medium
-problem   Patch parse_duration to accept combined units
-          The repo's parse_duration(text: str) -> int helper returns None for
-          combined values like "1h30m" or "2m30s". Patch it to sum consecutive
-          <number><unit> segments (h/m/s) into total seconds, reject empty or
-          malformed input, and keep the existing single-unit tests green.
-          expect: "1h30m" -> 5400, "45s" -> 45, "" and "10x" are rejected, and the
-                  existing single-unit tests still pass.
-
-approach            model(s)                            cost    latency*  result
-------------------- ---------------------------- ----------- -----------  ------
-Cheapest model      swift-coder                  $  0.006680     15485ms  ✗ fail
-Premium model       premium-max                  $  0.081981     26860ms  ✓ pass @
-Ensemble (fan-out)  4 models (swift-coder +3)    $  0.179844     26860ms  ✓ pass
-Cost-aware router   swift-coder → balanced-pro   $  0.032793     33556ms  ✓ pass $
-
-winners   cost: Cost-aware router   latency: Premium model   accuracy: 3 of 4 pass
-note      latency is an illustrative projection (measured = false), not wall-clock.
-          $ = cheapest   @ = fastest   (accuracy is pass/fail per approach)
-```
-
-## Endpoints
-
-| Method | Path | Description |
-| --- | --- | --- |
-| GET | `/compare` | Task menu + arenas for all curated tasks |
-| GET | `/compare?task=<id>` | Sets the default task to the given task |
-
-The payload is small (5 curated tasks), so it returns the whole `{tasks, default, arenas}` map
-at once. That keeps the static export and the live server identical, and the web app switches
-tasks with no round trip.
-
-!!! note "Every number is an offline projection"
-    Cost and accuracy come from the same offline machinery as the other panels (`measured =
-    false`) **by construction**; latency is a separate **illustrative axis**. Model
-    names are generic placeholders.
-
-## Viewing it measured (`measured = true`)
-
-The numbers above are all offline projections (`measured = false`). To **measure the same
-curated tasks (t-0001–t-0006) against the real Azure Model Router**, run the live measurement adapter with a
-prepared, prompt-bearing workload — it's one command once you fill in credentials:
-
-```bash
-cost-router foundry live --live \
-  --workload samples/telemetry/curated-arena-live.sample.jsonl \
-  --pricing  samples/pricing/your-tenant.yaml --store runs.jsonl
-```
-
-Cost is computed from the actually billed token usage, becoming `measured = true`, and `--store`
-leaves one line on the historical dashboard. For the full setup and honesty boundaries, see the
-[live measurement adapter](foundry-live.md). (Measuring accuracy too requires injecting a `grader`;
-without one, the pass rate is labeled an offline-signal projection.)
-
-## Experiment record
-
-The method, numbers, and honesty labels of this prototype run feature are collected in
-[Experiment 08 · Four-way comparison](../lab-notebook/08-arena.md) — why it narrows to a single task, why the
-latency axis is illustrative rather than measured, and why the router is the slowest (sequential
-escalation).
+Now select **Generate** (`t-0001`), or run `cost-router compare --task t-0001`.
+For `slugify`, `mini-fast` passes immediately. The first and fourth routes now
+use the same model, cost the same and finish together.

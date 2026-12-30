@@ -139,6 +139,40 @@ def test_locale_pairs_flags_missing_korean_devlog(tmp_path: Path) -> None:
     assert any("missing under /ko/" in f for f in failures)
 
 
+def test_demo_links_keep_article_locale_even_for_absolute_public_links(tmp_path: Path) -> None:
+    root = c._site_url()
+    path = tmp_path / "ko/manual/install/index.html"
+    wrong = (
+        f'<a href="{root}demo/?run=1">보기</a><a href="../../../demo/">보기</a>'
+        f'<a href="{c._base_path()}demo/?view=measured">보기</a>'
+    )
+    _write(path, _en_page(wrong, lang="ko"))
+    assert len(c.check_reader_paths(tmp_path)) == 3
+    valid = (
+        f'<a href="{root}ko/demo/?view=measured">보기</a><a href="../../demo/">보기</a>'
+        f'<a href="{root}demo/" hreflang="en">English</a>'
+        '<a href="https://example.org/demo/">다른 사이트</a>'
+    )
+    _write(path, _en_page(valid, lang="ko"))
+    _write(tmp_path / "index.html", _en_page('<a href="demo/?run=1">Run</a>'))
+    assert c.check_reader_paths(tmp_path) == []
+
+
+def test_board_lists_every_local_note_once_excluding_sidebar_links(tmp_path: Path) -> None:
+    folder = tmp_path / "ko/lab-notebook"
+    for name in ("01-first", "12-second", "story-arc"):
+        _write(folder / name / "index.html", _en_page("내용", lang="ko"))
+    first = '<a href="01-first/">01</a>'
+    second = '<a href="12-second/">12</a>'
+    board = folder / "index.html"
+    other_locale = '<a href="../../lab-notebook/12-second/">12</a>'
+    for body in (first, first + first, first + first + second, first + other_locale):
+        _write(board, _en_page(body, lang="ko").replace("Home", second))
+        assert c.check_reader_paths(tmp_path)
+    _write(board, _en_page(second + first, lang="ko").replace("Home", second))
+    assert c.check_reader_paths(tmp_path) == []
+
+
 # --------------------------------------------------------------------------
 # check_demo_languages — three per-locale assertions (route B)
 # --------------------------------------------------------------------------

@@ -1,100 +1,48 @@
-# 실험 03 · 가장 싼 모델만 쓰면 무엇을 잃나
+# 03 모델 두 개를 빼자 33건이 실패했다
 
-!!! abstract "한 줄 요약"
-    "비싼 모델을 아예 지우면 더 아끼지 않을까?" — 그렇게 만든 정책은 장부상 더 싸 보이지만
-    통과율이 **100% → 67% (−33퍼센트포인트)**로 무너집니다. **비용은 통과율을 고정했을 때만
-    비교할 수 있습니다.** 모든 수치는 `measured = false`.
+라우팅 정책에서 `deep-reasoner`와 `premium-max`를 빼고 [실험 01](01-hero.md)의 100건을 다시 검사했습니다.
+선택한 모델의 비용은 **$1.66에서 $0.73으로** 줄었지만 통과율도 **100%에서 67%로** 떨어졌습니다.
+비용을 낮추는 대신 과제의 3분의 1을 끝내지 못했습니다.
 
-!!! info "용어 — 오프라인 CLI의 `coverage` 필드는 통과율입니다"
-    이 실험이 읽는 오프라인 CLI 출력에는 `coverage`라는 필드가 있습니다. 그 값은
-    **통과율(pass rate)**, 곧 통과(해결)한 태스크의 비율입니다 — 분모가 **태스크**입니다.
-    실측 결과(실험 11·12·13)가 따로 보고하는 **채점 커버리지**는 분모가 **계획된 셀**이라
-    이름이 비슷해도 다른 지표입니다. 이 페이지에서 통과율이라고 쓴 모든 자리는 앞의 것을
-    가리킵니다 → [용어집](../manual/glossary.md).
+모델 이름은 합성 데이터에 쓰는 별칭입니다. 실제 모델을 호출하지 않고 두 정책에 똑같은 검사 결과와 예시 요율을 적용했습니다(`measured=false`).
 
-## 이 실험은 무엇인가
+## 어떤 과제에서 실패했을까?
 
-- **상황(언제):** "비싼 대체 모델을 지우면 더 아끼지 않을까?"라는 최적화 제안이 들어온 순간.
-- **작업(무엇을):** 비싼 fallback을 삭제한 후보 정책(`experiments/policies/cost-cut.yaml`)과
-  번들 시드 정책을 **동일한 공유 신호**로 회귀 비교합니다.
-- **실험(무엇을 검증):** 대체 모델을 지우는 단순한 비용 절감이 통과율을 얼마나 무너뜨리는지
-  (100% → 67%), 즉 통과율을 고정하지 않은 비용 비교가 왜 무의미한지 검증합니다.
+검토 과제 `t-0010`에서 `mini-fast`와 `balanced-pro`는 모두 린트 검사에 실패했습니다.
+기존 정책에서는 다음 후보인 `deep-reasoner`가 통과했습니다. [후보를 줄인 정책](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/experiments/policies/cost-cut.yaml)에서는 더 시도할 모델이 없었습니다.
 
-실험 01·02는 *"라우팅이 이득"*인 경우를 보여줬습니다. 이 실험은 비싼 fallback을 빼고 어떤
-태스크가 더는 통과하지 못하는지 기록합니다.
+| 과제 유형 | 남은 후보 순서 | 제외한 모델 | 새로 실패한 과제 |
+| --- | --- | --- | ---: |
+| 계획 수립 (`plan`) | `swift-coder` → `balanced-pro` | `deep-reasoner` | 15건 중 12건 |
+| 검토 (`validate`) | `mini-fast` → `balanced-pro` | `deep-reasoner` | 18건 중 8건 |
+| 저장소 수정 (`repo_patch`) | `swift-coder` → `balanced-pro` | `deep-reasoner`, `premium-max` | 17건 중 13건 |
+| 코드 또는 테스트 작성 (`generate`, `test`) | `mini-fast` → `swift-coder` → `balanced-pro` | 없음 | 50건 중 0건 |
 
-## 유혹적인 "최적화"
+기존 정책에서는 이 중 26건을 `deep-reasoner`로, 7건을 `premium-max`로 통과했습니다.
+새 정책에도 과제마다 후보가 둘 이상 남았지만 이 33건을 통과할 모델은 없었습니다.
 
-시드 정책에는 클래스마다 비싼 대체 모델(`deep-reasoner`, `premium-max`)이 있습니다.
-가장 쉬운 절감 아이디어는 그것들을 **그냥 지우는 것**입니다. 그러면 라우터는 절대 비싼
-모델로 에스컬레이션할 수 없으니 비용이 내려갈 것 같습니다.
+!!! warning "절감률 38.9%가 25.5%보다 낫다고 볼 수 없는 이유"
+    CLI는 **각 정책에 남은 후보 중 가장 비싼 모델**을 기준으로 절감률을 계산합니다.
+    후보를 빼면서 기준 금액도 **$2.23에서 $1.19로** 바뀌었습니다. 비교 기준이 달라진 데다 통과율도 기존보다 **33퍼센트포인트** 낮습니다.
 
-이 발상을 그대로 담은 후보 정책이 [`experiments/policies/cost-cut.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/experiments/policies/cost-cut.yaml)
-입니다 — `plan`·`validate`·`repo_patch`에서 비싼 fallback을 삭제했습니다.
+??? info "두 정책에 같은 검사 결과를 쓰는 이유"
+    정책을 비교할 때 `--synth`를 붙이면 두 정책의 후보를 합쳐 검사 결과를 한 번만 만듭니다.
+    과제 유형별로 합친 목록에서 가장 비싼 모델은 반드시 통과하도록 설정합니다.
+    이 모델을 빼더라도 다음으로 비싼 모델까지 통과가 보장되지는 않습니다.
+    두 정책을 따로 실행하면서 검사 결과를 새로 만들면 이 문제가 드러나지 않습니다.
 
-- **base(기준):** 번들 시드 정책 (`src/policy/seed_policy.yaml`)
-- **candidate(후보):** `experiments/policies/cost-cut.yaml` (비싼 대체 모델 삭제)
-- **평가:** 합성 100건, 두 정책을 **동일한 공유 신호**로 채점 (`--synth`)
+    선택한 모델의 비용 합계는 반올림 전 각각 $1.659167과 $0.727969입니다.
+    통과하지 못한 과제에서도 후보 하나를 골라 비용에 넣습니다. 따라서 `chosen`에 모델 이름이 있다고 해서 통과한 것은 아닙니다.
+    새 정책에서 [206번의 시도를 모두 합치면](../manual/projection-results.md#results) $1.238727입니다.
 
-## 실행
+## 오프라인으로 재현하기
 
 ```bash
+cost-router policy validate --policy experiments/policies/cost-cut.yaml
 cost-router policy regression --candidate experiments/policies/cost-cut.yaml --synth
 ```
 
-## 결과 — 통과율 절벽
+첫 명령에서는 정책 파일이 유효하다고 나옵니다. 두 번째 명령은 통과율 하락을 보여 주지만 그 자체를 오류로 처리하지는 않습니다.
+`signals=shared-synth`인지 확인하고 `coverage: 67.0%`를 기존의 100%와 비교해 보세요. 여기서 `coverage`는 [과제 통과율](../manual/glossary.md)입니다.
 
-```text
-regression (candidate vs base):
-  tasks: 100 (base 100)
-  coverage: 67.0% (base 100.0%, delta -0.3300)
-  routed_total_usd: 0.727969 (base 1.659167, delta -0.931198)
-  baseline_total_usd: 1.191187
-  delta_pct vs baseline: 38.9% (base 25.5%)
-```
-
-| 지표 | base(시드) | candidate(cost-cut) |
-| --- | --- | --- |
-| 태스크 수 | 100 | 100 |
-| **통과율** | **100.0%** | **67.0%** (−33퍼센트포인트) |
-| 라우팅 비용 | $1.66 | $0.73 |
-
-> 이 비교의 기본 실험 기준선($2.23 → $1.66, −25.5%)은 [오프라인 실험 결과](../manual/projection-results.md)가 정본입니다.
-
-## 이 숫자를 정직하게 읽기
-
-후보 정책의 비용은 $1.66에서 $0.73으로 낮아졌지만 푼 태스크도 줄었습니다. 태스크의 33%는
-남은 모델이 모두 검사에 실패했습니다. 비싼 대체 모델을 빼면서, 그 클래스에서 신호가 깨끗하게
-나오는 마지막 후보까지 함께 사라졌기 때문입니다.
-
-!!! danger "delta_pct를 곧이곧대로 비교하지 마세요"
-    리포트의 `delta_pct vs baseline`은 **각 정책을 자기 자신의 프리미엄 기준선 baseline과** 비교한
-    값입니다. cost-cut은 비싼 모델을 지웠으므로 그 baseline마저 낮아집니다
-    (`$1.19` vs 시드의 `$2.23`). 그래서 "38.9% > 25.5%"는 **더 나은 절감이 아닙니다.**
-    더 작은 기준선과 비교하는 동안 통과한 태스크도 줄었습니다. **통과율을 고정하지 않은 비용
-    비교는 무의미합니다.**
-
-그래서 시드 정책은 비싼 fallback을 남깁니다. 대부분의 태스크는 이 모델을 쓰지 않아 비용
-영향이 작습니다. 어려운 태스크는 싼 모델이 실패했을 때 이 모델을 써서 통과율 100%를
-유지합니다. 핵심 주장은 *"같은 통과율, 더 낮은 비용"*이므로, 통과율이 낮아진 결과는 그 주장에
-해당하지 않습니다.
-
-## 이 실험을 언제 쓰나
-
-- 정책을 손보기 전에 **통과율 회귀**를 먼저 확인하고 싶을 때.
-- "비싼 모델을 지우자"는 제안이 들어왔을 때, 그 대가를 **숫자로** 보여주고 싶을 때.
-- 대체 모델을 빼서 비용을 낮추면 푼 태스크도 줄어든다는 점을 설명할 때.
-
-!!! note "회귀 가드로 쓰기"
-    `cost-router policy regression`은 CI에서 정책 변경을 지키는 가드로도 쓸 수 있습니다 —
-    후보 정책이 통과율을 떨어뜨리면 리뷰에서 바로 드러납니다. 자세한 필드 설명은
-    [실험 설정(YAML)](../manual/experiments.md)과 `cost-router policy regression --help`를
-    참고하세요.
-
-## 이 실험 재현하기
-
-```bash
-pip install -e .
-cost-router policy validate --policy experiments/policies/cost-cut.yaml   # OK
-cost-router policy regression --candidate experiments/policies/cost-cut.yaml --synth
-```
+[다음 실험에서는 비싼 후보를 남겨 두고 모든 과제에서 그 모델만 통과하도록 설정합니다.](04-no-free-lunch.md)
