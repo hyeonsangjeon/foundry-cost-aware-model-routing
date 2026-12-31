@@ -93,3 +93,37 @@ cost 95.2% less than `direct-premium` and 95.8% less than `router-quality`. In
 If you quote a result, give the experiment number, what the result was compared with and what the
 percentage counts. [How to read the results](../honesty.md) explains what each run can and can't
 tell you.
+
+## Building it with the Foundry API {#foundry-api}
+
+This table shows where some of the terms on this site appear in the sample code.
+
+| Term | In the code | File |
+| --- | --- | --- |
+| Arm, or route | `ROUTES` pairs the name of each route with the deployment it calls. | [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py) |
+| Deployment | `model=deployment` in the request | [`foundry_client.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/foundry_client.py) |
+| Backend, or the model that answered | `response.model` in the reply | [`foundry_client.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/foundry_client.py) |
+| Output limit | `max_completion_tokens` in the request. With GPT models, reasoning tokens count toward it too. | [`foundry_client.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/foundry_client.py) |
+| Cached tokens and reasoning tokens | `cached` and `reasoning` in `reply.tokens`. Cached tokens are part of `input`, and reasoning tokens are left out of `output`. | [`foundry_client.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/foundry_client.py) |
+| Measured pass rate | `tasks_passed()` counts the tasks that passed in more than half of their repeats. | [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py) |
+| Grading coverage | `table_row()` counts the results whose `passed` isn't `None`. An empty reply or a failed request leaves `passed` as `None`. | [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py) |
+| Composite pricing | `include_router_markup=router` adds the router's markup for input tokens, but only to calls that went through the router. | [`calculate_cost.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/calculate_cost.py) |
+| Missing rate | `cost_of()` returns `None`, and the samples don't print a total that includes that call. | [`calculate_cost.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/calculate_cost.py) |
+
+The deployment, the model that answered and the output limit all appear in `ask()`, the function that
+sends the request.
+
+```python title="samples/foundry/foundry_client.py"
+--8<-- "samples/foundry/foundry_client.py:ask"
+```
+
+`compare_routes.py` sends one task through the four routes. A small stand-in server on your own machine
+answers unless you add `--live`. For each route, the output shows how many tasks passed, how many answers
+were graded, the cost and which models answered.
+
+```bash
+python samples/foundry/compare_routes.py          # free, on the stand-in server
+python samples/foundry/compare_routes.py --live   # 4 calls to your Azure deployments (billed)
+```
+
+[Foundry API sample code](foundry-samples.md) covers installation and has the rest of the samples.

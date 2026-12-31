@@ -50,5 +50,41 @@ cost-router replay --json
 `clean-first`, 앞선 후보가 실패한 뒤 통과했으면 `escalated`, 동점이었으면 `tie-broken`입니다. `--synth`를 붙이면
 검사 결과를 따로 만들기 때문에, 과제 번호가 같아도 위 표와 다른 모델을 고르기도 합니다.
 
+## Foundry API로 구현하기 {#foundry-api}
+
+실험 02에서는 어떤 후보가 통과할지 직접 정했지만, 모델을 실제로 호출하면 돌아온 코드를 실행해 봐야 통과했는지
+알 수 있습니다. 이 샘플은 실험 11부터 13까지 쓴 과제 24개 중 하나를 모델에 보내고, 돌아온 코드를 내 컴퓨터에서
+그 과제의 테스트로 채점합니다. 15초 안에 테스트를 모두 통과하면 `passed`는 `True`입니다. 빈 답이 오면
+`None`이고, 그 밖에는 모두 `False`입니다. 모델이 쓴 코드는 내 컴퓨터에서 내 권한으로 실행됩니다. 다른 사람이 쓴
+프롬프트로 받은 코드라면 컨테이너 안에서 채점하세요.
+
+```python title="samples/foundry/grade_code.py"
+--8<-- "samples/foundry/grade_code.py:grade"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/grade_code.py --task toll-schedule --deployment gpt-5.4-mini
+python samples/foundry/grade_code.py --task toll-schedule --deployment gpt-5.4
+
+# 내 Azure 배포 호출 (요금 발생)
+python samples/foundry/grade_code.py --task toll-schedule --deployment gpt-5.4 --live
+```
+
+```text
+answered: gpt-5.4-mini
+passed:   False
+detail:   toll_schedule([(0, 4, 2), (2, 6, 5)], [(0, 6)]) == [28], expected [24]
+
+answered: gpt-5.4
+passed:   True
+detail:   PASS
+```
+
+첫 번째 코드는 정답이 24인 테스트에서 28을 돌려줘 실패했습니다. 내 컴퓨터에서 도는 연습용 서버가 일부러 틀린
+코드를 보낸 것이라, 실제 `gpt-5.4-mini`의 성능과는 관계가 없습니다. 전체 코드는 GitHub의
+[`grade_code.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/grade_code.py)에서
+볼 수 있고, 실행 준비는 [Foundry API 샘플 코드](../manual/foundry-samples.md)에 정리했습니다.
+
 다섯 과제에서는 `deep-reasoner`와 `premium-max`를 한 번도 고르지 않았습니다.
 [다음 실험에서는 이 두 모델을 후보에서 아예 뺐습니다.](03-coverage-cliff.md)

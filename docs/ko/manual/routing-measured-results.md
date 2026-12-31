@@ -25,7 +25,8 @@ Model Router 배포 세 개는 요청마다 모델을 하나씩 골랐고, 직�
 검사를 통과하지 못한 답을 더 강한 모델에 다시 맡기지는 않았습니다.
 
 - Cost에서는 응답 68건을 모두 `grok-4-1-fast-reasoning`이 보냈습니다. 비용은 직접 호출보다 95.2%
-  낮았는데, 반올림하기 전의 값으로 계산한 비율입니다.
+  낮았는데, 반올림하기 전의 값으로 계산한 비율입니다. [Grok이 쓴 답의 토큰이 기록에서 빠져 있어](../lab-notebook/09-live-routing-proof.md#0),
+  Cost와 Balanced에 실제로 든 비용은 표에 나온 값보다 조금 높습니다.
 - Balanced에서는 Grok과 GPT 모델 두 종류가 나눠 답했습니다. [실험 13](../lab-notebook/13-router-modes-rate-card-gap.md)에서는 같은 배포로 보냈는데도 답한 모델이 달라졌고, 12건은 요율이 없어 비용을 계산하지 못했습니다.
 - Quality에서는 GPT 계열만 답했습니다. 비용은 직접 호출보다 높았는데 통과한 과제는 하나 적었습니다. 라우터를 거친 요청에는 답한 모델의 요금에 라우터의 입력 토큰 추가 요금이 붙습니다.
 
@@ -84,6 +85,42 @@ Cost의 통과율은 23/24이고 채점 커버리지는 68/72입니다. 통과�
     공개 파일의 `savings_pct` 95.8%는 Cost를 Quality와 비교한 절감률입니다. 위에 적은 95.2%는 직접
     호출과 비교한 값입니다. 라우터 세 모드의 통과율(23/24)도 95.8%지만 절감률과는 관계가 없습니다.
     절감률을 인용할 때 함께 적을 내용은 [결과를 읽는 기준](../honesty.md)에 정리했습니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+네 경로로 요청을 보내고 통과한 과제를 세는 코드입니다. 실험 12와 같은 순서로 과제 하나를 네 경로에
+한 번씩 보내고, 정한 횟수만큼 되풀이한 뒤 다음 과제로 넘어갑니다. 시도한 횟수의 절반을 넘게 통과해야 그
+과제를 통과한 것으로 셉니다. 세 번 보냈다면 두 번은 통과해야 하고, 시간이 초과된 시도는 통과로 세지 않습니다.
+
+```python title="samples/foundry/compare_routes.py"
+--8<-- "samples/foundry/compare_routes.py:loop"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/compare_routes.py --tasks 2 --repeats 3
+```
+
+이 명령을 실행하면 내 컴퓨터에서 도는 연습용 서버가 Azure 대신 답합니다. 이 서버는 어느 경로로 보내든 정답
+코드를 돌려주고 토큰 수도 지어냅니다. 그래서 아래에 나온 통과한 과제 수와 비용은 **실험 12의 결과가 아닙니다**.
+
+```text title="연습용 서버의 출력"
+route            tasks passed  graded  cost       models that answered
+router-cost      2/2           6/6     $0.002396  grok-4-1-fast-reasoning 6
+router-balanced  2/2           6/6     $0.002396  grok-4-1-fast-reasoning 6
+router-quality   2/2           6/6     $0.118838  gpt-5-2025-08-07 3, gpt-5.5-2026-04-24 3
+direct-premium   2/2           6/6     $0.195720  gpt-5.6-sol 6
+
+The answers and token counts come from the offline stand-in, not from Azure.
+```
+
+`tasks passed`는 위에서 설명한 통과율이고 `graded`는 채점 커버리지입니다. 요율이 없는 응답이 하나라도
+있으면 `cost`에는 일부만 더한 값 대신 `no rate`가 나옵니다.
+
+이 샘플에는 예산 한도가 없고 결과도 저장하지 않으므로, 유료로 비교할 때는 [실행 계획](run-plan.md)을 먼저
+검토하고 `cost-router benchmark run`을 씁니다. 전체 코드는 GitHub의
+[`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py)에
+있고, 설치 방법과 다른 샘플은 [Foundry API 샘플 코드](foundry-samples.md)에 모아 뒀습니다.
 
 실험 11이 무효가 된 뒤 무엇을 고쳤는지는 [실험 12의 기록](../lab-notebook/12-router-modes-measured.md)에,
 저장한 응답에서 캐시된 토큰을 따로 살펴본 결과는 [프롬프트 캐시 분석](prompt-cache-observed.md)에 있습니다.

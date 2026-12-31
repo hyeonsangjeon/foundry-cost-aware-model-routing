@@ -148,6 +148,15 @@ body[data-md-color-scheme="slate"] {
 .md-typeset blockquote { padding: .3rem 1rem; border-color: var(--blue); color: var(--ink); }
 .md-typeset blockquote p { margin: .4rem 0; }
 .md-typeset pre > code { padding: .9rem; border-radius: .45rem; line-height: 1.65; }
+.md-typeset .highlight span.filename {
+  padding: .5rem .9rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: .45rem .45rem 0 0;
+  color: var(--subtle);
+  font: 600 .66rem/1.5 var(--md-code-font);
+}
+.md-typeset .highlight span.filename + pre > code { border-radius: 0 0 .45rem .45rem; }
 .md-typeset :not(pre) > code { overflow-wrap: anywhere; }
 .md-typeset table:not([class]), .route-table {
   width: 100%;
@@ -162,14 +171,35 @@ body[data-md-color-scheme="slate"] {
   min-width: 0;
   padding: .62rem .68rem;
   border-color: var(--line);
+  overflow-wrap: break-word;
   text-align: start;
 }
+.md-typeset table:not([class]) code { overflow-wrap: break-word; word-break: normal; }
 .md-typeset table:not([class]) thead, .route-table thead {
   color: var(--subtle);
   background: var(--paper);
 }
 .md-typeset img[src$=".svg"] { background: white; border-radius: .5rem; }
 .md-typeset figcaption { color: var(--subtle); font-style: normal; font-size: .72rem; }
+.md-typeset .lab-files details { margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0; background: none; }
+.md-typeset .lab-files details:first-child { border-top: 1px solid var(--line); }
+.md-typeset .lab-files summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .1rem .8rem;
+  margin: 0;
+  padding: .72rem 1.8rem .72rem .3rem;
+  background: none;
+  font-size: .8rem;
+}
+.md-typeset .lab-files summary::before { display: none; }
+.md-typeset .lab-files summary::after { right: .3rem; top: .85rem; }
+.md-typeset .lab-files summary:hover { color: var(--blue); }
+.md-typeset .lab-files summary code { padding: 0; background: none; color: var(--subtle); font-size: .68rem; font-weight: 500; }
+.md-typeset .lab-files details[open] > summary { color: var(--blue); }
+.md-typeset .lab-files details > :last-child { margin-bottom: 1.2rem; }
 .lab-kicker {
   display: flex;
   align-items: center;
@@ -351,6 +381,10 @@ body[data-md-color-scheme="slate"] {
 }
 .lab-example h2 { margin: .5rem 0; font-size: 1.55rem; line-height: 1.27; }
 .lab-example a { font-weight: 650; }
+.lab-example + .lab-example { margin-top: 1.2rem; }
+.lab-code { grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); }
+.md-typeset .lab-code .highlight { margin: 0; }
+.lab-code pre > code { border: 1px solid var(--line); background: var(--md-default-bg-color); }
 .lab-trace {
   padding: .9rem 1.15rem;
   background: var(--md-default-bg-color);
@@ -399,7 +433,7 @@ body[data-md-color-scheme="slate"] {
   letter-spacing: -.02em;
   text-decoration: none;
 }
-.lab-reading a::after, .runs a::after { content: ""; position: absolute; inset: 0; }
+.lab-reading a::after, .runs a:not([class])::after { content: ""; position: absolute; inset: 0; }
 .md-typeset :is(.lab-reading, .runs) li:is(:hover, :focus-within) a:not([class]) { color: var(--blue); }
 
 /* One index, with native keyboard-operated filters. All notes remain in the HTML. */
@@ -424,6 +458,8 @@ body[data-md-color-scheme="slate"] {
 .runs-measured li strong { color: var(--green); }
 .runs-offline em { background: var(--blue-tint); color: var(--blue); }
 .runs small { grid-column: 2 / -1; color: var(--subtle); font-size: .76rem; line-height: 1.55; }
+.runs .run-code { position: relative; z-index: 1; white-space: nowrap; text-decoration: underline; text-underline-offset: .2em; }
+.md-typeset .runs .run-code code { padding: 0; background: none; color: inherit; font-size: .68rem; }
 .route-table { margin-block: 1.25rem; overflow: hidden; }
 .route-table tbody :is(th, td) { border-top: 1px solid var(--line); font-weight: 600; }
 .route-table tbody th { color: var(--blue); }

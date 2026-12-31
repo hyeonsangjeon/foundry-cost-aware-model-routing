@@ -40,6 +40,9 @@ replayed: 5
 | 추론을 제외한 출력 토큰 `usage.output` | 0 | 368 |
 | 추론 토큰 `usage.reasoning` | 1,042 | 0 |
 
+Grok의 `usage.output`이 0이라고 해서 답이 비어 있던 것은 아닙니다. 답에 쓴 토큰이
+[기록할 때 빠졌습니다](../lab-notebook/09-live-routing-proof.md#0).
+
 검증할 때는 먼저 행마다 내용이 해시(`record_hash`)와 맞는지, 바로 앞 행과 이어지는지(`previous_hash`), 함께
 저장된 요율표가 그대로인지(`pricing_hash`) 봅니다. 그다음 사용량(`usage`)에 그 요율표(`pricing_snapshot`)를
 적용해 호출별 비용을 다시 계산합니다. 답을 채점하거나 청구서와 대조하지는 않습니다.
@@ -108,6 +111,45 @@ cost-router measure replay --run "$RUN"
 | 로컬 프록시 원장 | `cost-router ledger proxy-verify --ledger <file>`로 검증합니다. |
 | 해시로 연결하지 않은 합계 이력 | [실험 지표 읽고 저장하기](metrics.md)에 정리했습니다. |
 | 공유용 보고서 | `cost-router measure publish --run "$RUN" --json`을 실행하면 보고서가 터미널에만 출력되고 외부로 전송되지는 않습니다. 공유하기 전에 식별 정보, 프롬프트, 비공개 요율이 남아 있는지 보고 지워야 합니다. 자격 증명과 `raw_outputs`는 공개하면 안 됩니다. |
+
+## Foundry API로 구현하기 {#foundry-api}
+
+직접 만든 프로그램에서 모델을 호출할 때도 이런 기록을 남길 수 있습니다. 아래 `record` 함수는 응답 하나를 파일에
+한 행으로 저장하고, 여기에 답한 모델과 토큰 수, 비용을 적습니다. 앞 행의 해시(`record_hash`)도 `previous_hash`에
+적어 두기 때문에, 중간에 있는 행을 지우거나 순서를 바꾸면 검증할 때 드러납니다. 프롬프트와 답은 저장하지 않습니다.
+비공개 코드나 데이터가 들어 있을 수 있고, 검증에는 모델 이름과 토큰 수만 있으면 되기 때문입니다.
+
+```python title="samples/foundry/record_calls.py"
+--8<-- "samples/foundry/record_calls.py:record"
+```
+
+```bash
+# 연습용 서버의 답을 파일에 저장하고 검증 (무료)
+python samples/foundry/record_calls.py --out results/local/practice.jsonl
+python samples/foundry/record_calls.py --verify results/local/practice.jsonl
+
+# 내 Azure 배포를 3번 호출하고 저장 (요금 발생)
+python samples/foundry/record_calls.py --live --out results/local/calls.jsonl
+```
+
+```text title="두 번째 명령의 출력"
+3 rows checked. Every hash, link and cost fits.
+last hash: da6c17149634...
+```
+
+`last hash`는 저장한 시각에 따라 실행할 때마다 달라집니다.
+
+`--live` 없이 실행하면 내 컴퓨터에서 도는 연습용 서버가 Azure 대신 답합니다. 실제 호출 기록도 `--verify`로
+검증하고, 이때 Azure에는 접속하지 않습니다. 이미 있는 파일에는 행이 이어서 저장되니, 연습용 기록과 실제 호출
+기록은 서로 다른 파일에 저장하세요.
+
+파일 끝의 행이 지워졌을 때는 남은 행끼리 서로 맞기 때문에 검증을 통과합니다. 이런 경우까지 알아내려면 마지막
+해시(`last hash`)를 다른 곳에 적어 둡니다. 검증하는 코드(`verify`)와 비용을 고친 파일에서 나오는 출력은
+[실험 10 페이지](../lab-notebook/10-measured-ledger.md#foundry-api)에 있습니다.
+
+이 파일은 위의 원장들과 형식이 달라서 `cost-router ledger` 명령으로는 읽지 못합니다. 전체 코드는
+[`record_calls.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/record_calls.py)에
+있고, `--live`로 실행하기 전에 준비할 것은 [Foundry API 샘플 코드](foundry-samples.md#live)에 정리했습니다.
 
 검증에서는 기록과 계산이 맞는지만 봅니다. 채점한 답이 충분한지, 빠진 요금은 없는지는
 [측정 절차와 비교 기준](measurement-protocol.md)에 따라 따로 판단해야 합니다.

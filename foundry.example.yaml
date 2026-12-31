@@ -64,7 +64,7 @@ benchmark:
     write_timeout_seconds: 30
     pool_timeout_seconds: 10
     overall_timeout_seconds: 120
-  quality_gate: null # required in benchmark mode.
+  quality_gate: null # not read by the runner; put your limits in the preregistration.
 
 privacy:
   retain_raw_prompts: false

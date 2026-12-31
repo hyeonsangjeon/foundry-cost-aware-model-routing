@@ -45,6 +45,11 @@ reply we couldn't price. Each figure is `1 − route cost / baseline cost`, calc
 are rounded. When you quote one, include the route's
 [pass rate and grading coverage](manual/glossary.md) too.
 
+Grok wrote every Cost reply in experiments 12 and 13, and
+[the tokens in its answers are missing from our records](lab-notebook/09-live-routing-proof.md#zero-output-tokens-and-a-missing-router-charge).
+The real savings are therefore slightly smaller than the table shows. For experiment 12 we estimate 94.8%
+instead of 95.2%.
+
 ## How costs are counted
 
 - The offline examples don't call a model. The replay looks up prepared check results and counts only the
@@ -60,6 +65,48 @@ because we could grade only 79.2% of the Quality attempts and had registered a m
 of 90% for every route. Experiment 13 met its thresholds, but 12 Balanced replies came from
 `gpt-5.6-terra`, which had no rate, and that left the route `cost-incomplete`. Adding that rate to a newer
 rate card doesn't change the record of the run.
+
+## Building it with the Foundry API {#foundry-api}
+
+This code works out what one reply cost, by the same method as in experiments 11–13. It takes the token
+counts from the reply and looks up the rates for the model that answered. If the rate card is missing one
+of those rates, `cost_of` returns `None`.
+
+```python title="samples/foundry/calculate_cost.py"
+--8<-- "samples/foundry/calculate_cost.py:price"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/calculate_cost.py
+python samples/foundry/calculate_cost.py --direct gpt-5.6-terra \
+  --card samples/pricing/foundry-ext-router.yaml
+
+# Calls your Azure deployment (billed)
+python samples/foundry/calculate_cost.py --live
+```
+
+```text title="Output from the stand-in server"
+answered: grok-4-1-fast-reasoning
+tokens:   {'input': 166, 'cached': 0, 'output': 52, 'reasoning': 640}
+router:   $0.000023
+model:    $0.000379
+total:    $0.000402
+
+answered: gpt-5.6-terra
+tokens:   {'input': 166, 'cached': 0, 'output': 52, 'reasoning': 640}
+cost:     unknown, because the card is missing a rate for gpt-5.6-terra
+```
+
+`router` is the markup that Model Router charges on input tokens, and `model` is the charge for the model
+that answered. The second command calls `gpt-5.6-terra` directly and uses the August 5 rate card from
+experiment 13. That card has no entry for the model, so the cost is unknown. A small stand-in server on
+your own machine sends both replies and makes up the token counts, so the total isn't a measured cost or
+one of our offline results.
+
+You can read all of [`calculate_cost.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/calculate_cost.py)
+on GitHub. [Foundry API sample code](manual/foundry-samples.md) explains how to install the samples and run
+them against your own deployments.
 
 ## Publishing your own result {#before-you-publish-your-own-result}
 

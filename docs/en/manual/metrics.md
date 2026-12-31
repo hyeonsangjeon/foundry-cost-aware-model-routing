@@ -103,5 +103,36 @@ leaves out the router's markup for input tokens, so you can't use it to claim a 
     records outside the process. Before you enable a paid export, remove identifiers, keep secrets
     out of commands and dimensions, and get explicit approval.
 
+## Building it with the Foundry API {#foundry-api}
+
+The `ensemble` summary above was calculated without calling a model. To get the same kind of figures
+from real calls, you have to grade each reply, work out its cost and add up the results. The samples
+below do that for one task. They all work out the cost with `cost_of` from
+[`calculate_cost.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/calculate_cost.py).
+
+| Field in the history | Sample | Where to look in its output |
+| --- | --- | --- |
+| `routed_usd`, `fanout_usd`, `ensemble_tax_usd` | [`call_in_parallel.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/call_in_parallel.py) | In the same order: `kept`, `all 3 calls` and the difference between the two |
+| `baseline_usd` | [`compare_approaches.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_approaches.py) | `all calls` in the `premium only` row |
+| `coverage` | [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py) | `tasks passed` |
+
+The first sample calls every candidate, as in experiment 05. A stand-in server on your own machine
+answers unless you add `--live`.
+
+```bash
+# Free, on the stand-in server (its costs come from made-up token counts)
+python samples/foundry/call_in_parallel.py
+
+# Makes 3 calls to your Azure deployments (billed)
+python samples/foundry/call_in_parallel.py --live
+```
+
+The samples only print their results and don't add a row to the history. To keep a record of real
+calls, use [`record_calls.py`](ledger.md#foundry-api), which saves one row per call. The pages for
+experiments [05](../lab-notebook/05-ensemble-fanout.md#foundry-api),
+[08](../lab-notebook/08-arena.md#foundry-api) and
+[12](../lab-notebook/12-router-modes-measured.md#foundry-api) explain the code and output of the
+samples in the table, and [Foundry API sample code](foundry-samples.md) shows how to install them.
+
 The history holds only totals. To check how a particular model was selected,
 [replay the audit ledger](ledger.md).

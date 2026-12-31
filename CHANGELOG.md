@@ -4,6 +4,32 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+### Added
+- **Foundry API samples** (`samples/foundry/`): one short file per step, from creating the
+  Model Router deployments to calling them, trying models in order, comparing routes and
+  working out the cost. By default a small stand-in server on your own machine answers
+  (`measured=false`). The samples call Azure only with `--live`. The code is shown on the
+  documentation pages it belongs to and listed in `docs/{en,ko}/manual/foundry-samples.md`.
+
+### Changed
+- The dashboard no longer shows a budget box, because typing an amount there had no effect.
+  The run plan sets the limit. The menus for choosing a model for each role now start with
+  the models you have already saved.
+- `scripts/quickstart.py --foundry` prints the commands that lead to a paid smoke test,
+  and says that the test sends three prompts.
+
+### Fixed
+- `pip install -e '.[foundry]'` failed because `azure-ai-inference` has only beta releases.
+- With `openai` 3.x, live calls used the overall timeout instead of the read timeout, and
+  `doctor --check-identity` reported every access check as unknown.
+- Grok reports reasoning tokens separately from `completion_tokens`. The live client and
+  the proxy subtracted them anyway, so the tokens in Grok's answers were missing from the
+  usage and the cost. Records of earlier runs keep their original numbers, and the pages
+  about experiments 09, 12 and 13 say so.
+- `doctor` ignores case when it compares routing modes, and it resolves the path to the task
+  file from the run plan's folder instead of the current one.
+- The `foundry` extra now requires `azure-identity>=1.16.1` (GHSA-m5vv-6r4h-3vj9).
+
 ## [0.2.0] - 2026-11-30
 
 ### Added

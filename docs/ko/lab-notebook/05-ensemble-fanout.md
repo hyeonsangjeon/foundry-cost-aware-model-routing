@@ -62,4 +62,38 @@ cost-router replay --signals samples/responses/ensemble-fanout-signals.sample.js
 `experiments/ensemble.yaml`의 통과 기준은 과제 6개 이상, 통과율 100%, 고른 모델의 비용으로 계산한 절감률 40% 이상입니다.
 과제마다 모델을 고르는 과정은 [데모](/foundry-cost-aware-model-routing/ko/demo/?run=1)에서 볼 수 있습니다.
 
+## Foundry API로 구현하기 {#foundry-api}
+
+Model Router는 요청마다 모델을 하나만 고릅니다. 그래서 프롬프트 하나에 세 모델의 답을 받으려면 요청을 세 번 보내야
+하고, 답은 하나만 쓰더라도 세 번 모두 요금이 나옵니다. 이 샘플은 같은 과제를 세 모델에 동시에 보내고, 테스트를
+통과한 답 중 가장 저렴한 것을 남깁니다. 후보는 실제 모델이라 위 표의 예제용 모델과는 관계가 없습니다.
+
+```python title="samples/foundry/call_in_parallel.py"
+--8<-- "samples/foundry/call_in_parallel.py:parallel"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/call_in_parallel.py
+
+# 내 Azure 배포를 3번 호출 (요금 발생)
+python samples/foundry/call_in_parallel.py --live
+```
+
+```text title="연습용 서버의 출력"
+Making 3 calls at the same time.
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410  kept
+gpt-5.4        passed  $0.016692
+
+kept           $0.000410
+all 3 calls    $0.017185
+```
+
+`kept`는 남긴 답 하나의 비용이고, `all 3 calls`는 세 번 호출한 비용을 모두 더한 값입니다(반올림하기 전 금액의
+합계). 토큰 수는 내 컴퓨터에서 도는 연습용 서버가 지어낸 예시라서 둘 다 실제 비용이 아닙니다. 전체 코드는
+[`call_in_parallel.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/call_in_parallel.py)에
+있고, 설치와 배포 준비는 [Foundry API 샘플 코드](../manual/foundry-samples.md)에 정리했습니다.
+
 [다음 실험에서는 후보를 모두 호출하지 않고, 처음 통과한 모델에서 멈췄습니다.](06-fanout-dial.md)

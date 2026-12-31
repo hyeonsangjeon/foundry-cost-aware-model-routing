@@ -256,3 +256,47 @@ python -m pytest -q tests/test_build_prompt_cache_charts.py
 
 To rebuild the four SVG files (two charts in two languages) from the public data and print their
 values, run `python scripts/build_prompt_cache_charts.py --charts-only` in a clean checkout.
+
+## Building it with the Foundry API {#foundry-api}
+
+This sample does what section 4 suggests and keeps a missing count separate from a zero. It sends one
+task to each deployment three times. When a reply has no cached-token count, `cached_tokens` returns
+`None` instead of 0.
+
+```python title="samples/foundry/cache_tokens.py"
+--8<-- "samples/foundry/cache_tokens.py:cache"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/cache_tokens.py
+
+# Makes 6 calls to your Azure deployments (billed)
+python samples/foundry/cache_tokens.py --live
+```
+
+```text title="Output from the stand-in server"
+model-router-cost
+  1  grok-4-1-fast-reasoning  input 166  cached 0
+  2  grok-4-1-fast-reasoning  input 166  cached 166
+  3  grok-4-1-fast-reasoning  input 166  cached 166
+gpt-5.4
+  1  gpt-5.4  input 166  cached not reported
+  2  gpt-5.4  input 166  cached not reported
+  3  gpt-5.4  input 166  cached not reported
+
+These token counts are made up by the offline stand-in. Azure didn't report them.
+```
+
+`cached 0` means the reply said zero, and `not reported` means it didn't give a count. These replies come
+from a stand-in server on your own machine, which leaves the count out for `gpt-5.4` on purpose to show
+both cases. It makes up the token counts too, so this output doesn't show what Grok or `gpt-5.4` would
+report on Azure.
+
+Azure OpenAI models [only cache prompts of 1,024 tokens or more](https://learn.microsoft.com/azure/foundry/openai/how-to/prompt-caching),
+and the 24 tasks have 143–359 input tokens, so don't expect cached tokens from a GPT deployment on
+these tasks. That doesn't settle the question in section 2, though. Our logs can't show whether a zero
+came from the API or our collector filled it in.
+
+The full file is [`cache_tokens.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/cache_tokens.py).
+[Foundry API sample code](foundry-samples.md) lists what to set up before you run it.

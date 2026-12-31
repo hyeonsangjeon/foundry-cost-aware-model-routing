@@ -71,6 +71,52 @@ each. In every mode the replies named the model Foundry had picked but didn't ex
 sent every task to each deployment three times to see how consistent the results were. All three went
 out whether or not the first one passed, so they weren't retries.
 
+## Building it with the Foundry API {#foundry-api}
+
+With Model Router, your code names a single deployment. You send it one request, and `reply.model` tells
+you which model answered.
+
+```python title="samples/foundry/first_call.py"
+--8<-- "samples/foundry/first_call.py:call"
+```
+
+To pick the model yourself, you list the deployments you want to try, cheapest first, and grade each
+answer. The second sample runs the code in each reply against the task's tests. It stops when they pass
+and calls the next deployment when they fail. The offline example above runs no tests, because we wrote
+its check results by hand.
+
+```python title="samples/foundry/try_in_order.py"
+--8<-- "samples/foundry/try_in_order.py:loop"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/first_call.py --task braid-channels
+python samples/foundry/try_in_order.py --task braid-channels
+
+# Calls your Azure deployments (billed)
+python samples/foundry/first_call.py --task braid-channels --live
+python samples/foundry/try_in_order.py --task braid-channels --live
+```
+
+```text title="first_call.py"
+requested: model-router
+answered:  gpt-5.5-2026-04-24
+```
+
+```text title="try_in_order.py"
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410
+
+all attempts   $0.000493
+```
+
+A small stand-in server on your own machine decides which model answers and makes up the token counts, so
+the model names and costs above are examples.
+[`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py)
+and [`try_in_order.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/try_in_order.py)
+are on GitHub, and [Foundry API sample code](foundry-samples.md) shows how to install and run them.
+
 ## Where to start
 
 - To see how the rules work without sending any data, [replay the sample](install.md). The offline

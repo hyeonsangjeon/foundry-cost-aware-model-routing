@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from types import SimpleNamespace
+
 import pytest
 
+from router import cli
 from router.doctor import (
     FAIL,
     OK,
@@ -411,6 +417,11 @@ def test_evaluate_deployment_modes_absent_block_matches_balanced():
     assert ok is True
 
 
+def test_evaluate_deployment_modes_ignores_the_case_of_the_mode():
+    live = {**_LIVE_OK, "model-router-cost": {"routing": {"mode": "cost"}}}
+    assert evaluate_deployment_modes(_ARMS, live)[0] is True
+
+
 def test_evaluate_deployment_modes_direct_model_mismatch_is_false():
     live = {**_LIVE_OK,
             "gpt-5.6-sol": {"model": {"name": "gpt-5.6-sol", "version": "2099-01-01"}}}
@@ -430,6 +441,42 @@ def test_evaluate_deployment_modes_missing_deployment_is_unknown():
     # A deployment absent from the live map is unreadable, not a match.
     ok, _ = evaluate_deployment_modes(_ARMS, {})
     assert ok is None
+
+
+@pytest.mark.parametrize(("status", "verified"), [(200, True), (403, False), (500, None)])
+def test_rbac_probe_reads_the_models_list_without_httpx(monkeypatch, status, verified):
+    # openai 3.x installs httpx2, not httpx. The probe imported httpx, failed, and
+    # `doctor --check-identity` reported "unknown" to people who did have access.
+    seen = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.update(path=self.path, auth=self.headers["Authorization"])
+            self.send_response(status)
+            self.end_headers()
+            self.wfile.write(b'{"data": []}')
+
+        def log_message(self, *args):
+            pass
+
+    monkeypatch.setitem(sys.modules, "httpx", None)
+    identity = SimpleNamespace(
+        DefaultAzureCredential=lambda: SimpleNamespace(
+            get_token=lambda scope: SimpleNamespace(token="tok")
+        )
+    )
+    monkeypatch.setitem(sys.modules, "azure", SimpleNamespace(identity=identity))
+    monkeypatch.setitem(sys.modules, "azure.identity", identity)
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        endpoint = {"data_plane": f"http://127.0.0.1:{server.server_port}/"}
+        plan = SimpleNamespace(execution={"endpoint": endpoint})
+        assert cli._doctor_rbac_probe(plan)() is verified
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert seen == {"path": "/openai/models?api-version=2024-10-21", "auth": "Bearer tok"}
 
 
 if __name__ == "__main__":

@@ -80,6 +80,7 @@ nav:
           - "06  Stopping at a pass": lab-notebook/06-fanout-dial.md
           - "07  Picking once": lab-notebook/07-model-router.md
           - "08  Cost and wait time": lab-notebook/08-arena.md
+  - Sample code: manual/foundry-samples.md
   - Guides:
       - Install and run: manual/install.md
       - Using the router:
@@ -150,6 +151,7 @@ plugins:
                     - "07  한 번만 고르기": lab-notebook/07-model-router.md
                     - "08  비용과 대기 시간": lab-notebook/08-arena.md
                 - 개발 일지: lab-notebook/devlog.md
+            - 샘플 코드: manual/foundry-samples.md
             - 사용 설명서:
                 - 설치와 첫 실행: manual/install.md
                 - 라우터 사용:
@@ -187,7 +189,10 @@ markdown_extensions:
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
-  - pymdownx.snippets
+  - pymdownx.snippets:
+      # Code on the pages comes from samples/foundry. A renamed file or section fails the build.
+      check_paths: true
+      dedent_subsections: true
   - pymdownx.tabbed:
       alternate_style: true
   - pymdownx.emoji:

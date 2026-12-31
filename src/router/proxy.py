@@ -42,7 +42,7 @@ from .ledger.proxy import (
     verify_proxy_ledger,
 )
 from .ledger.record import stable_hash
-from .pricing import TokenRates, format_usd
+from .pricing import TokenRates, answer_tokens, format_usd
 from .proxy_budget import (
     BudgetExceededError,
     ProxyBudgetGate,
@@ -383,7 +383,10 @@ def _extract_usage(payload: dict[str, Any] | None) -> dict[str, int]:
         else raw_usage.get("reasoning_tokens", 0)
     )
     cached_tokens = min(raw_cached, prompt_tokens)
-    output_tokens = max(completion_tokens - reasoning_tokens, 0)
+    output_tokens = answer_tokens(
+        prompt_tokens, completion_tokens, reasoning_tokens,
+        _non_neg_int(raw_usage.get("total_tokens")),
+    )
     return {
         "input": prompt_tokens,
         "cached": cached_tokens,

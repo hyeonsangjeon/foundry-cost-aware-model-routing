@@ -70,4 +70,51 @@ cost-router experiment run adaptive --json
     PY
     ```
 
+## Foundry API로 구현하기 {#foundry-api}
+
+이 샘플은 과제 점수를 보고 호출하는 방법을 정합니다. 점수가 기준값보다 낮으면 실제 모델 세 개를 저렴한 순서로
+[하나씩 시도](01-hero.md#foundry-api)하다가 통과하면 멈춥니다. 기준값 이상이면 셋을
+[동시에 호출](05-ensemble-fanout.md#foundry-api)합니다. 기준값은 `--threshold`로 정하며, 위에서 바꾼
+`compare_min_value`와 같은 설정입니다. 기본값은 실험 05와 같은 0.75입니다.
+
+```python title="samples/foundry/choose_approach.py"
+--8<-- "samples/foundry/choose_approach.py:choose"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/choose_approach.py
+python samples/foundry/choose_approach.py --threshold 0.5
+
+# 내 Azure 배포를 최대 3번 호출 (요금 발생)
+python samples/foundry/choose_approach.py --live
+```
+
+```text title="기준값 0.75"
+value:     0.55 (medium)
+threshold: 0.75
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410  kept
+
+all 2 calls    $0.000493
+```
+
+```text title="기준값 0.5"
+value:     0.55 (medium)
+threshold: 0.5
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410  kept
+gpt-5.4        passed  $0.016692
+
+all 3 calls    $0.017185
+```
+
+두 번 모두 같은 과제를 보냈습니다. 난이도가 보통이라 점수는 0.55입니다. 기준값이 0.75일 때는 두 번째 모델에서
+멈췄고, 0.5로 낮추자 `gpt-5.4`까지 호출했습니다. 두 번 다 `gpt-5.4-mini`의 답을 골랐으니 비용만 늘어난 셈입니다.
+이 비용은 내 컴퓨터에서 도는 연습용 서버가 지어낸 토큰 수로 계산한 예시입니다. 전체 코드는 GitHub의
+[`choose_approach.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/choose_approach.py)에서,
+설치 방법과 다른 샘플은 [Foundry API 샘플 코드](../manual/foundry-samples.md)에서 볼 수 있습니다.
+
 [다음 실험에서는 검사 결과를 보기 전에 모델을 한 번만 고르면 통과율이 어떻게 달라지는지 비교했습니다.](07-model-router.md)

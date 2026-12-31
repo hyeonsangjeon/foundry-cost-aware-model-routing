@@ -51,5 +51,42 @@ lists the candidates that were checked and `chosen` is the one selected. `reason
 the first try (`clean-first`), passed after others failed (`escalated`) or won a tie (`tie-broken`). Don't
 add `--synth` here, because it generates different check results for the same task IDs.
 
+## Building it with the Foundry API {#foundry-api}
+
+For experiment 02 we decided in advance which candidates would pass. When a deployment sends you code, you have
+to run it to find out whether it passes. This sample sends one of the tasks from experiments 11–13 to a
+deployment and runs the returned code against that task's tests on your machine. `passed` is `True` if all the
+tests pass within 15 seconds, `None` if the reply is empty and `False` otherwise. The returned code runs
+with your permissions, so if someone else wrote the prompt, run the sample in a container.
+
+```python title="samples/foundry/grade_code.py"
+--8<-- "samples/foundry/grade_code.py:grade"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/grade_code.py --task toll-schedule --deployment gpt-5.4-mini
+python samples/foundry/grade_code.py --task toll-schedule --deployment gpt-5.4
+
+# Calls your Azure deployment (billed)
+python samples/foundry/grade_code.py --task toll-schedule --deployment gpt-5.4 --live
+```
+
+```text
+answered: gpt-5.4-mini
+passed:   False
+detail:   toll_schedule([(0, 4, 2), (2, 6, 5)], [(0, 6)]) == [28], expected [24]
+
+answered: gpt-5.4
+passed:   True
+detail:   PASS
+```
+
+The first answer failed a test by returning 28 instead of 24. Both answers came from the stand-in server, a
+small program on your own machine that replies in place of Azure. It sends wrong code for `gpt-5.4-mini` here on
+purpose, so the result says nothing about the real model. You can read all of
+[`grade_code.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/grade_code.py)
+on GitHub and find the setup steps in [Foundry API sample code](../manual/foundry-samples.md).
+
 In the [next experiment](03-coverage-cliff.md) we took two expensive models out of the policy and ran the
 100 tasks again.

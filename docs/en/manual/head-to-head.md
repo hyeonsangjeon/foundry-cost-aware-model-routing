@@ -80,3 +80,51 @@ For a task that the cheapest model can handle, choose **Generate** (`t-0001`) in
 `cost-router compare --task t-0001`. It asks for a `slugify` function, and `mini-fast` passes on the
 first try. The first and fourth approaches then use the same model, so their cost and time are the
 same.
+
+## Building it with the Foundry API {#foundry-api}
+
+This sample sends one task through the four approaches above and through Model Router. For each one it
+prints whether an answer passed, what it cost and how long it took. The default task,
+`apportion-remainder` from experiments 11–13, asks for a fix to a function that drops the remainder when
+it splits a number. Unlike the comparison above, the sample calls deployments of real models, grades the
+code in each reply with the task's tests and times every call.
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/compare_approaches.py
+
+# Makes up to 9 calls to your Azure deployments (billed)
+python samples/foundry/compare_approaches.py --live
+```
+
+```text title="Output from the stand-in server"
+approach         passed  all calls      wait  deployments called
+cheapest only    no      $0.000148    0.12 s  gpt-5.4-nano
+premium only     yes     $0.017252    0.20 s  gpt-5.4
+all in parallel  yes     $0.017913    0.20 s  gpt-5.4-nano, gpt-5.4-mini, gpt-5.4
+try in order     yes     $0.000660    0.26 s  gpt-5.4-nano, gpt-5.4-mini
+Model Router     yes     $0.000437    0.20 s  model-router (grok-4-1-fast-reasoning answered)
+```
+
+The first four rows are in the same order as the [comparison table above](#comparison). Read the columns
+like this:
+
+- `passed` is `yes` if any of the approach's answers passes. Leave out the approaches with `no`, then see
+  which of the others stay within your limits on cost and time, as we did above with $0.05 and 30 seconds.
+- `all calls` is the cost of every call the approach made. For trying in order, the table above counts
+  only the selected model, but this column includes the failed first attempt as well. It says `no rate`
+  when a model that answered isn't on the rate card.
+- `wait` is the time of the slowest call when the calls run in parallel, and the sum of all of them
+  when they run in order.
+
+A stand-in server on your own machine decides which model answers and makes up the token counts and
+waits, so this output can't tell you which approach is better.
+
+??? example "The code that makes the calls and works out the cost and the wait"
+    ```python title="samples/foundry/compare_approaches.py"
+    --8<-- "samples/foundry/compare_approaches.py:approaches"
+    ```
+
+The part that prints the table is in the full file,
+[`compare_approaches.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_approaches.py).
+See [Foundry API sample code](foundry-samples.md) for setup and the other samples.

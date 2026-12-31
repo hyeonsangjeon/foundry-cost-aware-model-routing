@@ -285,9 +285,13 @@ def print_success(payload: dict, base_url: str) -> None:
 def print_track_b() -> None:
     print("")
     print("Track B (credentialed) — target / in progress, needs your Foundry:")
-    print("  1. cp .foundry.local.example.yaml .foundry.local.yaml   # fill in your deployments")
-    print("  2. cost-router doctor            # read-only pre-flight (Entra via az login)")
-    print("  3. cost-router benchmark smoke   # one paid wiring call → measured=true")
+    print("  1. cost-router config init       # writes .foundry.local.yaml; fill in endpoint,")
+    print("                                   # deployments and rate card, then template: false")
+    print("  2. az login && cost-router doctor --check-identity   # access check, no prompt sent")
+    print("  3. cost-router benchmark plan --config .foundry.local.yaml   # prints plan_hash")
+    print("  4. cost-router benchmark smoke --live --approve-plan <plan_hash>")
+    print("                                   # paid: three short prompts → measured=true")
+    print("  Sample code for each call: samples/foundry/README.md")
     print("  (this script made 0 Azure calls; run the above yourself when ready)")
 
 

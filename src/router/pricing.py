@@ -72,6 +72,18 @@ class PricingTable:
         return round(total / 1_000_000, 6)
 
 
+def answer_tokens(prompt: float, completion: float, reasoning: float, total: float = 0) -> float:
+    """Output tokens without the reasoning tokens.
+
+    OpenAI models include reasoning in ``completion_tokens``, so it is subtracted here.
+    Grok reports it on top: its total is prompt + completion + reasoning. Subtracting it
+    there removed the answer from the usage, and from the cost, of every Grok reply.
+    """
+
+    on_top = reasoning > completion or total > prompt + completion
+    return completion if on_top else completion - reasoning
+
+
 def _number(value: Any) -> float:
     try:
         return float(value)

@@ -102,5 +102,37 @@ cost-router metrics history --store results/local/metrics.jsonl \
     외부로 보내려면 `sink`를 따로 연결해야 합니다. 명령줄과 지표에는 비밀값을 넣지 말고, 식별 정보는
     지운 뒤에 보내야 합니다. 비용이 드는 전송은 켜기 전에 반드시 승인을 받습니다.
 
+## Foundry API로 구현하기 {#foundry-api}
+
+위에서 저장한 `ensemble` 행은 모델을 호출하지 않고 계산한 값입니다. 실제 모델에서 같은 지표를 구하려면
+응답을 하나씩 채점하고, 비용을 계산해서 더해야 합니다. 아래 표의 샘플은 과제 하나를 보내서 이 값들을
+출력합니다. 비용은 모두
+[`calculate_cost.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/calculate_cost.py)의
+`cost_of`로 계산합니다.
+
+| 이력의 필드 | 샘플 | 샘플 출력에서 볼 곳 |
+| --- | --- | --- |
+| `routed_usd`, `fanout_usd`, `ensemble_tax_usd` | [`call_in_parallel.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/call_in_parallel.py) | 차례로 `kept`, `all 3 calls`, 두 값의 차이 |
+| `baseline_usd` | [`compare_approaches.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_approaches.py) | `premium only` 행의 `all calls` |
+| `coverage` | [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py) | `tasks passed` |
+
+실험 05처럼 후보를 모두 호출하는 샘플은 이렇게 실행합니다. `--live`를 붙이지 않으면 내 컴퓨터에서 도는
+연습용 서버가 Azure 대신 답합니다.
+
+```bash
+# 연습용 서버로 무료 실행 (비용은 지어낸 토큰 수로 계산한 예시)
+python samples/foundry/call_in_parallel.py
+
+# 내 Azure 배포를 3번 호출 (요금 발생)
+python samples/foundry/call_in_parallel.py --live
+```
+
+샘플은 결과를 화면에 출력하기만 하고 이력에 행을 더하지는 않습니다. 실제 호출을 파일로 남기려면
+호출마다 한 행씩 저장하는 [`record_calls.py`](ledger.md#foundry-api)를 쓰세요. 표에 나온 샘플의 코드와 출력은
+[실험 05](../lab-notebook/05-ensemble-fanout.md#foundry-api),
+[실험 08](../lab-notebook/08-arena.md#foundry-api),
+[실험 12](../lab-notebook/12-router-modes-measured.md#foundry-api) 페이지에서 설명하고, 설치 방법은
+[Foundry API 샘플 코드](foundry-samples.md)에 있습니다.
+
 과제마다 어떤 모델을 왜 골랐는지는 합계에 나오지 않습니다. 그 과정은
 [감사 원장을 재생](ledger.md)하면 볼 수 있습니다.

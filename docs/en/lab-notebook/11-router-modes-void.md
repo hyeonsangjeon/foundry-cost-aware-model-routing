@@ -100,3 +100,43 @@ code.
       `cost-router measure replay --run <run-directory>` reproduced the summary byte for byte
       (`cost_mismatches: []`). That shows the record is intact, but the comparison stays void. The
       [measurement protocol](../manual/measurement-protocol.md) describes the checks.
+
+## Building it with the Foundry API {#foundry-api}
+
+This sample sends one task twice, first with the 2,048-token output limit from experiment 11 and then
+with the 8,192 tokens we used in experiment 12. For the GPT models that answered on Quality, the limit
+covers reasoning as well as the answer. If the model reaches it while still reasoning, the reply comes
+back without any code and its `finish_reason` is `length`. We didn't save that field in experiment 11,
+so we found the replies without code by looking at their text.
+
+```python title="samples/foundry/output_limit.py"
+--8<-- "samples/foundry/output_limit.py:limit"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/output_limit.py
+
+# Calls your Quality deployment twice (billed)
+python samples/foundry/output_limit.py --live
+```
+
+```text title="Output from the stand-in server"
+limit 2048
+  finish_reason: length
+  reasoning:     2048 tokens
+  code to grade: no
+limit 8192
+  finish_reason: stop
+  reasoning:     640 tokens
+  code to grade: yes
+
+The answers and token counts come from the offline stand-in, not from Azure.
+```
+
+The stand-in server on your own machine is set up to send an empty answer whenever the limit is 2,048,
+so this output isn't a result from experiment 11. In that run, 57 of the 72 Quality replies did have
+code, so with `--live` you may get code both times. You can read the whole file,
+[`output_limit.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/output_limit.py),
+on GitHub, and [Foundry API sample code](../manual/foundry-samples.md) covers running it on your own
+deployments.

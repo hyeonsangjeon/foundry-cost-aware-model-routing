@@ -65,4 +65,38 @@ cost-router compare --task t-0001
 [데모](/foundry-cost-aware-model-routing/ko/demo/?run=1)에서 **과제 하나 비교**를 누르면 두 과제를 번갈아 볼 수 있습니다.
 화면에 나온 값은 [과제 하나를 네 방식으로 비교하기](../manual/head-to-head.md)에서 하나씩 설명합니다.
 
+## Foundry API로 구현하기 {#foundry-api}
+
+이 샘플은 버그를 고치는 과제 하나를 위 표와 같은 네 방식으로 풀고, Model Router에도 한 번 보냅니다. 예제용 모델
+대신 실제 모델을 쓰고, 대기 시간은 요청마다 직접 잽니다. 동시에 호출할 때는 가장 오래 걸린 요청의 시간을 대기
+시간으로 보고, 순서대로 시도할 때는 모든 요청의 시간을 더합니다. 비용에는 위 표와 달리 실패한 시도의 비용도
+들어갑니다.
+
+```python title="samples/foundry/compare_approaches.py"
+--8<-- "samples/foundry/compare_approaches.py:approaches"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/compare_approaches.py
+
+# 내 Azure 배포를 최대 9번 호출 (요금 발생)
+python samples/foundry/compare_approaches.py --live
+```
+
+```text title="연습용 서버의 출력"
+approach         passed  all calls      wait  deployments called
+cheapest only    no      $0.000148    0.12 s  gpt-5.4-nano
+premium only     yes     $0.017252    0.20 s  gpt-5.4
+all in parallel  yes     $0.017913    0.20 s  gpt-5.4-nano, gpt-5.4-mini, gpt-5.4
+try in order     yes     $0.000660    0.26 s  gpt-5.4-nano, gpt-5.4-mini
+Model Router     yes     $0.000437    0.20 s  model-router (grok-4-1-fast-reasoning answered)
+```
+
+`try in order`는 `gpt-5.4`까지 가지 않고 멈춰서 `all in parallel`보다 비용이 적게 들지만, 두 요청을 차례로 기다리느라
+더 오래 걸립니다. 답한 모델과 토큰 수, 시간은 모두 내 컴퓨터에서 도는 연습용 서버가 정한 예시라서 이 표로 어느
+방식이 나은지 판단할 수는 없습니다. 전체 코드는 [`compare_approaches.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_approaches.py)에
+있고, 여기서 부르는 `try_in_order`와 `call_in_parallel` 함수는
+[Foundry API 샘플 코드](../manual/foundry-samples.md#approaches)에서 볼 수 있습니다.
+
 [다음 실험에서는 과제 다섯 개를 Azure에 실제로 보내고, 답한 모델과 응답 시간을 기록했습니다.](09-live-routing-proof.md)

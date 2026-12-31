@@ -80,3 +80,40 @@ From here you can [follow a task that needs a second attempt](cli.md) or [change
     | `cost-router hero --json` | 0.12 s | 0.12 s |
 
     The last row times the command alone, after the install, and is the median of three runs. The fastest took 0.12 s and the first took 0.18 s. The machine reported Ubuntu 22.04.5 LTS, x86_64, 8 vCPUs and `Linux-3.10.102-x86_64-with-glibc2.35`. We didn't verify the kernel or the distribution separately. Both Python builds came from uv, and the install without a cache used `pip install --no-cache-dir`.
+
+## Building it with the Foundry API {#foundry-api}
+
+`cost-router hero` only does calculations, while the sample `first_call.py` sends a request through the API. It gives one coding task to a Model Router deployment and prints which model answered.
+
+```python title="samples/foundry/first_call.py"
+--8<-- "samples/foundry/first_call.py:call"
+```
+
+Keep the environment you created above active, add the Foundry packages and run the sample. Unless you pass `--live`, a small stand-in server on your own machine replies, so the run costs nothing and you don't need an Azure account.
+
+=== "pip"
+
+    ```bash
+    python -m pip install -e '.[foundry]'
+    ```
+
+=== "uv"
+
+    ```bash
+    uv pip install -e '.[foundry]'
+    ```
+
+```bash
+python samples/foundry/first_call.py          # free, on the stand-in server
+python samples/foundry/first_call.py --live   # calls your Azure deployment (billed)
+```
+
+```text
+Offline replies. Nothing is sent to Azure (measured=false).
+
+requested: model-router
+answered:  grok-4-1-fast-reasoning
+tokens:    {'input': 166, 'cached': 0, 'output': 52, 'reasoning': 640}
+```
+
+The model name and token counts are examples from the stand-in server. Before you use `--live`, follow the setup steps in [Foundry API sample code](foundry-samples.md#live). You can read all of [`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py) on GitHub.

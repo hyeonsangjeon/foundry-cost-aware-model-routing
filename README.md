@@ -82,8 +82,9 @@ rules before each run's first paid call, and scored the run against them.
 The attempts we could price add up to $3.27 in experiment 12 and $4.20 in experiment 13,
 each against a $20 cap. The experiment 13 total leaves out 12 replies from a model that
 had no rate in our rate card. Both totals are recorded usage multiplied by our rates, and
-we haven't checked them against an Azure invoice. Replaying the saved records of the two
-runs gave the same totals.
+we haven't checked them against an Azure invoice. They are also slightly too low, because
+the client we used for both runs left out the tokens in Grok's answers. Replaying the
+saved records of the two runs gave the same totals.
 
 Read these results as directional. Microsoft recommends at least 100 prompts for a
 statistically reliable result and treats fewer than 30 as directional only. None of our
@@ -140,7 +141,8 @@ variables and `X-Cost-Router-*` headers.
 ```bash
 git clone https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing.git
 cd foundry-cost-aware-model-routing
-python3 -m venv .venv && source .venv/bin/activate
+python3.12 -m venv .venv  # or python3.11
+source .venv/bin/activate
 pip install -e .          # pyyaml is the only core dependency
 cost-router hero          # compares cost before and after routing, then checks the result
 ```
@@ -173,6 +175,10 @@ The package isn't on PyPI, so you have to install it from a `git clone`.
   whole decision.
   (한국어: [측정 절차와 비교 기준](docs/ko/manual/measurement-protocol.md),
   [모델을 고르는 과정](docs/ko/manual/concept.md))
+- [Foundry API sample code](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/manual/foundry-samples/)
+  ([한국어](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/manual/foundry-samples/))
+  shows how to deploy Model Router, call it and build each experiment yourself. The files
+  are in [`samples/foundry/`](samples/foundry/README.md).
 - [Candidates and settings by task type](docs/en/manual/experiment-atlas.md)
   ([한국어](docs/ko/manual/experiment-atlas.md)) follows one example from its task type to
   the first passing answer.
@@ -226,11 +232,22 @@ cost-router hero --serve --port 8000   # starts the dashboard, on another port i
 > we don't have a release check that runs them from start to finish, so we can't promise
 > how long they take. The offline example above does have one.
 
-The example above uses synthetic data. To route requests to the Azure AI Foundry models
-you've deployed, register them in a fleet config and choose which one plays each role
-(router, cheapest, premium and ensemble). Then run the live four-way comparison. It makes
-real, billable calls, uses the token counts they return, and labels the result
-`measured=true`:
+The example above uses synthetic data. If you want to see the Foundry API calls themselves,
+start with the [sample code](samples/foundry/README.md). Each file shows one step, such as
+creating the Model Router deployments, sending a request, trying models in order or working
+out the cost. The samples run for free against a small stand-in server on your machine, and
+`--live` points them at your Azure resource:
+
+```bash
+pip install -e '.[foundry]'
+python samples/foundry/first_call.py          # free, answered by the stand-in server
+python samples/foundry/first_call.py --live   # one billed request to your deployment
+```
+
+To route requests to the Azure AI Foundry models you've deployed, register them in a fleet
+config and choose which one plays each role (router, cheapest, premium and ensemble). Then
+run the live four-way comparison. It makes real, billable calls, uses the token counts they
+return, and labels the result `measured=true`:
 
 ```bash
 cost-router models list        # the models in the fleet config and the role each one has
@@ -240,7 +257,7 @@ cost-router foundry arena --fleet .foundry-fleet.local.yaml --live
 
 `python3 scripts/quickstart.py --foundry` installs the `.[foundry]` extra and prints the
 next steps in order. It makes no Azure call itself and leaves `doctor` and a paid smoke
-test (one call) for you to run when you're ready.
+test (three short prompts) for you to run when you're ready.
 
 [Register and select your models](#register-and-select-your-models) below covers the
 config format, the terminal `/model` picker, choosing models in the dashboard, and a smoke

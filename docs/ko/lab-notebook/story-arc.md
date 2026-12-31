@@ -52,6 +52,36 @@ Azure를 호출하기 전에는 미리 만든 예제로 더 작은 실험을 했
 한 번 더 시도할 만한지 보려는 것이었습니다. [코드 수정 예제](08-arena.md)에서는 두 번째 후보가
 통과한 대신 대기 시간이 길어졌고, [어려운 과제 여섯 개](04-no-free-lunch.md)에서는 비용이 전혀 줄지 않았습니다.
 
+## Foundry API로 구현하기 {#foundry-api}
+
+세 번 비교하면서 바꾼 출력 한도, 대기 시간, 요율표는 모두 실행 계획 파일에 적습니다. 아래는 네 경로를
+비교하는 예시 계획의 일부이고, 여기 적힌 값은 실험 13과 같습니다. 요율표는 같은 파일의 `rate_card`에
+지정합니다. 실험 13에는 8월 5일 요율표를 썼지만, 이 예시에는 `gpt-5.6-terra`를 추가한 8월 15일 요율표를
+적어 뒀습니다.
+
+```yaml title="samples/foundry/four_routes.example.yaml"
+--8<-- "samples/foundry/four_routes.example.yaml:limits"
+```
+
+다음 명령은 로컬 파일만 읽어 계획을 요약해 보여 주고, Azure에는 접속하지 않습니다.
+
+```bash
+cost-router benchmark plan --config samples/foundry/four_routes.example.yaml
+```
+
+```text title="출력의 일부"
+    planned cells   : 288
+    transport cutoffs : read 180s, overall 240s (NOT ENFORCED: no runner deadline)
+                        differs from committed default: read 90s → 180s, overall 120s → 240s
+    preregistration   : NONE PINNED — `benchmark run --live` will refuse
+```
+
+이 예시에는 비교 기준을 실행 전에 적어 두는 사전등록 문서가 없습니다. 그래서 마지막 줄에 나오듯, 유료 실행
+명령인 `benchmark run --live`를 쓰면 CLI가 거부합니다. 실제로 비교하려면 사전등록 문서를 만들고
+[계획을 검토해서 승인](../manual/run-plan.md)받아야 합니다. 계획 전체는
+[`four_routes.example.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/four_routes.example.yaml)에,
+배포를 만드는 스크립트는 [Foundry API 샘플 코드](../manual/foundry-samples.md#setup)에 있습니다.
+
 [실험 12 결과 보기](../manual/routing-measured-results.md){ .md-button .md-button--primary }
 [실험 13개 모두 보기](index.md){ .md-button }
 

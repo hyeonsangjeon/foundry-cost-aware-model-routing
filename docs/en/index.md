@@ -29,6 +29,33 @@ GPT-5.4 and GPT-5.5. Switch routes to compare the models and what they cost.
 </div>
 </div>
 
+<div class="lab-example lab-code" markdown>
+<div markdown>
+
+<div class="lab-kicker">Sample code</div>
+
+## Calling Model Router with the Foundry API {#calling-it-from-the-foundry-api}
+
+Send a request with the deployment name. Model Router picks one model, and the reply names the
+model that answered. Other samples send one prompt to three models or work out what a reply cost.
+
+[See all the sample code :material-arrow-right:](manual/foundry-samples.md)
+
+</div>
+
+```python
+response = client.chat.completions.create(
+    model="model-router",  # the deployment name
+    messages=[{"role": "user", "content": prompt}],
+    max_completion_tokens=8192,
+)
+
+print(response.model)  # grok-4-1-fast-reasoning
+print(response.usage)  # the token counts behind the cost
+```
+
+</div>
+
 <div class="lab-example" markdown>
 <div markdown>
 

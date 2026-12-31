@@ -49,3 +49,38 @@ If you preview `curated-24`, the output shows `ungraded=24`, because the preview
     A paid run can be labeled `measured=true` without supporting a savings claim. With 24 prompts we can only see a direction. [Microsoft's evaluation guidance](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/model-router#evaluate-model-router-for-your-workload) also treats fewer than 30 prompts as directional, and it recommends at least 100 for a more reliable comparison. Repeating a prompt doesn't raise that count.
 
     Decide on the tasks before you run them. If you change a prompt, the `workload_fingerprint` changes too, and the results shouldn't be compared with runs on the old tasks. The [measurement protocol](measurement-protocol.md) covers which runs can be compared.
+
+## Building it with the Foundry API {#foundry-api}
+
+The code samples send tasks from `curated-24`, and the ones that grade answers use the same grader as experiments 11–13. To pick a task, pass its `id` from the task file to `--task`. `compare_routes.py` has a `--tasks` option instead, which takes a number and sends that many tasks from the top of the file. The first eight tasks there are all easy.
+
+```python title="samples/foundry/grade_code.py"
+--8<-- "samples/foundry/grade_code.py:grade"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/grade_code.py --task toll-schedule --deployment gpt-5.4-mini
+python samples/foundry/compare_routes.py --tasks 2
+
+# Calls your Azure deployment (billed)
+python samples/foundry/grade_code.py --task toll-schedule --deployment gpt-5.4-mini --live
+```
+
+```text title="grade_code.py"
+answered: gpt-5.4-mini
+passed:   False
+detail:   toll_schedule([(0, 4, 2), (2, 6, 5)], [(0, 6)]) == [28], expected [24]
+```
+
+```text title="First lines from compare_routes.py"
+Making 8 calls, 2 on each route.
+
+1/8 span-gaps #1 router-cost: passed
+2/8 span-gaps #1 router-balanced: passed
+3/8 span-gaps #1 router-quality: passed
+4/8 span-gaps #1 direct-premium: passed
+5/8 shard-key #1 router-cost: passed
+```
+
+A stand-in server on your own machine replies with code from the benchmark, some of it wrong on purpose, so a pass or a fail here says nothing about the model. Two tasks on four routes make eight calls. `--tasks 24 --repeats 3` makes 288, as many as we planned for each of experiments 11–13. `compare_routes.py` has no budget limit, so start with a small number when you add `--live`. You can read [`grade_code.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/grade_code.py) and [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py) on GitHub, and the setup steps are in [Foundry API sample code](foundry-samples.md).

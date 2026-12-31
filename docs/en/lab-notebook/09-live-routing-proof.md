@@ -37,10 +37,12 @@ show that. The replies don't say why Foundry chose one model over the other.
 ## Zero output tokens and a missing router charge
 
 Both Grok replies finished with `finish_reason=stop` and contained code, but our records show 0 output
-tokens for them. The zero comes from how our [adapter](../manual/foundry-live.md) counts. It reports
-reasoning tokens separately and sets `output` to `max(completion_tokens - reasoning_tokens, 0)`, so
-`output` can be 0 for a reply that has text in it. To know whether an answer is there, you have to read
-the reply.
+tokens for them. GPT models include reasoning tokens in `completion_tokens`, while
+[Grok reports them separately](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/grok/capabilities/reasoning).
+The [adapter](../manual/foundry-live.md) we used for experiments 09 to 13 subtracted the reasoning tokens
+from `completion_tokens` for every model, so the tokens in Grok's answers never made it into our records.
+We have since fixed the adapter and left the saved records as they were. To find out whether one of these
+replies contains an answer, you have to look at its text.
 
 The token counts are based on the usage reported in each reply. The costs we calculated from them are
 incomplete, because our rates didn't include the markup that Model Router charges on input tokens. We
@@ -103,6 +105,40 @@ different, and its model names leave out the date suffix. Because the command re
 output is labeled `provenance=recorded` and `measured=false`. The `router_cost_disclosure` field explains
 why the dollar amount is incomplete.
 
-On the same day we also ran these prompts [four different ways](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/foundry-arena-measured.json)
+## Building it with the Foundry API {#foundry-api}
+
+This code signs in with Microsoft Entra ID, as we did for experiment 09, and sends one request to Model
+Router. The timeouts, the output limit and `max_retries=0`, which turns off the SDK's automatic retries,
+come from later experiments.
+
+```python title="samples/foundry/foundry_client.py"
+--8<-- "samples/foundry/foundry_client.py:connect"
+
+
+--8<-- "samples/foundry/foundry_client.py:ask"
+```
+
+```bash
+python samples/foundry/first_call.py          # free, on the stand-in server
+python samples/foundry/first_call.py --live   # calls your Azure deployment (billed)
+```
+
+```text title="Output from the stand-in server"
+Offline replies. Nothing is sent to Azure (measured=false).
+
+requested: model-router
+answered:  grok-4-1-fast-reasoning
+tokens:    {'input': 166, 'cached': 0, 'output': 52, 'reasoning': 640}
+```
+
+The output names Grok, but the reply comes from a stand-in server on your own machine and isn't a result
+from experiment 09. To see which model answers a prompt of your own, add `--prompt "..."` to the `--live`
+command. The functions above are in
+[`foundry_client.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/foundry_client.py),
+and [`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py)
+calls them. [Foundry API sample code](../manual/foundry-samples.md#live) explains what to
+set up before you use `--live`.
+
+On July 20 we also ran the same five prompts [four different ways](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/foundry-arena-measured.json)
 and saved every call. In [experiment 10](10-measured-ledger.md) we checked that saved run offline, one
 call at a time.

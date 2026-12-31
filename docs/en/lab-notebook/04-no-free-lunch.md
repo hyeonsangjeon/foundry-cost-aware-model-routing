@@ -51,5 +51,44 @@ to cost the same as the baseline. A saving on these tasks would be a bug, and th
 fails if a change to the inputs or the calculation produces one. The second command lists the model selected
 for each task.
 
+## Building it with the Foundry API {#foundry-api}
+
+When only the last candidate passes, trying the candidates in price order still means calling all of them, and
+you pay for the failed answers too. The code below works out the cost of one reply from its token counts and a
+rate card. The commands run the [sample on the experiment 01 page](01-hero.md#foundry-api), which uses this code
+to price every attempt and adds up the costs.
+
+```python title="samples/foundry/calculate_cost.py"
+--8<-- "samples/foundry/calculate_cost.py:price"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/try_in_order.py --task toll-schedule
+
+# Calls your Azure deployments (billed)
+python samples/foundry/try_in_order.py --task toll-schedule --live
+```
+
+```text
+Offline replies. Nothing is sent to Azure (measured=false).
+
+Making up to 3 calls, one after another.
+
+gpt-5.4-nano   failed  $0.000216
+gpt-5.4-mini   failed  $0.000785
+gpt-5.4        passed  $0.018442
+
+all attempts   $0.019444
+```
+
+If you count only the selected model, as we did for the saving in experiment 04, the cost is $0.018442. The two
+failed attempts bring it to $0.019444 (added up before rounding). The task and the models aren't the ones in the
+table above. The stand-in server, a small program on your own machine, makes up the token counts, so these
+aren't real costs. The cost function is in
+[`calculate_cost.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/calculate_cost.py),
+and the loop that tries the candidates is in [`try_in_order.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/try_in_order.py).
+[Foundry API sample code](../manual/foundry-samples.md) lists the other samples.
+
 The next note, [Calling every candidate](05-ensemble-fanout.md), covers tasks that more than
 one candidate can pass.

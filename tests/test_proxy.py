@@ -1077,7 +1077,8 @@ def test_reasoning_tokens_not_double_billed_and_cached_clamped(tmp_path: Path) -
         "reasoning": 800,
     }
 
-    # Clamping edge cases: cached > prompt and reasoning > completion never go negative.
+    # cached > prompt is clamped. More reasoning than completion tokens means that the model
+    # reports reasoning on top of the answer, so the answer is kept.
     clamped = proxy_mod._extract_usage(
         {
             "usage": {
@@ -1088,7 +1089,20 @@ def test_reasoning_tokens_not_double_billed_and_cached_clamped(tmp_path: Path) -
             }
         }
     )
-    assert clamped == {"input": 100, "cached": 100, "output": 0, "reasoning": 90}
+    assert clamped == {"input": 100, "cached": 100, "output": 50, "reasoning": 90}
+
+    # A long answer hides that, but the total still gives it away.
+    grok = proxy_mod._extract_usage(
+        {
+            "usage": {
+                "prompt_tokens": 663,
+                "completion_tokens": 300,
+                "total_tokens": 1087,
+                "completion_tokens_details": {"reasoning_tokens": 124},
+            }
+        }
+    )
+    assert grok == {"input": 663, "cached": 0, "output": 300, "reasoning": 124}
 
 
 def test_multi_tier_escalation_respects_cumulative_max_request_usd(tmp_path: Path) -> None:

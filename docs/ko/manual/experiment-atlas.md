@@ -152,3 +152,56 @@ cost-router route-once --task-id t-0003
 고르지만 과정이 다릅니다. `t-0006`은 후보 세 개를 하나씩 시도해 마지막 후보가 통과했고, `t-0003`은
 후보 네 개를 한꺼번에 비교했습니다. `t-0003`을 순서대로 시도했을 때의 비용과 시간은
 [과제 하나를 네 방식으로 비교하기](head-to-head.md)에 있습니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+`choose_approach.py`는 [후보를 모두 비교하는 조건](#selection)을 실제 모델의 배포에 그대로 적용한
+샘플입니다. 오프라인 라우터와 같은 함수로 과제 점수를 계산하고, 점수가 `0.75` 이상이면서 후보가 둘
+이상이면 후보를 모두 호출합니다. `--task`에는 실험 11–13에 쓴 과제 24개 중 하나를 적습니다. 이
+과제들에는 변경량과 `class`가 적혀 있지 않아서 난이도만으로 점수가 정해지고, 어려운 과제만 기준값을
+넘습니다.
+
+```python title="samples/foundry/choose_approach.py"
+--8<-- "samples/foundry/choose_approach.py:choose"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/choose_approach.py --task braid-channels
+python samples/foundry/choose_approach.py --task toll-schedule
+
+# 내 Azure 배포를 3번 호출 (요금 발생)
+python samples/foundry/choose_approach.py --task toll-schedule --live
+```
+
+```text title="braid-channels"
+value:     0.55 (medium)
+threshold: 0.75
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410  kept
+
+all 2 calls    $0.000493
+```
+
+```text title="toll-schedule"
+value:     0.85 (hard)
+threshold: 0.75
+
+gpt-5.4-nano   failed  $0.000216
+gpt-5.4-mini   failed  $0.000785
+gpt-5.4        passed  $0.018442  kept
+
+all 3 calls    $0.019444
+```
+
+난이도가 보통인 `braid-channels`에서는 샘플이 배포를 하나씩 호출하다가 두 번째 답이 통과하자 멈췄습니다.
+어려운 과제인 `toll-schedule`에서는 세 배포를 한꺼번에 호출했습니다. 통과한 답이 여럿이면 오프라인 라우터는
+정책에 먼저 나온 후보를 고르지만, 샘플은 비용을 계산해서 가장 저렴한 답을 고르고 `kept`로 표시합니다. 답과
+토큰 수는 내 컴퓨터에서 도는 연습용 서버가 만든 예시라서, 통과 여부와 비용은 실제 결과가 아닙니다.
+
+샘플은 과제 유형을 보지 않고 모든 과제에 `--candidates`의 목록을 씁니다. 유형마다 다른 후보를 쓰려면
+실행할 때마다 이 목록을 바꿉니다. 실험 설정 파일의 `budget.compare_min_value`에 적는 기준값은
+`--threshold`로 지정합니다. 전체 코드는 GitHub의
+[`choose_approach.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/choose_approach.py)에서,
+모델을 고르는 다른 방법은 [Foundry API 샘플 코드](foundry-samples.md#approaches)에서 볼 수 있습니다.

@@ -36,9 +36,11 @@ GPT-5.4가 답했습니다. 같은 과제를 따로 한 번 더 보냈을 때도
 ## 출력 토큰 0과 빠진 라우터 요금
 
 Grok의 두 응답은 모두 `finish_reason=stop`으로 끝났고 본문에 코드도 있었는데, 출력 토큰은 0으로 기록됐습니다.
-사용량을 기록하는 [실측 어댑터](../manual/foundry-live.md)가 추론 토큰을 따로 세고, `output`에는
-`max(completion_tokens - reasoning_tokens, 0)`을 적기 때문입니다. 이 숫자로는 답이 비었는지 알 수 없어서
-채점하려면 본문을 봐야 합니다.
+GPT 모델은 추론 토큰을 `completion_tokens`에 넣어 알려 주지만 [Grok은 따로 알려 줍니다](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/grok/capabilities/reasoning).
+그런데 실험 09부터 13까지 토큰 수를 기록한 [실측 어댑터](../manual/foundry-live.md)는 어떤 모델이든
+`completion_tokens`에서 추론 토큰을 뺐습니다. Grok의 답에서는 뺀 값이 0보다 작아져 0으로 기록됐고, 답의 토큰
+수는 기록에 남지 않았습니다. 어댑터는 실험 13이 끝난 뒤에 고쳤지만 저장된 기록은 그대로 뒀습니다. 그래서 이
+기록에서 답이 비었는지 알아보려면 토큰 수 대신 본문을 봐야 합니다.
 
 토큰 수는 참고할 수 있지만, 비용은 다른 방식과 비교하거나 절감률을 계산하는 데 쓸 수 없습니다. 비용을 계산할 때
 쓴 요율표에 라우터의 입력 토큰 추가 요금이 없었기 때문입니다.
@@ -90,6 +92,38 @@ cost-router foundry live --recorded samples/responses/model-router-usage.sample.
 출력의 `model_counts`에 `gpt-5.4` 3건과 `grok-4-1-fast-reasoning` 2건이 나옵니다. 이 파일은 위 표와는 따로 실행해서
 저장한 기록이라 토큰 수가 다르고, 모델 이름에 날짜가 없습니다. 저장한 응답을 읽은 결과이므로
 `provenance=recorded`, `measured=false`로 표시됩니다. 비용을 비교에 쓸 수 없는 이유는 `router_cost_disclosure`에 나옵니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+이 샘플은 실험 09처럼 Microsoft Entra ID로 로그인해서 Model Router에 요청을 하나 보냅니다. 로그인과 요청은 아래
+두 함수가 맡고, `first_call.py`가 이 함수들을 불러 실행합니다. 대기 시간과 출력 한도, `max_retries=0`은 실험 09를
+마친 뒤에 정한 설정입니다. `max_retries=0`으로 두면 SDK가 요청을 자동으로 다시 보내지 않습니다.
+
+```python title="samples/foundry/foundry_client.py"
+--8<-- "samples/foundry/foundry_client.py:connect"
+
+
+--8<-- "samples/foundry/foundry_client.py:ask"
+```
+
+```bash
+python samples/foundry/first_call.py          # 연습용 서버로 무료 실행
+python samples/foundry/first_call.py --live   # 내 Azure 배포 호출 (요금 발생)
+```
+
+```text title="연습용 서버의 출력"
+Offline replies. Nothing is sent to Azure (measured=false).
+
+requested: model-router
+answered:  grok-4-1-fast-reasoning
+tokens:    {'input': 166, 'cached': 0, 'output': 52, 'reasoning': 640}
+```
+
+Grok이 답했다고 나오지만 내 컴퓨터에서 도는 연습용 서버가 만든 예시이고, 실험 09의 결과는 아닙니다. 내 프롬프트에
+어떤 모델이 답하는지 보려면 `--live`와 함께 `--prompt "..."`를 붙입니다. 전체 코드는
+[`foundry_client.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/foundry_client.py)와
+[`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py)에
+있고, `--live`로 실행하기 전에 준비할 것은 [Foundry API 샘플 코드](../manual/foundry-samples.md#live)에 정리했습니다.
 
 7월 20일에는 위의 다섯 요청과 별도로, 같은 과제를 [네 가지 방식으로 호출한 기록](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/foundry-arena-measured.json)도
 남겼습니다. [실험 10](10-measured-ledger.md)에서는 이 기록을 오프라인에서 한 건씩 검증했습니다.

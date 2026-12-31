@@ -29,6 +29,34 @@ Model Router는 요청마다 모델을 하나씩 골라 줍니다. 실험 12에�
 </div>
 </div>
 
+<div class="lab-example lab-code" markdown>
+<div markdown>
+
+<div class="lab-kicker">샘플 코드</div>
+
+## Foundry API로 호출하기
+
+요청의 `model`에는 모델 이름 대신 Model Router 배포의 이름을 적습니다. 그러면 라우터가 모델을 하나 골라
+요청을 넘기고, 답한 모델의 이름은 응답의 `model`에 나옵니다. 프롬프트 하나를 세 모델에 보내는 샘플과
+비용을 계산하는 샘플도 있습니다.
+
+[샘플 코드 모두 보기 :material-arrow-right:](manual/foundry-samples.md)
+
+</div>
+
+```python
+response = client.chat.completions.create(
+    model="model-router",  # 배포 이름
+    messages=[{"role": "user", "content": prompt}],
+    max_completion_tokens=8192,
+)
+
+print(response.model)  # grok-4-1-fast-reasoning
+print(response.usage)  # 비용 계산에 쓰는 토큰 수
+```
+
+</div>
+
 <div class="lab-example" markdown>
 <div markdown>
 

@@ -75,5 +75,55 @@ and a full comparison on even one task would go over that [limit](../manual/expe
     PY
     ```
 
+## Building it with the Foundry API {#foundry-api}
+
+This sample uses a task's value to decide whether to try the candidates in order or call them all at once. Its
+`threshold` is the same setting as `compare_min_value` above, and it defaults to 0.75, the value in experiment
+05. A task with a lower value goes to three GPT-5.4 deployments [one at a time](01-hero.md#foundry-api),
+cheapest first, until an answer passes. Any other task goes to all three
+[at the same time](05-ensemble-fanout.md#foundry-api).
+
+```python title="samples/foundry/choose_approach.py"
+--8<-- "samples/foundry/choose_approach.py:choose"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/choose_approach.py
+python samples/foundry/choose_approach.py --threshold 0.5
+
+# Makes up to 3 calls to your Azure deployments (billed)
+python samples/foundry/choose_approach.py --live
+```
+
+```text title="Threshold 0.75"
+value:     0.55 (medium)
+threshold: 0.75
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410  kept
+
+all 2 calls    $0.000493
+```
+
+```text title="Threshold 0.5"
+value:     0.55 (medium)
+threshold: 0.5
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410  kept
+gpt-5.4        passed  $0.016692
+
+all 3 calls    $0.017185
+```
+
+Both runs sent the same task, a medium one with a value of 0.55. With the threshold at 0.75 the sample
+stopped at the second deployment, and at 0.5 it called `gpt-5.4` too. It kept the answer from
+`gpt-5.4-mini` both times, so the lower threshold only added cost. The costs are examples, because the
+stand-in server on your machine makes up the token counts. You can read all of
+[`choose_approach.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/choose_approach.py)
+on GitHub, and [Foundry API sample code](../manual/foundry-samples.md) has the installation steps and the
+other samples.
+
 In the [next experiment](07-model-router.md) the router has to pick one model before it sees any check
 results.

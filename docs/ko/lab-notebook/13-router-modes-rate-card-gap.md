@@ -25,7 +25,8 @@
 Balanced는 72건을 모두 채점했지만 비용은 60건만 계산할 수 있었습니다. 나머지 **12건(16.7%)의
 비용을 모르기 때문에** Balanced의 절감률이나 통과한 과제당 비용은 내지 않았습니다. 네 경로를 합한
 $4.196595에도 이 12건은 빠져 있습니다. 예산은 $20.00이었습니다. 비용은 모두 사용량에 요율을 곱한
-값이고 Azure 청구서와 대조하지는 않았습니다.
+값이고 Azure 청구서와 대조하지는 않았습니다. Cost의 비용은
+[Grok이 쓴 답의 토큰 수가 기록에서 빠져 있어서](09-live-routing-proof.md#0) 실제보다 조금 낮습니다.
 
 ## Balanced에서 답한 모델 비교하기 {#balanced}
 
@@ -110,6 +111,72 @@ Grok 응답은 한 건도 없었습니다.
     - 한 테넌트의 한 리전에서 한 번 측정했습니다(`measured=true`, `evidence_tier=directional`).
       로컬에 저장한 호출 기록과 요율표로 `cost-router measure replay --run <run-directory>`를 실행하면
       원래 요약과 바이트까지 일치합니다. 답안 원문은 공개하지 않고 검증용 `output_sha256`만 남겼습니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+이 샘플은 응답을 얼마나 기다릴지 정하고, 실패한 요청 중 어떤 것을 다시 보낼지 고릅니다. 대기 시간은
+[실험 09 페이지의 코드](09-live-routing-proof.md#foundry-api)처럼 클라이언트를 만들 때 정합니다. 기본값은
+실험 13과 같은 180초이고 `--read-timeout`으로 바꿉니다. 요청 제한(HTTP 429)이나 서버 오류(5xx)를 받으면
+잠시 기다렸다가 다시 보냅니다. 시간이 초과된 요청은 Azure가 계속 처리해서 요금이 나올 수도 있으므로 다시
+보내지 않습니다. 실험에서도 이렇게 했습니다.
+
+```python title="samples/foundry/timeout_and_retry.py"
+--8<-- "samples/foundry/timeout_and_retry.py:retry"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/timeout_and_retry.py
+
+# 내 Azure 배포 호출 (요금 발생)
+python samples/foundry/timeout_and_retry.py --live --read-timeout 180
+```
+
+```text title="연습용 서버의 출력"
+Offline replies. Nothing is sent to Azure (measured=false).
+
+Making 1 call to offline-busy, with up to 4 retries.
+HTTP 429, sending it again in 0.5 s
+offline-busy answered in 0.2 s
+
+Making 1 call to offline-slow, with up to 4 retries.
+No answer within the read timeout. It may still be billed, so we don't resend it.
+```
+
+두 오류는 내 컴퓨터에서 도는 연습용 서버가 일부러 낸 것이고 실험 13의 기록은 아닙니다. 실험 13에서는
+HTTP 429가 한 건도 없었습니다.
+
+비용을 계산하는 샘플은 답한 모델이 요율표에 없으면 0 대신 `unknown`을 출력합니다. 아래 명령은 실험 13에
+쓴 8월 5일 요율표로 `gpt-5.6-terra`가 보낸 답 하나의 비용을 계산합니다. 실험 13에서는 라우터가 이 모델을
+골랐지만, 연습용 서버의 라우터는 고르지 않습니다. 그래서 `--direct`로 호출할 모델을 직접 지정했습니다.
+
+??? example "요율이 없으면 비용을 비워 두는 코드"
+    ```python title="samples/foundry/calculate_cost.py"
+    --8<-- "samples/foundry/calculate_cost.py:price"
+    ```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/calculate_cost.py --direct gpt-5.6-terra \
+  --card samples/pricing/foundry-ext-router.yaml
+
+# 내 Azure의 라우터 배포 호출 (요금 발생)
+python samples/foundry/calculate_cost.py --live
+```
+
+```text title="연습용 서버의 출력"
+Offline replies. Nothing is sent to Azure (measured=false).
+
+answered: gpt-5.6-terra
+tokens:   {'input': 166, 'cached': 0, 'output': 52, 'reasoning': 640}
+cost:     unknown, because the card is missing a rate for gpt-5.6-terra
+```
+
+토큰 수는 예시지만, 비용을 계산하지 못한 이유는 실험 13의 12건과 같습니다. `--card`를 빼면 `terra`의
+요율이 있는 8월 15일 요율표를 써서 비용이 나옵니다. 전체 코드는
+[`timeout_and_retry.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/timeout_and_retry.py)와
+[`calculate_cost.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/calculate_cost.py)에
+있고, 설치 방법은 [Foundry API 샘플 코드](../manual/foundry-samples.md)에서 볼 수 있습니다.
 
 실험 13을 마친 뒤에는 같은 프롬프트를 반복할 때 답한 모델과 캐시 기록이 달라지는지도 확인했습니다.
 새로 호출하지 않고 저장해 둔 기록을 다시 읽어 [프롬프트 캐시 분석](../manual/prompt-cache-observed.md)에 정리했습니다.

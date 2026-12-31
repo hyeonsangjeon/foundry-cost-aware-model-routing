@@ -213,3 +213,7 @@ GitHub Actions에서 Node 20 지원이 끝난다는 경고가 나와 버전을 �
 
 7월 일지는 여기까지입니다. 8월에는 파이썬 과제 24개로 Model Router의 세 모드와 직접 호출을 비교했고, 그
 과정은 [같은 과제 24개로 세 번 비교하기](story-arc.md)에 적었습니다.
+
+일지에 나온 방법대로 Entra ID로 로그인해서 Model Router를 호출하는 코드는
+[Foundry API 샘플 코드](../manual/foundry-samples.md)에 있습니다. 응답에 적힌 토큰 수로 비용을 계산하는 코드도
+같은 페이지에서 볼 수 있습니다.

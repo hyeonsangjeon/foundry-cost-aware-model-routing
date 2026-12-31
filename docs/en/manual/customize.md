@@ -94,3 +94,24 @@ cost-router benchmark run --config .foundry.local.yaml \
     ```
 
     The first command should end with `status: PASS`. It verifies the saved data and doesn't say whether the answers are right. A partial run can pass as well, so check whether yours is complete. `publish` masks your tenant's rates and writes a JSON file under `results/published/`. Review the file before you share it. Neither command calls Azure.
+
+## Building it with the Foundry API {#foundry-api}
+
+If you only want to see what a model does with one prompt, you can skip the run plan and pass the text to `first_call.py` with `--prompt`. It sends that text as a single `user` message and ignores your task file, so there's no system prompt and nothing checks the answer.
+
+```python title="samples/foundry/first_call.py"
+--8<-- "samples/foundry/first_call.py:call"
+```
+
+```bash
+python samples/foundry/first_call.py --prompt "2 + 2 = ?"          # free, on the stand-in server
+python samples/foundry/first_call.py --prompt "2 + 2 = ?" --live   # calls your Azure deployment (billed)
+```
+
+By default a small stand-in server on your own machine answers. It knows only the coding tasks in this repository and answers every other prompt with the sentence below, so you need `--live` for a real answer.
+
+```text
+This is an offline reply. Call Azure to ask a real model.
+```
+
+With `--live` the prompt goes to Azure right away, with no approval step, so keep secrets and private data out of it, as you would in the task file. The full file is [`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py), and [Foundry API sample code](foundry-samples.md) covers installation and the `.env` settings.

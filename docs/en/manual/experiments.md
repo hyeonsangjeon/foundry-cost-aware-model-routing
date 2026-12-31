@@ -87,3 +87,44 @@ Paths in the YAML can be absolute or relative to the repository root. They aren'
     If you write your own integration, call `from_env` on `router.foundry_router.FoundryModelRouter` and pass it a `client`. It reads the endpoint and deployment from `AZURE_AI_FOUNDRY_ENDPOINT` and `AZURE_AI_FOUNDRY_MODEL_ROUTER`. `AZURE_OPENAI_ENDPOINT` and `AZURE_MODEL_ROUTER_DEPLOYMENT` work as alternative names for those two. For key authentication, it also reads `AZURE_AI_FOUNDRY_API_KEY` or `AZURE_OPENAI_API_KEY`.
 
     A client that calls Azure can cost money. It replaces only the model choice, so the cost and pass rate in the result remain simulated (`measured=false`). To measure real usage, [prepare a run plan](run-plan.md).
+
+## Building it with the Foundry API {#foundry-api}
+
+The sample `choose_approach.py` follows the same rule. It compares the task's value with a threshold, then calls the candidates one at a time or all at once. Instead of reading saved check results, it runs the code in each reply against the task's tests. `--threshold` is the number you would put in `budget.compare_min_value`. `--candidates` takes the place of the `policy` file and lists deployments of real models, cheapest first.
+
+```python title="samples/foundry/choose_approach.py"
+--8<-- "samples/foundry/choose_approach.py:choose"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/choose_approach.py --threshold 1.1   # one at a time
+python samples/foundry/choose_approach.py --threshold 0     # all at once
+
+# Calls your Azure deployments (billed)
+python samples/foundry/choose_approach.py --threshold 1.1 \
+  --candidates gpt-5.4-mini,gpt-5.4 --live
+```
+
+```text title="--threshold 1.1"
+value:     0.55 (medium)
+threshold: 1.1
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410  kept
+
+all 2 calls    $0.000493
+```
+
+```text title="--threshold 0"
+value:     0.55 (medium)
+threshold: 0.0
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410  kept
+gpt-5.4        passed  $0.016692
+
+all 3 calls    $0.017185
+```
+
+The default task, `braid-channels`, has a value of `0.55`. With a threshold of `1.1` the sample tries the candidates in order and stops at the second, which passes. With `0` it calls all three and keeps the cheapest answer that passes. The answers and token counts come from a stand-in server on your own machine, so these aren't real costs. The setup steps and the other samples are in [Foundry API sample code](foundry-samples.md), and you can read all of [`choose_approach.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/choose_approach.py) on GitHub.

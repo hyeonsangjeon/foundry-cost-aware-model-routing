@@ -45,27 +45,11 @@ JSON으로 요약하고, `parse_duration`을 수정하는 세 과제를 `model-r
 
 비교할 대상은 `arms`에 적습니다. 항목 하나가 비교 전략 하나이고, 모든 항목에 같은 과제를 보냅니다.
 [모델별 역할 정하기](fleet.md)에서 고른 모델은 이 목록으로 복사되지 않으므로 여기에 직접 적어야 합니다. 다음은
-[실험 12](../lab-notebook/12-router-modes-measured.md)처럼 Cost 모드와 직접 호출을 비교할 때 쓰는 두
-항목입니다. 배포 이름과 버전은 예시이므로 직접 확인한 값으로 바꿔야 합니다.
+[실험 12](../lab-notebook/12-router-modes-measured.md)처럼 Model Router의 세 모드와 직접 호출을 비교할 때 쓰는
+네 항목입니다. 배포 이름과 버전은 예시이므로 직접 확인한 값으로 바꿔야 합니다.
 
-```yaml
-arms:
-  - id: router-cost
-    kind: model_router
-    provider: openai
-    requested_model: model-router-cost
-    deployment: model-router-cost
-    expected:
-      format: OpenAI
-      name: model-router
-      version: "2025-11-18"
-      routing_mode: Cost
-  - id: direct-premium
-    kind: direct
-    provider: openai
-    requested_model: gpt-5.6-sol
-    deployment: gpt-5.6-sol
-    expected: {format: OpenAI, name: gpt-5.6-sol, version: "2026-07-09"}
+```yaml title="samples/foundry/four_routes.example.yaml"
+--8<-- "samples/foundry/four_routes.example.yaml:arms"
 ```
 
 | 확인할 내용 | 볼 곳 |
@@ -153,3 +137,69 @@ CLI는 계획한 건(`cell`)을 새로 시작할 때마다 그때까지 계산�
 실행이 끝나면 `results/local/run/<run-id>` 또는 `results/local/smoke/<run-id>` 아래에 있는
 `manifest.json`의 해시가 승인한 값과 같은지 확인합니다. 응답 원문은 비공개로 보관하고, 합계는
 [저장한 기록을 재생해 검증](ledger.md)한 다음에 씁니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+위에 나온 `arms`는 샘플 파일 `four_routes.example.yaml`의 일부입니다. 이 파일에는 과제 24개를 네 경로로 세
+번씩 보내는 계획이 들어 있고, 반복 횟수와 출력 한도, 예산, 제한 시간은 [실험 13](../lab-notebook/13-router-modes-rate-card-gap.md)과
+같습니다. 파일을 고치지 않아도 계획을 출력해 볼 수 있습니다.
+
+```bash
+# 로컬 파일만 읽고 Azure에는 접속하지 않음
+cost-router benchmark plan --config samples/foundry/four_routes.example.yaml
+```
+
+```text
+    planned cells   : 288
+    worst-case reservation : $20.00 (rate-derived reservation bounded by budget_usd)
+```
+
+둘째 줄의 $20.00는 파일에 적힌 예산입니다. 실행을 승인하면 이 금액이 지출 한도가 됩니다. 이 계획을 내 측정에
+쓰려면 `config init`을 실행하는 대신 이 파일을 저장소 최상위 폴더에 `.foundry.local.yaml`로 복사하고,
+`workload`와 `rate_card` 경로 앞의 `../../`를 지웁니다. 나머지 값은 위에서 설명한 대로 채웁니다.
+
+??? example "`benchmark` 아래에 적은 반복 횟수, 출력 한도, 예산, 제한 시간"
+
+    ```yaml title="samples/foundry/four_routes.example.yaml"
+    --8<-- "samples/foundry/four_routes.example.yaml:limits"
+    ```
+
+직접 만든 프로그램에서 모델을 호출한다면 예산도 그 코드에서 지켜야 합니다. `cost-router benchmark run`은 새
+호출을 시작하기 전에 그때까지 계산한 비용의 합계를 예산과 비교합니다. 다음 호출에 얼마가 들지는 따지지 않으므로
+마지막 호출이 예산을 넘길 수 있습니다. 아래 샘플은 요청 하나에 들 수 있는 최대 비용을 먼저 떼어 두고, 남은
+예산이 모자라면 요청을 보내지 않습니다. 두 방법 모두 Azure 청구액까지 제한하지는 못합니다.
+
+```python title="samples/foundry/budget_limit.py"
+--8<-- "samples/foundry/budget_limit.py:budget"
+```
+
+??? example "요청 하나에 들 수 있는 최대 비용 계산하기"
+
+    ```python title="samples/foundry/budget_limit.py"
+    --8<-- "samples/foundry/budget_limit.py:reserve"
+    ```
+
+```bash
+python samples/foundry/budget_limit.py --budget 0.40          # 연습용 서버로 무료 실행
+python samples/foundry/budget_limit.py --budget 0.40 --live   # 내 Azure 배포 호출 (요금 발생)
+```
+
+```text
+Making up to 6 calls to model-router with a budget of $0.40.
+
+span-gaps       reserved $0.3757, cost $0.0004, $0.3996 left
+shard-key       reserved $0.3753, cost $0.0004, $0.3992 left
+clamp-reading   reserved $0.3759, cost $0.0174, $0.3818 left
+trim-silence    reserved $0.3755, cost $0.0165, $0.3653 left
+running-parity  not sent, because it could cost $0.3761
+
+calculated cost  $0.0347
+```
+
+앞의 네 요청에는 $0.0347만 썼습니다. 그런데 다섯 번째 요청에는 최대 $0.3761까지 들 수 있고 남은 예산은
+$0.3653뿐이어서, 샘플은 이 요청을 보내지 않고 멈췄습니다. 최대 비용은 요율표에서 가장 비싼 모델이 출력 한도를 다
+쓴다고 보고 계산합니다. 여기 나온 비용은 내 컴퓨터에서 도는 연습용 서버가 지어낸 토큰 수로 계산한 예시입니다.
+
+전체 파일은 [`four_routes.example.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/four_routes.example.yaml)과
+[`budget_limit.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/budget_limit.py)에서
+볼 수 있고, 배포를 만드는 스크립트와 다른 샘플은 [Foundry API 샘플 코드](foundry-samples.md)에 있습니다.

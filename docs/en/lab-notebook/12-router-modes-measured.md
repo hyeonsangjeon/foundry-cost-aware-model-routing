@@ -52,7 +52,9 @@ from experiment 11, and timeouts stay in the denominator in both columns.
 
 On these 24 tasks the Cost route came to $0.064867. Calling `gpt-5.6-sol` directly came to
 $1.340535, so Cost was 95.2% cheaper. Both figures are recorded usage from one tenant multiplied by
-the rates we fixed before the run, and we haven't checked them against an Azure invoice.
+the rates we fixed before the run, and we haven't checked them against an Azure invoice. The cost of
+Grok's replies is slightly too low, because
+[the tokens in its answers are missing from our records](09-live-routing-proof.md#zero-output-tokens-and-a-missing-router-charge).
 
 Each of the three router modes passed 23 of the 24 tasks (95.8%), and the direct calls passed all
 24. The gap of 4.17 percentage points is within the 10-point limit we had set, and every route
@@ -77,6 +79,9 @@ request to Azure.
       `gpt-5.5` and `gpt-5.6-sol` have a higher rate for long context, and the reply doesn't say which
       rate applied, so the card uses the higher one. That can overstate what a short prompt costs. The
       four routes together came to $3.269553 against a $20.00 budget.
+    - We can't tell how many of Grok's answer tokens are missing. If its answers were about as long as
+      those from `gpt-5.6-sol`, Cost and Balanced would each cost about $0.004 more. That would put Cost
+      at about $0.069, which is 94.8% below the direct calls instead of 95.2%.
     - From lowest to highest, the costs were `router-cost` ($0.064867), `router-balanced` ($0.305492),
       `direct-premium` ($1.340535) and `router-quality` ($1.558659). That matches our prediction, which
       we had revised after experiment 11. Per passed task, in the same order, they were $0.00282,
@@ -128,4 +133,52 @@ After the run we wrote a [timeout proposal](https://github.com/hyeonsangjeon/fou
 It suggested doubling the read limit rather than lowering the output limit again, which would have
 brought back the empty answers from experiment 11. It also proposed raising the overall limit in the
 settings from 120 to 240 seconds, although that value is only recorded and never stops a call.
-[Experiment 13](13-router-modes-rate-card-gap.md) ran with both values under a new plan.
+
+## Building it with the Foundry API {#foundry-api}
+
+This sample makes the same comparison as experiment 12 on as many of the 24 tasks as you choose. For
+each task it calls the four deployments below in turn and runs the task's tests on the code each one
+returns. At the end it prints a table of passes and costs.
+
+```python title="samples/foundry/compare_routes.py"
+--8<-- "samples/foundry/compare_routes.py:routes"
+```
+
+??? example "The code that sends the requests and grades the replies"
+    ```python title="samples/foundry/compare_routes.py"
+    --8<-- "samples/foundry/compare_routes.py:loop"
+    ```
+
+```bash
+# Free, on the stand-in server (two tasks, three times each)
+python samples/foundry/compare_routes.py --tasks 2 --repeats 3
+
+# Makes 24 calls to your Azure deployments (billed)
+python samples/foundry/compare_routes.py --tasks 2 --repeats 3 --live
+```
+
+```text title="Output from the stand-in server"
+route            tasks passed  graded  cost       models that answered
+router-cost      2/2           6/6     $0.002396  grok-4-1-fast-reasoning 6
+router-balanced  2/2           6/6     $0.002396  grok-4-1-fast-reasoning 6
+router-quality   2/2           6/6     $0.118838  gpt-5-2025-08-07 3, gpt-5.5-2026-04-24 3
+direct-premium   2/2           6/6     $0.195720  gpt-5.6-sol 6
+
+The answers and token counts come from the offline stand-in, not from Azure.
+```
+
+This table isn't a result from experiment 12. The stand-in server on your own machine uses the names of
+the models that answered in that run, but its answers and token counts are made up, so these costs and
+passes say nothing about the routes.
+
+With `--tasks 24 --repeats 3` the sample makes 288 attempts, as many as experiment 12, but waits up to
+180 seconds for each reply instead of 90. It has no budget and doesn't save the calls. If you want to pay
+for a full comparison, copy
+[`four_routes.example.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/four_routes.example.yaml)
+instead. It's a [run plan](../manual/run-plan.md) with the same four routes and a budget, and you approve
+it before the first paid call. The rest of this sample is in
+[`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py),
+and the other samples are in [Foundry API sample code](../manual/foundry-samples.md).
+
+[Experiment 13](13-router-modes-rate-card-gap.md) ran with the longer time limits from the timeout
+proposal, under a new plan.

@@ -34,7 +34,7 @@ To see more decisions, run `cost-router replay`, which prints five of them, or [
 
 ## Command reference
 
-`cost-router --help` lists the commands, and adding `--help` to a command shows its options. All the examples below run without paid calls.
+`cost-router --help` lists the commands, and adding `--help` to a command shows its options. All the examples in this section run without paid calls.
 
 | Command | What it does |
 | --- | --- |
@@ -99,3 +99,19 @@ To see more decisions, run `cost-router replay`, which prints five of them, or [
     ```
 
     `select` writes `.foundry-fleet.local.yaml`. Other commands read that file only when you point to it with `--fleet` or `FOUNDRY_FLEET_PATH`. The second command is only a preview and exits with code `2`, which is expected. Adding `--live` to `foundry live` or `foundry arena` calls Azure and can cost money. For a new comparison on Azure, [preview and approve a run plan](run-plan.md) instead.
+
+## Building it with the Foundry API {#foundry-api}
+
+If you want your own code to do what a CLI command does, start from the sample in the same row. The file names link to the full code on GitHub.
+
+| CLI command | Sample | What the sample does |
+| --- | --- | --- |
+| `cost-router route-once` | [`choose_approach.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/choose_approach.py) | Uses the task's difficulty to decide whether to try the candidates in order (`ordered`) or call them all (`compare`). |
+| `cost-router compare`, `cost-router foundry arena` | [`compare_approaches.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_approaches.py) | Runs one task through five approaches and compares their cost and wait time. The five include every approach from both commands. |
+| `cost-router foundry live` | [`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py) | Sends one request to Model Router and prints which model answered and the token counts. |
+| `cost-router doctor --check-identity` | [`check_access.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/check_access.py) | Checks that you can sign in and reach your Foundry resource, without sending a prompt. With `--resource-id`, it also lists the routing mode of each deployment. |
+| `cost-router benchmark plan`, `cost-router benchmark run` | [`four_routes.example.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/four_routes.example.yaml), [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py) | The YAML file is an example run plan to pass to `--config`. It compares Model Router's three modes with direct calls. The Python sample sends tasks through the same four routes, but it has no budget and saves nothing. |
+| `cost-router ledger measured-replay` | [`record_calls.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/record_calls.py) | Saves each call to a file, then checks the file by recalculating the hashes and costs. |
+| `cost-router proxy` | [`local_then_foundry.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/local_then_foundry.yaml) | A file for `--preset` that makes the proxy try a local model first. Once the resource address and API key are set as environment variables, requests that the local model can't answer go to a Foundry deployment and are billed. Unlike the Python samples, the proxy does this without `--live`. |
+
+Without `--live`, the Python samples talk to a stand-in server on your own machine and cost nothing. [Foundry API sample code](foundry-samples.md) has the install steps and the rest of the samples.

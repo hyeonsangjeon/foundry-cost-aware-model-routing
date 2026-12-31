@@ -93,3 +93,35 @@
 
 이 사이트의 숫자를 인용할 때는 실험 번호, 비교 기준, 분모를 함께 적어야 합니다. 자세한 내용은
 [결과를 읽는 기준](../honesty.md)에 있습니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+이 사이트에서 자주 쓰는 용어가 샘플 코드의 어디에 나오는지 정리했습니다.
+
+| 용어 | 코드에 나오는 곳 | 파일 |
+| --- | --- | --- |
+| 경로(비교 전략) | `ROUTES`에 경로 이름과 호출할 배포를 짝지어 적습니다. | [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py) |
+| 배포 | 요청의 `model=deployment` | [`foundry_client.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/foundry_client.py) |
+| 답한 모델(백엔드) | 응답의 `response.model` | [`foundry_client.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/foundry_client.py) |
+| 출력 한도 | 요청의 `max_completion_tokens`. GPT 모델에서는 추론에 쓴 토큰도 이 한도에 들어갑니다. | [`foundry_client.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/foundry_client.py) |
+| 캐시 토큰, 추론 토큰 | `reply.tokens`의 `cached`와 `reasoning`. 캐시 토큰 수는 `input`에도 들어 있고, 추론 토큰 수는 `output`에서 빠져 있습니다. | [`foundry_client.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/foundry_client.py) |
+| 통과율 | `tasks_passed()`는 반복한 횟수의 절반을 넘게 통과한 과제를 셉니다. | [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py) |
+| 채점 커버리지 | `passed`가 `None`이 아닌 결과를 셉니다. 답이 비었거나 요청이 실패하면 `None`으로 남습니다. | [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py) |
+| 복합 요율 | `include_router_markup=router`. 라우터를 거친 호출에만 라우터의 입력 토큰 요금을 더합니다. | [`calculate_cost.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/calculate_cost.py) |
+| 요율이 없는 호출 | `cost_of()`가 `None`을 돌려줍니다. 비용을 비교하는 샘플은 이런 호출이 있으면 합계를 내지 않습니다. | [`calculate_cost.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/calculate_cost.py) |
+
+배포와 답한 모델, 출력 한도는 요청을 보내는 `ask()` 함수에 모두 나옵니다.
+
+```python title="samples/foundry/foundry_client.py"
+--8<-- "samples/foundry/foundry_client.py:ask"
+```
+
+아래 명령은 과제 하나를 네 경로로 보내고, 경로마다 통과한 과제와 채점한 답, 비용, 답한 모델을 표로 보여 줍니다.
+`--live`를 붙이지 않으면 내 컴퓨터에서 도는 연습용 서버가 Azure 대신 답합니다.
+
+```bash
+python samples/foundry/compare_routes.py          # 연습용 서버로 무료 실행
+python samples/foundry/compare_routes.py --live   # 내 Azure 배포를 4번 호출 (요금 발생)
+```
+
+설치 방법과 나머지 샘플은 [Foundry API 샘플 코드](foundry-samples.md)에 있습니다.

@@ -905,6 +905,15 @@ def test_cockpit_run_refuses_when_not_credentialed(
     assert "credential" in payload["reason"].lower()
 
 
+def test_cockpit_has_no_budget_field_because_the_plan_sets_the_limit(
+    service: RouterService,
+) -> None:
+    html = service.dispatch("GET", "/").payload
+    run = re.search(r"async function runCockpit\(\) \{.*?\n\}", html, re.S).group(0)
+    assert "ckBudget" not in html
+    assert "plan_hash" in run and "budget_usd" not in run
+
+
 def test_cockpit_run_lists_every_gate(cockpit: RouterService) -> None:
     _status, payload = _post(cockpit, _authed("/cockpit/run"), {"approve": False})
     assert set(payload["gates"]) == {"approved", "credentialed", "budget_set"}

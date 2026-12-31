@@ -52,4 +52,44 @@ cost-router policy regression --candidate experiments/policies/cost-cut.yaml --s
 같은 검사 결과를 썼다는 표시입니다. `coverage`는 [과제 통과율](../manual/glossary.md)이고, 후보를 줄인
 정책은 `coverage: 67.0%`, 기본 정책은 100%로 나옵니다.
 
+## Foundry API로 구현하기 {#foundry-api}
+
+실험 01 페이지의 [`try_in_order.py`](01-hero.md#foundry-api)는 `--candidates`에 적은 후보만 호출합니다. 이
+목록에서 비싼 모델을 빼면 실험 03을 과제 하나로 따라 해 볼 수 있습니다. 어려운 과제 `toll-schedule`을 내
+컴퓨터에서 도는 연습용 서버로 실행해 보면, 저렴한 모델 두 개만 적었을 때는 통과하는 답이 없습니다. `gpt-5.4`까지
+적으면 비용은 더 들지만 세 번째 답이 통과합니다. 이 과제는 실험 11부터 13까지 쓴 것이고 후보도 실제 모델이라, 위
+표의 과제나 예제용 모델과는 관계가 없습니다.
+
+```bash
+# 연습용 서버로 무료 실행 (후보 두 개)
+python samples/foundry/try_in_order.py --task toll-schedule \
+  --candidates gpt-5.4-nano,gpt-5.4-mini
+
+# 연습용 서버로 무료 실행 (기본 후보 세 개)
+python samples/foundry/try_in_order.py --task toll-schedule
+
+# 내 Azure 배포 호출 (요금 발생)
+python samples/foundry/try_in_order.py --task toll-schedule --live
+```
+
+```text title="후보 두 개"
+gpt-5.4-nano   failed  $0.000216
+gpt-5.4-mini   failed  $0.000785
+
+all attempts   $0.001001
+```
+
+```text title="후보 세 개"
+gpt-5.4-nano   failed  $0.000216
+gpt-5.4-mini   failed  $0.000785
+gpt-5.4        passed  $0.018442
+
+all attempts   $0.019444
+```
+
+연습용 서버는 어려운 과제에서 작은 모델 두 개가 늘 틀린 답을 하도록 만들어 뒀습니다. 토큰 수도 예시라서 이
+출력으로 모델의 성능이나 비용을 판단할 수는 없습니다. 전체 코드는
+[`try_in_order.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/try_in_order.py)이고,
+모델을 고르는 다른 방식은 [Foundry API 샘플 코드](../manual/foundry-samples.md)에 모아 뒀습니다.
+
 [다음 실험에서는 비싼 후보를 그대로 두고, 과제마다 가장 비싼 후보만 통과하게 했습니다.](04-no-free-lunch.md)

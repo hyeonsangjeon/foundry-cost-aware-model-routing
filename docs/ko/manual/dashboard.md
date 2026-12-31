@@ -23,6 +23,8 @@
 
 Cost는 과제 24개 중 23개를 통과했습니다. 과제마다 세 번씩 모두 72번 시도해서 68건을 채점했습니다. 나머지 4건은 시간이 초과돼 답이 오지 않았기 때문에 표의 건수에 넣지 않았습니다. 네 경로의 비용과 통과율은 [과제 24개를 네 경로로 보낸 결과](routing-measured-results.md)에 있습니다. 모두 실험 12에서 한 번 측정한 값입니다. 비용은 기록된 토큰 수에 고정 요율을 곱해 계산했고 Azure 청구서와 대조하지는 않았습니다.
 
+이 화면에는 저장된 결과만 나옵니다. 같은 네 경로로 요청을 보내는 코드는 샘플 [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py)에 있고, 실행 방법은 [Foundry API 샘플 코드](foundry-samples.md)에 정리했습니다.
+
 ## 내 컴퓨터에서 대시보드 띄우기
 
 [CLI를 설치](install.md)했다면 저장소 최상위 폴더에서 오프라인 서버를 띄울 수 있습니다.

@@ -103,5 +103,46 @@ $0.000758로, 원장에 적힌 값과 같습니다.
     [오프라인 실험용 원장](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/src/router/ledger/record.py)은
     따로 관리합니다(`measured=false`).
 
+## Foundry API로 구현하기 {#foundry-api}
+
+이 샘플은 모델을 호출할 때마다 파일에 한 행씩 저장합니다. 파일을 검증할 때는 위의 원장처럼 해시와 비용을 다시
+계산해 기록과 맞는지 봅니다. 원장에는 한 행에 과제 하나의 호출 여섯 건과 요율이 함께 들어 있습니다. 샘플은 한 행에
+호출 한 건만 적고 요율은 적지 않아서, 검증할 때 [8월 15일 요율표](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/foundry-ext-router-2026-08-15.yaml)를
+따로 읽습니다. 샘플이 계산한 비용에는 원장에서 빠진 라우터 추가 요금과
+[Grok이 쓴 답의 토큰](09-live-routing-proof.md#0) 비용도 들어갑니다.
+
+```python title="samples/foundry/record_calls.py"
+--8<-- "samples/foundry/record_calls.py:verify"
+```
+
+```bash
+# 연습용 서버로 무료 실행 (파일은 남지 않음)
+python samples/foundry/record_calls.py
+
+# 내 Azure 배포를 3번 호출하고 파일에 저장 (요금 발생)
+python samples/foundry/record_calls.py --live --out results/local/calls.jsonl
+```
+
+```text title="연습용 서버의 출력"
+Offline replies. Nothing is sent to Azure (measured=false).
+
+Making 3 calls to model-router.
+3 rows checked. Every hash, link and cost fits.
+last hash: d3dd2ed2ef4a...
+
+The same rows, with the cost in row 2 changed from 0.01737658 to 0.000001:
+row 2: the contents don't match record_hash
+row 2: cost_usd should be 0.01737658
+```
+
+출력의 뒷부분은 샘플이 둘째 행의 비용만 바꾼 사본을 만들어 다시 검증한 결과입니다. 해시와 비용이 둘 다 맞지 않는다고
+나옵니다. 이 세 행은 내 컴퓨터에서 도는 연습용 서버로 만든 예시라서 위에서 검증한 7월 20일 기록과는 관계가 없습니다.
+토큰 수를 지어냈기 때문에 비용도 실제 값이 아닙니다. 행마다 저장한 시각이 들어가므로 `last hash`는 실행할 때마다
+달라집니다.
+
+행을 저장하는 코드와 저장해 둔 파일을 검증하는 명령은 [라우팅 기록 검증하기](../manual/ledger.md#foundry-api)에
+있습니다. 전체 코드는 [`record_calls.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/record_calls.py)에서,
+설치 방법은 [Foundry API 샘플 코드](../manual/foundry-samples.md)에서 볼 수 있습니다.
+
 [실험 11](11-router-modes-void.md)부터는 모델 요금과 라우터 추가 요금이 모두 들어 있는 요율표를 쓰고, 답으로 받은
 코드를 실행해 채점했습니다.
