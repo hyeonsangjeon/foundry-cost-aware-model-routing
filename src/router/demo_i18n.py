@@ -1457,7 +1457,7 @@ DYNAMIC = {
         'aVerdictRatio': ' 가장 비싼 후보만 쓰면 비용이 <b>{ratio}배</b>가 됩니다.',
         'aVerdictEqual': ' 여기서는 가장 비싼 후보까지 가서야 통과해 줄어든 비용이 없습니다.',
         'aVerdictEnsemble': ' 모든 후보를 동시에 호출하면 <b>{usd}</b>가 듭니다.',
-        'aVerdictLatency': ' 대신 순서대로 시도하면 가장 비싼 후보만 호출할 때보다 오래 걸립니다.',
+        'aVerdictLatency': ' 순서대로 시도하면 가장 비싼 후보만 호출할 때보다 시간이 더 걸립니다.',
         'aVerdictNone': '후보를 모두 시도했지만 검사를 통과한 모델이 없습니다.',
         'eUnavailable': '실험 결과를 불러오지 못했습니다.',
         'hUnavailable': '실험 이력을 불러오지 못했습니다.',
