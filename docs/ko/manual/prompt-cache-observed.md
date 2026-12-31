@@ -250,3 +250,45 @@ python -m pytest -q tests/test_build_prompt_cache_charts.py
 
 변경 사항이 없는 저장소에서 `python scripts/build_prompt_cache_charts.py --charts-only`를 실행하면 공개
 데이터로 두 언어의 SVG 파일 네 개를 다시 만들고 수치를 출력합니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+4절에서 말한 대로 캐시 토큰 수가 없을 때와 0일 때를 나눠 적는 샘플입니다. 과제 하나를 배포마다 세 번씩
+보내고, 응답에 캐시 토큰 수가 없으면 0으로 채우지 않고 `None`으로 둡니다.
+
+```python title="samples/foundry/cache_tokens.py"
+--8<-- "samples/foundry/cache_tokens.py:cache"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/cache_tokens.py
+
+# 내 Azure 배포를 6번 호출 (요금 발생)
+python samples/foundry/cache_tokens.py --live
+```
+
+```text title="연습용 서버의 출력"
+model-router-cost
+  1  grok-4-1-fast-reasoning  input 166  cached 0
+  2  grok-4-1-fast-reasoning  input 166  cached 166
+  3  grok-4-1-fast-reasoning  input 166  cached 166
+gpt-5.4
+  1  gpt-5.4  input 166  cached not reported
+  2  gpt-5.4  input 166  cached not reported
+  3  gpt-5.4  input 166  cached not reported
+
+These token counts are made up by the offline stand-in. Azure didn't report them.
+```
+
+`cached 0`은 응답에 0이라고 적혀 있다는 뜻이고, `not reported`는 응답에 캐시 토큰 수가 없다는 뜻입니다.
+내 컴퓨터에서 도는 연습용 서버는 두 경우를 모두 보여 주려고 `gpt-5.4`의 응답에서 이 항목을 일부러 뺍니다.
+토큰 수도 지어낸 값이라, Azure에서 Grok이나 `gpt-5.4`가 어떻게 답하는지는 이 출력으로 알 수 없습니다.
+
+Azure OpenAI 모델은 [1,024토큰 이상인 프롬프트만 캐시](https://learn.microsoft.com/azure/foundry/openai/how-to/prompt-caching)합니다.
+과제 24개의 입력은 143~359토큰이라 GPT 배포에 보낼 때는 캐시된 토큰을 기대하기 어렵습니다. 그렇다고 저장한
+기록에 적힌 0의 뜻을 알 수 있는 것은 아닙니다. 2절에서 말한 대로, API가 0을 보냈는지 수집기가 빈 값을 0으로
+채웠는지는 기록에 남아 있지 않습니다.
+
+전체 코드는 [`cache_tokens.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/cache_tokens.py)에서
+볼 수 있고, 실행하기 전에 준비할 것은 [Foundry API 샘플 코드](foundry-samples.md)에 정리했습니다.

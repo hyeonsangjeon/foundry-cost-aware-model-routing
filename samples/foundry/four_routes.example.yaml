@@ -1,0 +1,88 @@
+# A run plan for a comparison like experiments 12 and 13, where four routes each answered
+# 24 coding tasks three times.
+#
+#   cost-router benchmark plan --config samples/foundry/four_routes.example.yaml
+#
+# That command reads local files and sends nothing. For a paid run, copy this file to
+# .foundry.local.yaml in the repository root and delete "../../" from the two paths below,
+# because paths are relative to the file they're in. Then fill in the endpoint, commit your
+# own preregistration and set template to false.
+
+schema_version: 1
+template: true
+run_mode: benchmark
+
+foundry:
+  auth: entra
+  endpoint_kind: azure_openai
+  azure_openai_endpoint: https://<resource>.openai.azure.com/
+  api_version: "2024-10-21"
+  deployment_evidence:
+    # The Azure resource ID. `cost-router doctor --check-identity` needs it to read the
+    # routing modes. Keep it private.
+    management_resource_id: null
+
+# create_deployments.sh makes these deployments. `expected` changes nothing in Azure.
+# It tells the doctor what it should find there.
+# --8<-- [start:arms]
+arms:
+  - id: router-cost
+    kind: model_router
+    requested_model: model-router-cost
+    deployment: model-router-cost
+    expected: {format: OpenAI, name: model-router, version: "2025-11-18", routing_mode: Cost}
+  - id: router-balanced
+    kind: model_router
+    requested_model: model-router
+    deployment: model-router
+    expected: {format: OpenAI, name: model-router, version: "2025-11-18", routing_mode: Balanced}
+  - id: router-quality
+    kind: model_router
+    requested_model: model-router-quality
+    deployment: model-router-quality
+    expected: {format: OpenAI, name: model-router, version: "2025-11-18", routing_mode: Quality}
+  - id: direct-premium
+    kind: direct
+    requested_model: gpt-5.6-sol
+    deployment: gpt-5.6-sol
+    expected: {format: OpenAI, name: gpt-5.6-sol, version: "2026-07-09"}
+# --8<-- [end:arms]
+
+benchmark:
+  workload: ../../benchmarks/original-coding/tasks.jsonl
+  rate_card: ../../samples/pricing/foundry-ext-router-2026-08-15.yaml
+  grader: {kind: exec-signals, version: 1}
+
+  # --8<-- [start:limits]
+  repetitions: 3  # 24 tasks x 4 arms x 3 repeats = 288 planned results
+  max_output_tokens: 8192  # at 2048, 20 answers in experiment 11 came back without code
+  budget_usd: 20.00  # the run stops once its priced calls add up to this
+  retry:
+    max_retries: 4  # after HTTP 429 or 5xx, never after a timeout
+    connect_timeout_seconds: 10
+    read_timeout_seconds: 180  # 90 cut off 11 answers in experiment 12
+    write_timeout_seconds: 30
+    pool_timeout_seconds: 10
+    overall_timeout_seconds: 240  # saved with the plan, but nothing enforces it
+  # --8<-- [end:limits]
+
+  # A paid run needs the {path, blob, commit} of a preregistration you committed first.
+  preregistration: null
+
+  # The two blocks below come from benchmarks/original-coding/prereg-03d3-router-modes.md.
+  # You apply them when you read the results. The runner saves `estimand` with the plan and
+  # ignores `quality_gate`, so put your limits in your preregistration as well.
+  estimand:
+    analysis_unit: task
+    repeat_aggregation: majority_pass_of_n
+    denominator_policy: all_planned_cells_including_missing_and_ungraded
+    missing_cell_policy: count_against_grading_coverage_never_dropped
+    failure_policy: count_as_zero
+    cost_per_pass_formula: total_known_cost_usd / passed_tasks
+    paired_statistic: task_level_paired_delta_vs_direct_premium
+    primary_comparison: task_level
+  quality_gate:
+    min_pass_rate: 0.60
+    max_pass_rate_drop_vs_premium: 10
+    unit: percentage_points
+    evaluate: [per_required_router_arm, aggregate]

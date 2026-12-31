@@ -39,6 +39,10 @@ Azure AI Foundry의 Model Router는 요청마다 답할 모델을 골라 줍니�
 비용으로 `1 − 경로 비용 / 기준 비용`을 계산합니다. 절감률을 적을 때는
 [통과율과 채점 커버리지](manual/glossary.md)도 함께 적습니다.
 
+실험 12와 13에서 Cost의 답은 모두 Grok이 썼는데, [답에 쓴 토큰이 기록에서 빠졌습니다](lab-notebook/09-live-routing-proof.md#0).
+그래서 실제 절감률은 표에 나온 값보다 조금 낮습니다. 빠진 토큰을 어림해서 넣으면 실험 12의 95.2%는 94.8% 정도가
+됩니다.
+
 ## 요율이 없는 응답과 비용 합계
 
 실험 11에서는 Quality로 보낸 시도 중 79.2%만 채점할 수 있어서, 실행 전에 정한 채점 커버리지 기준인 90%에
@@ -57,6 +61,44 @@ Azure AI Foundry의 Model Router는 요청마다 답할 모델을 골라 줍니�
 - 실험 11부터 13까지는 `composite-rate-card-v2` 방식으로 계산했습니다. 답한 모델의 사용료를 구하고, 라우터를
   거친 요청에는 라우터 입력 요금을 더합니다. 합계에는 요율이 있는 시도만 들어갑니다.
   [라우팅 기록 검증](manual/ledger.md)에서는 저장한 사용량과 요율로 비용을 다시 계산해 기록과 같은지만 봅니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+실험 11–13과 같은 방법으로 응답 하나의 비용을 계산하는 코드입니다. 토큰 수는 응답에 적힌 값을 쓰고,
+요율은 답한 모델의 이름으로 요율표에서 찾습니다. 필요한 요율이 없으면 0 대신 `None`을 돌려줍니다.
+
+```python title="samples/foundry/calculate_cost.py"
+--8<-- "samples/foundry/calculate_cost.py:price"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/calculate_cost.py
+python samples/foundry/calculate_cost.py --direct gpt-5.6-terra \
+  --card samples/pricing/foundry-ext-router.yaml
+
+# 내 Azure 배포 호출 (요금 발생)
+python samples/foundry/calculate_cost.py --live
+```
+
+```text title="연습용 서버의 출력"
+answered: grok-4-1-fast-reasoning
+tokens:   {'input': 166, 'cached': 0, 'output': 52, 'reasoning': 640}
+router:   $0.000023
+model:    $0.000379
+total:    $0.000402
+
+answered: gpt-5.6-terra
+tokens:   {'input': 166, 'cached': 0, 'output': 52, 'reasoning': 640}
+cost:     unknown, because the card is missing a rate for gpt-5.6-terra
+```
+
+`router`는 라우터 입력 요금이고 `model`은 답한 모델의 사용료입니다. 두 번째 명령에는 실험 13에 쓴 8월 5일
+요율표를 지정했는데, 여기에 `gpt-5.6-terra`가 없어서 비용이 `unknown`으로 나옵니다. 토큰 수는 내 컴퓨터에서
+도는 연습용 서버가 지어낸 값이라, 위에 나온 비용은 이 사이트의 실측 결과도 오프라인 실험 결과도 아닙니다.
+
+전체 코드는 [`calculate_cost.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/calculate_cost.py)에,
+설치 방법과 나머지 샘플은 [Foundry API 샘플 코드](manual/foundry-samples.md)에 있습니다.
 
 ## 직접 측정한 결과 공개하기 {#_5}
 

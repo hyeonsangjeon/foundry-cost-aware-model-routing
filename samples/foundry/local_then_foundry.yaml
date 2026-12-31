@@ -1,0 +1,60 @@
+# Proxy preset: try a local Ollama model first, then a model deployment on Azure AI Foundry.
+#
+#   cost-router proxy --smoke --preset samples/foundry/local_then_foundry.yaml
+#
+#   export AZURE_AI_FOUNDRY_ENDPOINT='https://<resource>.openai.azure.com'
+#   export AZURE_AI_FOUNDRY_API_KEY='<key>'
+#   cost-router proxy --preset samples/foundry/local_then_foundry.yaml
+#
+# The first command tests the preset with simulated servers. It's free and needs no model or
+# key. The last one starts the proxy, which doesn't read .env. Unless both variables are set,
+# it skips the Foundry step and sends nothing to Azure. Once they are set, every request the
+# local model can't answer is billed. If Ollama isn't running, that is all of them.
+#
+# The proxy sends the key in an api-key header and can't sign in with Entra ID, so the resource
+# has to allow key authentication. Limit the output with max_completion_tokens in your requests,
+# because GPT-5 deployments don't accept max_tokens.
+
+schema_version: 1
+name: local-then-foundry
+title: Ollama local-first with an Azure AI Foundry deployment
+description: >-
+  Route requests to a local Ollama server first at zero token cost, and go on to
+  a model deployment on Azure AI Foundry when the local answer isn't usable.
+default_budget_usd: 5.0
+default_max_request_usd: 0.50
+
+# --8<-- [start:targets]
+targets:
+  - tier: local-ollama
+    provider: ollama
+    local: true
+    optional: false
+    base_url: http://127.0.0.1:11434/v1
+    base_url_env: COST_ROUTER_OLLAMA_BASE_URL
+    model: qwen2.5-coder:7b
+    model_env: COST_ROUTER_OLLAMA_MODEL
+    timeout_s: 30
+    rates: {input: 0.0, cached: 0.0, output: 0.0, reasoning: 0.0}
+
+  - tier: foundry
+    provider: azure_openai
+    local: false
+    optional: true
+    base_url_env: AZURE_AI_FOUNDRY_ENDPOINT
+    model: gpt-5.4-mini  # the deployment name; if you change it, change the rates too
+    api_key_env: AZURE_AI_FOUNDRY_API_KEY
+    api_version: "2024-10-21"
+    timeout_s: 60
+    # USD per 1M tokens, from samples/pricing/foundry-ext-router-2026-08-15.yaml. Don't use a
+    # Model Router deployment here. The proxy has one fixed rate per step, but the router answers
+    # with different models and adds a fee, so the cost and the budget would be wrong.
+    rates: {input: 0.75, cached: 0.075, output: 4.5, reasoning: 4.5}
+# --8<-- [end:targets]
+
+verification:
+  require_non_empty: true
+  min_content_chars: 1
+  validate_json_response_format: true
+  escalate_http_statuses: [408, 429, 500, 502, 503, 504]
+  escalate_on_refusal_phrases: []

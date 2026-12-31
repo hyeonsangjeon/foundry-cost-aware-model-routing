@@ -93,3 +93,39 @@
 기본 정책의 후보로 합성 검사 결과를 만들 때는 마지막 후보가 반드시 통과하게 합니다. 그래서 여기 나온
 통과율로 실제 모델의 성능을 알 수는 없습니다. Foundry에서 어떤 모델이 답했고 그 답이 얼마나
 통과했는지는 [과제 24개를 네 경로로 보낸 결과](routing-measured-results.md)에 있습니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+`compare_approaches.py`는 과제 하나를 실험 08의 네 방식과 Model Router로 처리하고, 답으로 받은 코드를
+테스트로 채점해 통과 여부와 비용을 비교합니다. 위 표의 예제용 모델 대신 실제 모델의 배포를 씁니다. 출력의
+`all calls`는 위 표의 마지막 열처럼 실패했거나 쓰지 않은 답까지 모두 더한 비용입니다. 코드는
+[실험 08 페이지](../lab-notebook/08-arena.md#foundry-api)에서 설명했습니다.
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/compare_approaches.py --task toll-schedule
+
+# 내 Azure 배포를 최대 9번 호출 (요금 발생)
+python samples/foundry/compare_approaches.py --task toll-schedule --live
+```
+
+```text title="연습용 서버의 출력"
+approach         passed  all calls      wait  deployments called
+cheapest only    no      $0.000216    0.12 s  gpt-5.4-nano
+premium only     yes     $0.018442    0.21 s  gpt-5.4
+all in parallel  yes     $0.019444    0.21 s  gpt-5.4-nano, gpt-5.4-mini, gpt-5.4
+try in order     yes     $0.019444    0.46 s  gpt-5.4-nano, gpt-5.4-mini, gpt-5.4
+Model Router     yes     $0.018476    0.21 s  model-router (gpt-5.4-2026-03-05 answered)
+
+In parallel the wait is the slowest call. In order it is the sum of the calls.
+The answers, token counts and waits come from the offline stand-in, not from Azure.
+```
+
+내 컴퓨터에서 도는 연습용 서버는 `toll-schedule` 같은 어려운 과제에서 `gpt-5.4-nano`와 `gpt-5.4-mini`가
+틀리도록 만들어 뒀습니다. 그래서 순서대로 시도하면 세 배포를 모두 호출하고, 실패한 두 번의 비용만큼
+`gpt-5.4`만 쓸 때보다 비용이 더 듭니다. 토큰 수와 대기 시간도 지어낸 값이라 이 출력으로 모델을 평가할 수는
+없습니다.
+
+전체 코드는
+[`compare_approaches.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_approaches.py)에,
+설치하고 내 배포를 연결하는 방법은 [Foundry API 샘플 코드](foundry-samples.md)에 있습니다.

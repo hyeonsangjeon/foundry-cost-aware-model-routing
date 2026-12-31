@@ -45,7 +45,7 @@ from urllib.parse import urlsplit
 from policy import PolicyTable
 
 from .annotations import router_cost_disclosure
-from .pricing import PricingTable
+from .pricing import PricingTable, answer_tokens
 from .select import is_clean
 
 # Default Azure OpenAI data-plane API version used when the environment does not
@@ -222,16 +222,20 @@ class TransportTimeouts:
         )
 
     def to_httpx(self) -> Any:
-        """Build an ``httpx.Timeout`` (lazy import; only on the live SDK path).
+        """Build the SDK's timeout object (lazy import; only on the live SDK path).
 
-        ``overall`` is deliberately absent: httpx has no whole-attempt budget in
+        ``openai.Timeout`` is ``httpx.Timeout`` on SDK 1.x and 2.x and
+        ``httpx2.Timeout`` on 3.x, which no longer installs ``httpx``. Importing
+        it from the SDK keeps the read cutoff in force on every version.
+
+        ``overall`` is deliberately absent: the SDK has no whole-attempt budget in
         this shape, and nothing else imposes one, so an approval surface that
         prints ``overall`` must label it as not enforced.
         """
 
-        import httpx
+        from openai import Timeout
 
-        return httpx.Timeout(
+        return Timeout(
             connect=self.connect, read=self.read, write=self.write, pool=self.pool
         )
 
@@ -641,11 +645,7 @@ class AzureModelRouterClient:
             # 1-request accounting and the budget reservation contract.
             "max_retries": 0,
         }
-        timeouts = self.timeouts or TransportTimeouts()
-        try:
-            common["timeout"] = timeouts.to_httpx()
-        except Exception:  # noqa: BLE001 - httpx missing/edge: fall back to overall float
-            common["timeout"] = timeouts.overall
+        common["timeout"] = (self.timeouts or TransportTimeouts()).to_httpx()
         if self.config.auth_method == "entra":
             provider = self.token_provider or self._entra_token_provider()
             self.sdk_client = AzureOpenAI(azure_ad_token_provider=provider, **common)
@@ -952,7 +952,9 @@ def _usage_from_response(response: Any) -> dict[str, float]:
     return {
         "input": prompt_tokens,
         "cached": min(cached, prompt_tokens),
-        "output": max(completion_tokens - reasoning, 0.0),
+        "output": answer_tokens(
+            prompt_tokens, completion_tokens, reasoning, _usage_field(usage, "total_tokens")
+        ),
         "reasoning": reasoning,
     }
 

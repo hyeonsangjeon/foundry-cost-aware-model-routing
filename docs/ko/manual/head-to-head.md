@@ -82,3 +82,50 @@
 통과합니다. 가장 저렴한 후보만 쓸 때와 순서대로 시도할 때 모두 `mini-fast`를 한 번만 쓰므로 비용과
 시간이 같습니다. 데모에서 **코드 작성**을 고르거나 `cost-router compare --task t-0001`을 실행하면 이
 결과를 볼 수 있습니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+`compare_approaches.py`는 과제 하나를 위의 네 방식과 Model Router로 처리하고, 방식마다 통과 여부와 비용, 대기
+시간을 보여 줍니다. 답으로 받은 코드를 테스트로 채점하고, 시간도 토큰 수로 추정하지 않고 직접 잽니다. 기본
+과제는 실험 11–13에 쓴 `apportion-remainder`이고, 수를 여러 몫으로 나눌 때 나머지를 빠뜨리는 함수를 고칩니다.
+`--live`를 붙이면 예제용 모델 대신 내 Azure 배포를 호출하고, 붙이지 않으면 내 컴퓨터에서 도는 연습용 서버가
+답합니다.
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/compare_approaches.py
+
+# 내 Azure 배포를 최대 9번 호출 (요금 발생)
+python samples/foundry/compare_approaches.py --live
+```
+
+```text title="연습용 서버의 출력"
+approach         passed  all calls      wait  deployments called
+cheapest only    no      $0.000148    0.12 s  gpt-5.4-nano
+premium only     yes     $0.017252    0.20 s  gpt-5.4
+all in parallel  yes     $0.017913    0.20 s  gpt-5.4-nano, gpt-5.4-mini, gpt-5.4
+try in order     yes     $0.000660    0.26 s  gpt-5.4-nano, gpt-5.4-mini
+Model Router     yes     $0.000437    0.20 s  model-router (grok-4-1-fast-reasoning answered)
+```
+
+처음 네 줄은 [위의 비교 표](#comparison)와 같은 순서입니다. 열은 이렇게 읽습니다.
+
+- `passed`는 답이 테스트를 통과했는지를 나타냅니다. 배포를 여러 개 호출하는 방식은 답이 하나라도 통과하면
+  `yes`입니다. 위에서 한 것처럼 `yes`인 방식만 남긴 다음, 비용과 시간이 한도 안에 드는지 봅니다.
+- `all calls`는 그 방식으로 호출한 비용을 모두 더한 값입니다. 비교 표는 순서대로 시도할 때 고른 모델의
+  비용만 세지만, 여기에는 실패한 첫 시도의 비용도 들어갑니다. 요율표에 없는 모델이 답하면 비용 대신
+  `no rate`가 나옵니다.
+- `wait`는 대기 시간입니다. 동시에 호출하면 가장 느린 호출에 걸린 시간이고, 순서대로 시도하면 모든 호출에
+  걸린 시간을 더한 값입니다.
+
+위 출력에 나온 답한 모델과 토큰 수, 시간은 모두 연습용 서버가 정한 예시라서, 어느 방식이 나은지는 여기서 알 수
+없습니다.
+
+??? example "다섯 방식으로 호출하고 비용과 시간을 계산하는 코드"
+    ```python title="samples/foundry/compare_approaches.py"
+    --8<-- "samples/foundry/compare_approaches.py:approaches"
+    ```
+
+표를 출력하는 부분까지 모두 보려면
+[`compare_approaches.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_approaches.py)를
+여세요. 설치 방법과 나머지 샘플은 [Foundry API 샘플 코드](foundry-samples.md)에 있습니다.

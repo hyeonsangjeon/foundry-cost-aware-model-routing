@@ -145,3 +145,37 @@ cost-router ledger proxy-verify --ledger proxy-ledger.jsonl
     자격 증명은 설정 YAML에 적지 말고 환경 변수에 둬야 합니다. 프록시는 기본적으로 `127.0.0.1`에서만 연결을 받고, 이때는 요청의 `Host`와 `Origin`도 확인합니다. 모델 서버가 다른 주소로 리디렉션해도 따라가지 않습니다.
 
     다른 컴퓨터에서 접속하게 하려면 `--host`로 연결을 받을 주소를 지정하고, `--allow-remote-host`와 `--auth-token-env COST_ROUTER_PROXY_TOKEN`도 함께 붙여야 합니다. 토큰은 그 환경 변수에 미리 넣어 둡니다. 인증을 켠 뒤에는 `/v1/` 요청에 `Authorization: Bearer <token>` 헤더를 붙입니다. SDK를 쓴다면 `api_key`에 프록시 토큰을 넣으면 됩니다. 여기에 클라우드 키를 넣으면 안 됩니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+`--preset`에는 기본 설정의 이름 대신 YAML 파일 경로를 넣어도 됩니다. 아래 샘플은 요청을 Ollama로 먼저 보내고, Ollama가 답하지 못하거나 답이 검사를 통과하지 못하면 Azure AI Foundry의 모델 배포로 넘기는 설정입니다. Foundry로 넘어가면 프롬프트가 내 컴퓨터 밖으로 나가고 요금이 나옵니다.
+
+```yaml title="samples/foundry/local_then_foundry.yaml"
+--8<-- "samples/foundry/local_then_foundry.yaml:targets"
+```
+
+```bash
+# 모의 서버로 설정 파일 점검 (무료, 모델과 키 필요 없음)
+cost-router proxy --smoke --preset samples/foundry/local_then_foundry.yaml
+
+# 프록시 시작 (로컬 모델이 답하지 못하면 내 Azure 배포 호출, 요금 발생)
+export AZURE_AI_FOUNDRY_ENDPOINT='https://<resource>.openai.azure.com'
+export AZURE_AI_FOUNDRY_API_KEY='<key>'
+cost-router proxy --preset samples/foundry/local_then_foundry.yaml
+```
+
+```text title="첫 번째 명령의 출력"
+proxy smoke PASS (preset=local-then-foundry, measured=false)
+  1. local tier-1 hit       : HTTP 200  tier=local-ollama  escalated=False  frontier_calls=0  cost=$0.00
+  2. tier-1 -> escalation   : HTTP 200  tier=foundry  escalated=True  frontier_calls=1  cost=$0.0003
+```
+
+두 번째 요청에서는 첫 모델의 답이 JSON이 아니어서 `foundry` 단계로 넘어갔습니다. 답과 토큰 수는 모의 서버가 지어낸 것이라 비용도 예시입니다.
+
+프록시는 `.env`를 읽지 않으므로 환경 변수 두 개는 프록시를 띄우는 셸에서 직접 설정합니다. 하나라도 빠지면 시작할 때 `foundry` 줄에 `skipped`가 나오고 Azure로는 아무것도 보내지 않습니다. 둘 다 있으면 로컬 모델이 답하지 못한 요청은 Azure로 갑니다. Ollama가 꺼져 있을 때는 모든 요청이 Azure로 갑니다.
+
+프록시는 키를 `api-key` 헤더에 넣어 보내고 Microsoft Entra ID 토큰은 쓰지 못합니다. 그래서 [Foundry 접근 준비하기](foundry-setup.md)에서 안내한 대로 키 인증을 꺼 둔 리소스에는 이 설정을 쓸 수 없습니다.
+
+이 파일에 적힌 프록시 예산은 전체 $5, 요청당 $0.50이고 `--budget-usd`와 `--max-request-usd`로 바꿉니다. 요청에 출력 한도가 없으면 프록시는 답을 1,024토큰으로 잡고 예산과 비교합니다. 실제 답은 그보다 길 수 있으니 요청에 `max_completion_tokens`를 넣어 두세요. 한도를 `max_tokens`로 적으면 GPT-5 배포가 요청을 거부합니다. 그 밖에는 위의 Python 클라이언트 코드를 그대로 쓰면 됩니다.
+
+전체 파일은 [`local_then_foundry.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/local_then_foundry.yaml)이고, Entra ID로 로그인해서 Foundry를 직접 호출하는 코드는 [Foundry API 샘플 코드](foundry-samples.md)에 있습니다.

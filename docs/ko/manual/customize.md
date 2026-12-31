@@ -94,3 +94,24 @@ cost-router benchmark run --config .foundry.local.yaml \
     ```
 
     첫 번째 명령은 저장된 기록이 맞는지 검증하고, 문제가 없으면 `status: PASS`로 끝납니다. 답변이 정답인지는 여기서 알 수 없습니다. 일부만 실행된 기록도 통과할 수 있으니 끝까지 실행됐는지도 봐야 합니다. `publish`는 테넌트 요율을 가린 요약을 `results/published/` 아래에 JSON으로 저장합니다. 공유하기 전에 내용을 직접 검토하세요. 두 명령 모두 Azure를 호출하지 않습니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+실행 계획 없이 프롬프트 하나만 보내 보려면 `first_call.py`를 실행할 때 `--prompt` 뒤에 프롬프트를 적습니다. 샘플은 이 문장만 `user` 메시지로 보내고, 위에서 만든 과제 파일은 읽지 않습니다. 그래서 시스템 프롬프트가 붙지 않고, 답을 `validation` 규칙으로 검사하지도 않습니다.
+
+```python title="samples/foundry/first_call.py"
+--8<-- "samples/foundry/first_call.py:call"
+```
+
+```bash
+python samples/foundry/first_call.py --prompt "2 + 2 = ?"          # 연습용 서버로 무료 실행
+python samples/foundry/first_call.py --prompt "2 + 2 = ?" --live   # 내 Azure 배포 호출 (요금 발생)
+```
+
+`--live`를 붙이지 않으면 내 컴퓨터에서 도는 연습용 서버가 대신 답합니다. 이 서버는 저장소에 있는 코딩 과제에만 코드를 돌려주고, 직접 쓴 프롬프트에는 늘 아래 문장으로 답합니다. 실제 모델의 답을 받으려면 `--live`를 붙입니다.
+
+```text
+This is an offline reply. Call Azure to ask a real model.
+```
+
+`--live`를 붙이면 프롬프트가 승인 단계 없이 바로 Azure로 전송되니, 과제 파일을 쓸 때와 마찬가지로 비밀값이나 민감한 정보는 넣지 마세요. 전체 코드는 [`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py)에 있고, 설치 방법과 `.env` 설정은 [Foundry API 샘플 코드](foundry-samples.md)에서 설명합니다.

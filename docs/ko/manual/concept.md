@@ -70,6 +70,51 @@ Cost와 Quality 모드의 요청은 각각 다른 라우터 배포로 보냈습�
 나오지 않습니다. 과제마다 세 번씩 보낸 것은 결과가 일정한지 보기 위해서였고, 실패해서 다시 보낸 것은
 아닙니다.
 
+## Foundry API로 구현하기 {#foundry-api}
+
+Model Router를 쓰면 코드에 적을 배포가 하나뿐입니다. 라우터 배포에 요청을 한 번 보내고, 어떤 모델이
+답했는지는 `reply.model`에서 읽습니다.
+
+```python title="samples/foundry/first_call.py"
+--8<-- "samples/foundry/first_call.py:call"
+```
+
+라우터에 맡기지 않고 직접 고르려면 호출할 배포를 저렴한 순서로 모두 적어야 합니다. 샘플은 첫 번째
+배포부터 호출해서 답으로 받은 코드를 테스트합니다. 통과하면 거기서 멈추고, 실패하면 다음 배포를
+호출합니다. 위의 오프라인 예제는 미리 만든 검사 결과를 읽지만, 여기서는 테스트를 실제로 실행합니다.
+
+```python title="samples/foundry/try_in_order.py"
+--8<-- "samples/foundry/try_in_order.py:loop"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/first_call.py --task braid-channels
+python samples/foundry/try_in_order.py --task braid-channels
+
+# 내 Azure 배포 호출 (요금 발생)
+python samples/foundry/first_call.py --task braid-channels --live
+python samples/foundry/try_in_order.py --task braid-channels --live
+```
+
+```text title="first_call.py"
+requested: model-router
+answered:  gpt-5.5-2026-04-24
+```
+
+```text title="try_in_order.py"
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410
+
+all attempts   $0.000493
+```
+
+위 출력은 내 컴퓨터에서 도는 연습용 서버가 만든 예시입니다. 답한 모델도, 통과 여부와 비용도 실제 결과가
+아닙니다. 전체 코드는 GitHub의
+[`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py)와
+[`try_in_order.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/try_in_order.py)에
+있고, 설치하고 실행하는 방법은 [Foundry API 샘플 코드](foundry-samples.md)에 정리했습니다.
+
 ## 직접 실행하기 {#_4}
 
 - 프롬프트를 외부로 보내지 않고 선택 과정만 보려면 [CLI를 설치해 예제를 재생](install.md)합니다. 출력에 나오는 `coverage`는 과제 통과율입니다.

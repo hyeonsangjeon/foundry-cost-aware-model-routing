@@ -27,7 +27,8 @@ All 72 Balanced answers were graded, but only 60 could be priced. Because the co
 **the other 12 (16.7%) is unknown**, we don't give a saving or a cost per passed task for
 Balanced. The four-route total of $4.196595, against a budget of $20.00, leaves those 12 calls
 out too. Costs here are recorded usage multiplied by our rates. We haven't checked them against
-an Azure invoice.
+an Azure invoice. The Cost total is slightly too low, because
+[the tokens in Grok's answers are missing from our records](09-live-routing-proof.md#zero-output-tokens-and-a-missing-router-charge).
 
 ## Comparing the models behind Balanced {#the-models-behind-balanced-changed}
 
@@ -119,6 +120,74 @@ We now look for missing rates at two points.
       With the saved traces and rate card on the local machine,
       `cost-router measure replay --run <run-directory>` reproduces the summary byte for byte. The
       answers themselves aren't public. The run keeps `output_sha256` so they can be verified.
+
+## Building it with the Foundry API {#foundry-api}
+
+You set the read timeout when you create the client, as in the
+[code on the experiment 09 page](09-live-routing-proof.md#foundry-api). The sample waits up to 180 seconds
+for a reply, as we did in experiment 13, unless you change that with `--read-timeout`. It sends a request
+again after a rate limit (HTTP 429) or a server error (5xx), but not after a timeout, because Azure may
+still finish that request and bill it. We followed the same rule in the experiments.
+
+```python title="samples/foundry/timeout_and_retry.py"
+--8<-- "samples/foundry/timeout_and_retry.py:retry"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/timeout_and_retry.py
+
+# Calls your Azure deployment (billed)
+python samples/foundry/timeout_and_retry.py --live --read-timeout 180
+```
+
+```text title="Output from the stand-in server"
+Offline replies. Nothing is sent to Azure (measured=false).
+
+Making 1 call to offline-busy, with up to 4 retries.
+HTTP 429, sending it again in 0.5 s
+offline-busy answered in 0.2 s
+
+Making 1 call to offline-slow, with up to 4 retries.
+No answer within the read timeout. It may still be billed, so we don't resend it.
+```
+
+The stand-in server on your own machine causes both errors on purpose, so this isn't a log from
+experiment 13. That run had no HTTP 429s.
+
+When the model that answered isn't on the rate card, `calculate_cost.py` prints `unknown` instead of 0.
+The first command below tries to price a reply from `gpt-5.6-terra` with the August 5 card we used in
+experiment 13. In that experiment the router chose `gpt-5.6-terra` itself. The stand-in server never does,
+so the command asks for it with `--direct`.
+
+??? example "The code that leaves the cost empty when there's no rate"
+    ```python title="samples/foundry/calculate_cost.py"
+    --8<-- "samples/foundry/calculate_cost.py:price"
+    ```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/calculate_cost.py --direct gpt-5.6-terra \
+  --card samples/pricing/foundry-ext-router.yaml
+
+# Calls your router deployment on Azure (billed)
+python samples/foundry/calculate_cost.py --live
+```
+
+```text title="Output from the stand-in server"
+Offline replies. Nothing is sent to Azure (measured=false).
+
+answered: gpt-5.6-terra
+tokens:   {'input': 166, 'cached': 0, 'output': 52, 'reasoning': 640}
+cost:     unknown, because the card is missing a rate for gpt-5.6-terra
+```
+
+The token counts are made up, but the cost is unknown for the same reason it was for the 12 Balanced
+replies in experiment 13. Without `--card` the sample uses the August 15 card, which has a rate for `terra`,
+and prints a cost. Both files,
+[`timeout_and_retry.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/timeout_and_retry.py)
+and [`calculate_cost.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/calculate_cost.py),
+are on GitHub, and the setup steps are in [Foundry API sample code](../manual/foundry-samples.md).
 
 After experiment 13 we also checked whether the model and the recorded cache tokens
 change when the same prompt is sent again. We reread the saved logs without making new calls and wrote

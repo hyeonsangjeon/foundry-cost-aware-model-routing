@@ -97,3 +97,41 @@ Grok의 요율이 100만 토큰당 입력 $0.20, 출력 $0.50으로 적혀 있�
       `cost-router measure replay --run <run-directory>`를 실행하니 원래 요약과 바이트까지
       일치했습니다(`cost_mismatches: []`). 계산이 맞는지 확인하는 절차라서 무효라는 판정은 바뀌지
       않습니다. 검증하는 방법은 [측정 절차와 비교 기준](../manual/measurement-protocol.md)에 있습니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+이 샘플은 같은 과제를 출력 한도만 바꿔 두 번 보냅니다. 첫 번째 한도는 실험 11에서 쓴 2,048토큰이고,
+두 번째는 실험 12에서 늘린 8,192토큰입니다. Quality에서 답한 GPT 모델은 추론에 쓴 토큰도 이 한도에
+들어갑니다. 그래서 추론하다가 한도가 차면 코드 없이 답이 끝나고, `finish_reason`이 `length`로 나옵니다.
+실험 11에서는 `finish_reason`을 저장하지 않아서 본문을 열어 보고 빈 답을 찾았습니다.
+
+```python title="samples/foundry/output_limit.py"
+--8<-- "samples/foundry/output_limit.py:limit"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/output_limit.py
+
+# 내 Quality 배포를 두 번 호출 (요금 발생)
+python samples/foundry/output_limit.py --live
+```
+
+```text title="연습용 서버의 출력"
+limit 2048
+  finish_reason: length
+  reasoning:     2048 tokens
+  code to grade: no
+limit 8192
+  finish_reason: stop
+  reasoning:     640 tokens
+  code to grade: yes
+
+The answers and token counts come from the offline stand-in, not from Azure.
+```
+
+내 컴퓨터에서 도는 연습용 서버는 한도가 2,048토큰이면 늘 빈 답을 보내도록 만들어 뒀습니다. 그래서 이
+출력은 실험 11의 결과가 아닙니다. 실험 11에서는 Quality의 답 72건 중 57건에 코드가 있었으니, `--live`로
+실행하면 두 번 모두 코드를 받을 수도 있습니다. 전체 코드는
+[`output_limit.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/output_limit.py)이고,
+내 배포로 실행하는 방법은 [Foundry API 샘플 코드](../manual/foundry-samples.md)에 있습니다.

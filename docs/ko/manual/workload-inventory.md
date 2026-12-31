@@ -49,3 +49,40 @@ cost-router measure catalog \
     유료로 호출해 측정한 결과(`measured=true`)라도 절감률의 근거로 쓸 수 없는 경우가 있습니다. 프롬프트가 24개면 대략적인 경향만 볼 수 있습니다. [Microsoft 평가 가이드](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/model-router#evaluate-model-router-for-your-workload)도 30개 미만은 경향을 보는 용도로 설명하고, 더 믿을 만한 비교에는 100개 이상을 권합니다. 같은 과제를 여러 번 실행해도 서로 다른 프롬프트의 수는 늘지 않습니다.
 
     과제는 실험을 시작하기 전에 정해 둬야 합니다. 프롬프트를 바꾸면 `workload_fingerprint`도 달라집니다. 비교는 같은 과제로 실행한 결과끼리만 하고, 구체적인 방법은 [측정 절차와 비교 기준](measurement-protocol.md)을 따릅니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+Foundry API 샘플은 `curated-24`의 과제를 보내고, 답을 채점할 때는 실험 11~13과 같은 채점기를 씁니다. 어떤 과제를 보낼지는 과제 파일에 적힌 `id`를 `--task`에 넣어 정합니다. `compare_routes.py`에는 `id` 대신 `--tasks`로 과제 수를 적습니다. 그러면 파일 앞에서부터 그 수만큼 보내는데, 앞의 8개는 모두 쉬운 과제입니다.
+
+```python title="samples/foundry/grade_code.py"
+--8<-- "samples/foundry/grade_code.py:grade"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/grade_code.py --task toll-schedule --deployment gpt-5.4-mini
+python samples/foundry/compare_routes.py --tasks 2
+
+# 내 Azure 배포 호출 (요금 발생)
+python samples/foundry/grade_code.py --task toll-schedule --deployment gpt-5.4-mini --live
+```
+
+```text title="grade_code.py"
+answered: gpt-5.4-mini
+passed:   False
+detail:   toll_schedule([(0, 4, 2), (2, 6, 5)], [(0, 6)]) == [28], expected [24]
+```
+
+```text title="compare_routes.py"
+Making 8 calls, 2 on each route.
+
+1/8 span-gaps #1 router-cost: passed
+2/8 span-gaps #1 router-balanced: passed
+3/8 span-gaps #1 router-quality: passed
+4/8 span-gaps #1 direct-premium: passed
+5/8 shard-key #1 router-cost: passed
+```
+
+내 컴퓨터에서 도는 연습용 서버는 벤치마크에 들어 있는 정답이나 일부러 틀리게 쓴 코드로 답하므로, 통과 여부는 모델의 실력과 관계가 없습니다.
+
+`compare_routes.py`는 과제 2개를 네 경로로 보낼 때 8번 호출하고, `--tasks 24 --repeats 3`이면 실험 11~13에서처럼 288번 호출합니다. 예산 한도가 없으니 `--live`를 붙일 때는 적은 수부터 실행하세요. 전체 코드는 [`grade_code.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/grade_code.py)와 [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py)에, 설치 방법은 [Foundry API 샘플 코드](foundry-samples.md)에 있습니다.

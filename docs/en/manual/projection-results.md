@@ -96,3 +96,40 @@ The generated checks in 01, 03 and 07 always let the last candidate in the full 
 default policy can't score below 100% there. For real models, see the
 [Foundry results](routing-measured-results.md), which list the models that answered and how many
 tasks each route passed.
+
+## Building it with the Foundry API {#foundry-api}
+
+The [sample on the experiment 08 page](../lab-notebook/08-arena.md#foundry-api) gives you the same kind
+of numbers for deployments of real models. It runs one coding task through that experiment's four
+approaches and through Model Router, and grades the code in each reply with the task's tests. The
+`all calls` column in its output works like the last column of the table above. It adds up every call,
+including failures and answers that weren't used.
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/compare_approaches.py --task toll-schedule
+
+# Makes up to 9 calls to your Azure deployments (billed)
+python samples/foundry/compare_approaches.py --task toll-schedule --live
+```
+
+```text title="Output from the stand-in server"
+approach         passed  all calls      wait  deployments called
+cheapest only    no      $0.000216    0.12 s  gpt-5.4-nano
+premium only     yes     $0.018442    0.21 s  gpt-5.4
+all in parallel  yes     $0.019444    0.21 s  gpt-5.4-nano, gpt-5.4-mini, gpt-5.4
+try in order     yes     $0.019444    0.46 s  gpt-5.4-nano, gpt-5.4-mini, gpt-5.4
+Model Router     yes     $0.018476    0.21 s  model-router (gpt-5.4-2026-03-05 answered)
+
+In parallel the wait is the slowest call. In order it is the sum of the calls.
+The answers, token counts and waits come from the offline stand-in, not from Azure.
+```
+
+These numbers come from a small stand-in server on your own machine. We set it up so that `gpt-5.4-nano`
+and `gpt-5.4-mini` fail hard tasks such as `toll-schedule`. Trying the models in order therefore takes all
+three calls, and the two that fail make it more expensive than calling only `gpt-5.4`. The server makes
+up the token counts and waits as well, so this output can't tell you how good the models are.
+
+The full file is
+[`compare_approaches.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_approaches.py).
+To install it and connect your own deployments, follow [Foundry API sample code](foundry-samples.md).

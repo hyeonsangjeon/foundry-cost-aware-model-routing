@@ -69,5 +69,38 @@ least 100 tasks, a 100% pass rate (`coverage`) and a selected cost at least 20% 
 with a nonzero code if any of these fails. The second command shows how a single task was decided. If you
 want to verify all the decisions afterwards, record them in an [audit ledger](../manual/ledger.md).
 
+## Building it with the Foundry API {#foundry-api}
+
+This sample sends a task to the cheapest deployment first and moves on to the next one only when the returned
+code fails the task's tests. Experiment 01 used made-up models and prepared check results. Here the
+candidates are deployments of real models, and the sample runs the tests on every reply. The default
+candidates are `gpt-5.4-nano`, `gpt-5.4-mini` and `gpt-5.4`. If your deployments have other names, list them in
+`--candidates`, cheapest first.
+
+```python title="samples/foundry/try_in_order.py"
+--8<-- "samples/foundry/try_in_order.py:loop"
+```
+
+```bash
+python samples/foundry/try_in_order.py          # free, on the stand-in server
+python samples/foundry/try_in_order.py --live   # calls your Azure deployments (billed)
+```
+
+```text
+Offline replies. Nothing is sent to Azure (measured=false).
+
+Making up to 3 calls, one after another.
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410
+
+all attempts   $0.000493
+```
+
+The answers and token counts come from a small stand-in server on your own machine, so these costs are only
+examples. The full file is
+[`try_in_order.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/try_in_order.py).
+For setup and the other samples, see [Foundry API sample code](../manual/foundry-samples.md).
+
 The next note, [Following five routing decisions](02-curated.md), goes through five tasks from the first
 check to the final choice.

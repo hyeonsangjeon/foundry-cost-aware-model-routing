@@ -87,3 +87,46 @@ cost-router experiment run ./one-at-a-time.yaml
     코드에서 직접 연동하려면 환경 변수 `AZURE_AI_FOUNDRY_ENDPOINT`와 `AZURE_AI_FOUNDRY_MODEL_ROUTER`를 설정하고 `router.foundry_router.FoundryModelRouter`의 `from_env`에 `client` 함수를 넘깁니다. 생성자는 환경 변수를 읽지 않습니다. 두 환경 변수는 `AZURE_OPENAI_ENDPOINT`와 `AZURE_MODEL_ROUTER_DEPLOYMENT`라는 이름으로 써도 됩니다. 키로 인증할 때는 `AZURE_AI_FOUNDRY_API_KEY`나 `AZURE_OPENAI_API_KEY`에서 키를 읽습니다.
 
     실제 클라이언트를 연결하면 요금이 발생할 수 있습니다. 이때도 모델 선택만 실제 결과로 바뀌고, 비용과 통과율은 모의 실험으로 계산합니다(`measured=false`). 실제 사용량이 필요하면 [실행 계획](run-plan.md)을 준비해서 측정합니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+`choose_approach.py`도 위의 모의 실험처럼 과제 점수를 보고 후보를 순서대로 시도할지, 모두 호출할지 정합니다. 기준값은 YAML의 `budget.compare_min_value` 대신 `--threshold`로, 후보와 순서는 `policy` 파일 대신 `--candidates`로 지정합니다. 후보로는 실제 모델의 배포를 적습니다. 샘플은 저장된 검사 결과를 읽지 않고, 답으로 받은 코드를 그 과제의 테스트로 채점합니다.
+
+```python title="samples/foundry/choose_approach.py"
+--8<-- "samples/foundry/choose_approach.py:choose"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/choose_approach.py --threshold 1.1   # 순서대로 시도
+python samples/foundry/choose_approach.py --threshold 0     # 모두 호출
+
+# 내 Azure 배포 호출 (요금 발생)
+python samples/foundry/choose_approach.py --threshold 1.1 \
+  --candidates gpt-5.4-mini,gpt-5.4 --live
+```
+
+```text title="--threshold 1.1"
+value:     0.55 (medium)
+threshold: 1.1
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410  kept
+
+all 2 calls    $0.000493
+```
+
+```text title="--threshold 0"
+value:     0.55 (medium)
+threshold: 0.0
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410  kept
+gpt-5.4        passed  $0.016692
+
+all 3 calls    $0.017185
+```
+
+이 과제의 점수는 `0.55`입니다. 기준값이 `1.1`이면 점수가 기준에 못 미쳐서 순서대로 시도하고, 두 번째 후보가 통과하면 멈춥니다. 기준값이 `0`이면 세 후보를 모두 호출하고, 통과한 답 중 가장 저렴한 것을 골라 `kept`로 표시합니다.
+
+통과 여부와 토큰 수는 내 컴퓨터에서 도는 연습용 서버가 만든 예시입니다. 그 토큰 수로 계산한 비용도 실제 결과가 아닙니다. 전체 코드는 [`choose_approach.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/choose_approach.py)이고, 설치 방법과 다른 샘플은 [Foundry API 샘플 코드](foundry-samples.md)에 있습니다.

@@ -69,4 +69,36 @@ cost-router route-once --synth --task-id t-0078
 하나라도 못 미치면 오류로 끝납니다. 두 번째 명령으로는 `t-0078` 하나의 선택 과정을 볼 수 있습니다.
 선택 기록을 파일로 저장하고 검증하는 방법은 [라우팅 기록 검증하기](../manual/ledger.md)에 있습니다.
 
+## Foundry API로 구현하기 {#foundry-api}
+
+이 샘플은 과제 하나를 저렴한 모델부터 차례로 맡기고, 돌아온 코드가 테스트를 통과하면 거기서 멈춥니다.
+실험 01에서는 예제용 모델과 미리 만든 검사 결과를 썼지만, 여기서는 실제 모델을 후보로 쓰고 답이 올 때마다
+테스트를 실행합니다. 기본 후보는 `gpt-5.4-nano`, `gpt-5.4-mini`, `gpt-5.4`입니다. 내 Azure 배포의 이름이
+이와 다르면 `--candidates`에 저렴한 순서로 적습니다.
+
+```python title="samples/foundry/try_in_order.py"
+--8<-- "samples/foundry/try_in_order.py:loop"
+```
+
+```bash
+python samples/foundry/try_in_order.py          # 연습용 서버로 무료 실행
+python samples/foundry/try_in_order.py --live   # 내 Azure 배포 호출 (요금 발생)
+```
+
+```text
+Offline replies. Nothing is sent to Azure (measured=false).
+
+Making up to 3 calls, one after another.
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410
+
+all attempts   $0.000493
+```
+
+`--live` 없이 실행하면 내 컴퓨터에서 도는 연습용 서버가 모델 대신 답합니다. 답과 토큰 수는 예시라서 위에
+나온 비용도 실제 비용이 아닙니다. 전체 코드는
+[`try_in_order.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/try_in_order.py)에,
+설치 방법과 다른 샘플은 [Foundry API 샘플 코드](../manual/foundry-samples.md)에 있습니다.
+
 [다음 실험에서는 과제 다섯 개를 첫 검사부터 최종 선택까지 하나씩 따라갑니다.](02-curated.md)

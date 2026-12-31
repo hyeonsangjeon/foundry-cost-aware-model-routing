@@ -71,5 +71,42 @@ checks the cost rules, the calculated waits and which approaches come out cheape
 [demo](/foundry-cost-aware-model-routing/demo/?run=1), choose **Try one task** to switch between the two
 tasks.
 
+## Building it with the Foundry API {#foundry-api}
+
+This sample runs one bug-fix task through the four approaches in the table above and then sends it once to
+Model Router. It uses GPT-5.4 deployments instead of placeholder models. It also times each request, while the
+waits in the table are calculated. As above, calling every candidate in parallel takes as long as the slowest
+request, and trying them in order takes as long as all the requests together. The cost of trying in order
+includes the failed attempts, which the table leaves out.
+
+```python title="samples/foundry/compare_approaches.py"
+--8<-- "samples/foundry/compare_approaches.py:approaches"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/compare_approaches.py
+
+# Makes up to 9 calls to your Azure deployments (billed)
+python samples/foundry/compare_approaches.py --live
+```
+
+```text title="Output from the stand-in server"
+approach         passed  all calls      wait  deployments called
+cheapest only    no      $0.000148    0.12 s  gpt-5.4-nano
+premium only     yes     $0.017252    0.20 s  gpt-5.4
+all in parallel  yes     $0.017913    0.20 s  gpt-5.4-nano, gpt-5.4-mini, gpt-5.4
+try in order     yes     $0.000660    0.26 s  gpt-5.4-nano, gpt-5.4-mini
+Model Router     yes     $0.000437    0.20 s  model-router (grok-4-1-fast-reasoning answered)
+```
+
+`try in order` stopped before it got to `gpt-5.4`, so it cost less than `all in parallel`. It took longer,
+though, because the second request had to wait for the first. The stand-in server on your machine decides
+which model answers for the router, how many tokens a reply uses and how long it takes, so these numbers are
+examples and can't tell you which approach is better. The full file is
+[`compare_approaches.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_approaches.py).
+It calls `try_in_order` and `call_in_parallel` from two other samples, which you can read in
+[Foundry API sample code](../manual/foundry-samples.md#approaches).
+
 For the [next experiment](09-live-routing-proof.md) we sent five prompts to a real deployment, recorded
 which model answered each one and measured how long it took.

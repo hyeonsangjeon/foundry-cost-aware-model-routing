@@ -43,28 +43,13 @@ After you [set up Foundry](foundry-setup.md), run `cost-router config init` once
 replace an existing file unless you add `--force`.
 
 Each entry in `arms` is one of the options you're comparing, and every arm gets the same prompts.
-Models you picked with the [older role selector](fleet.md) aren't copied into this list. The two
-arms below are for a comparison like [experiment 12](../lab-notebook/12-router-modes-measured.md).
-Replace the deployment names and example versions with values you've checked.
+Models you picked with the [older role selector](fleet.md) aren't copied into this list. The four
+arms below compare the three Model Router modes with direct calls, as in
+[experiment 12](../lab-notebook/12-router-modes-measured.md). Replace the deployment names and
+example versions with values you've checked.
 
-```yaml
-arms:
-  - id: router-cost
-    kind: model_router
-    provider: openai
-    requested_model: model-router-cost
-    deployment: model-router-cost
-    expected:
-      format: OpenAI
-      name: model-router
-      version: "2025-11-18"
-      routing_mode: Cost
-  - id: direct-premium
-    kind: direct
-    provider: openai
-    requested_model: gpt-5.6-sol
-    deployment: gpt-5.6-sol
-    expected: {format: OpenAI, name: gpt-5.6-sol, version: "2026-07-09"}
+```yaml title="samples/foundry/four_routes.example.yaml"
+--8<-- "samples/foundry/four_routes.example.yaml:arms"
 ```
 
 | What you want to know | Where to look |
@@ -159,3 +144,75 @@ estimate from `measure run` can't be used to approve a live run.
 After the run, check that the hash in `manifest.json` matches the one that was approved. The file is
 under `results/local/run/<run-id>` or `results/local/smoke/<run-id>`. Keep the raw answers private,
 and [replay the saved run](ledger.md) before you use its totals.
+
+## Building it with the Foundry API {#foundry-api}
+
+The `arms` above are part of `four_routes.example.yaml`, a plan for sending 24 coding tasks through
+four routes, three times each. Its repeats, output limit, budget and timeouts are the ones we used in
+[experiment 13](../lab-notebook/13-router-modes-rate-card-gap.md). You can preview it without
+changing anything.
+
+```bash
+# Reads local files and sends nothing to Azure
+cost-router benchmark plan --config samples/foundry/four_routes.example.yaml
+```
+
+The preview includes these lines:
+
+```text
+    planned cells   : 288
+    worst-case reservation : $20.00 (rate-derived reservation bounded by budget_usd)
+```
+
+The $20.00 is the budget set in the file, and it's the spending limit you'd be approving. To use this
+plan for your own measurement, copy the file to `.foundry.local.yaml` in the repository root instead
+of running `config init`, and remove `../../` from the `workload` and `rate_card` paths. Fill in the
+rest as described above.
+
+??? example "Repeats, output limit, budget and timeouts from the `benchmark` block"
+
+    ```yaml title="samples/foundry/four_routes.example.yaml"
+    --8<-- "samples/foundry/four_routes.example.yaml:limits"
+    ```
+
+If your own program makes the calls, it has to keep to the budget itself. Before each new call,
+`cost-router benchmark run` compares only the total so far with the budget, so its last call can go
+over. The sample below first sets aside the most the next call could cost, and it stops if that
+doesn't fit in what's left. Neither of them caps the Azure invoice.
+
+```python title="samples/foundry/budget_limit.py"
+--8<-- "samples/foundry/budget_limit.py:budget"
+```
+
+??? example "Working out the most a request could cost"
+
+    ```python title="samples/foundry/budget_limit.py"
+    --8<-- "samples/foundry/budget_limit.py:reserve"
+    ```
+
+```bash
+python samples/foundry/budget_limit.py --budget 0.40          # free, on the stand-in server
+python samples/foundry/budget_limit.py --budget 0.40 --live   # calls your Azure deployment (billed)
+```
+
+```text
+Making up to 6 calls to model-router with a budget of $0.40.
+
+span-gaps       reserved $0.3757, cost $0.0004, $0.3996 left
+shard-key       reserved $0.3753, cost $0.0004, $0.3992 left
+clamp-reading   reserved $0.3759, cost $0.0174, $0.3818 left
+trim-silence    reserved $0.3755, cost $0.0165, $0.3653 left
+running-parity  not sent, because it could cost $0.3761
+
+calculated cost  $0.0347
+```
+
+The first four requests cost $0.0347 in all and left $0.3653. The fifth could have cost up to $0.3761,
+so the sample didn't send it. That maximum assumes that the most expensive model on the rate card
+answers and uses the whole output limit. The costs are examples, because a stand-in server on your own
+machine makes up the token counts.
+
+The full files are [`four_routes.example.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/four_routes.example.yaml)
+and [`budget_limit.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/budget_limit.py).
+The scripts that create the deployments are in [Foundry API sample code](foundry-samples.md) with
+the other samples.

@@ -474,7 +474,6 @@ DASHBOARD_TEMPLATE = """<!DOCTYPE html>
   .ck-task .pr { font-size: 12px; color: var(--fg); margin: 3px 0; }
   .ck-task .va { font-family: var(--mono); font-size: 11px; color: var(--brand); }
   .ck-run { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0 4px; }
-  .ck-run input[type=number] { font-family: var(--mono); font-size: 13px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; width: 130px; }
   .ck-approve { font-size: 13px; display: flex; align-items: center; gap: 6px; }
   .ck-gauge { height: 14px; background: var(--elev); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 8px 0 4px; }
   .ck-gauge span { display: block; height: 100%; width: 0; background: var(--brand); transition: width .3s; }
@@ -677,8 +676,6 @@ DASHBOARD_TEMPLATE = """<!DOCTYPE html>
     <div class="cls">@@k067@@</div>
     <div id="ckPlan" class="ck-box"><div class="foot">@@k068@@</div></div>
     <div class="ck-run">
-      <label for="ckBudget">@@k069@@</label>
-      <input id="ckBudget" type="number" step="0.01" min="0" placeholder="set in plan" />
       <label class="ck-approve"><input id="ckApprove" type="checkbox" />@@k070@@</label>
       <button class="fleet-run" id="ckRunBtn">@@k071@@</button>
     </div>
@@ -1788,13 +1785,13 @@ async function loadFleet() {
       " \\u00b7 roles: " + esc((m.roles || []).join(", ")) + "</div>";
     cat.appendChild(row);
   }
-  const slate = d.slate || {};
-  fleetFill($("selRouter"), d.models, slate.router);
-  fleetFill($("selCheapest"), d.models, slate.cheapest);
-  fleetFill($("selPremium"), d.models, slate.premium);
+  const roles = d.roles || {};
+  fleetFill($("selRouter"), d.models, roles.router);
+  fleetFill($("selCheapest"), d.models, roles.cheapest);
+  fleetFill($("selPremium"), d.models, roles.premium);
   const ens = $("fleetEnsemble");
   ens.innerHTML = "";
-  const chosen = new Set(slate.ensemble || []);
+  const chosen = new Set(roles.ensemble || []);
   for (const m of d.models) {
     const lab = document.createElement("label");
     const cb = document.createElement("input");
@@ -1992,7 +1989,6 @@ function ckNewIdemKey() {
 }
 async function runCockpit() {
   const btn = $("ckRunBtn");
-  const budget = parseFloat($("ckBudget").value);
   const approve = $("ckApprove").checked;
   btn.disabled = true;
   btn.textContent = "requesting\\u2026";
@@ -2008,7 +2004,6 @@ async function runCockpit() {
         approve: approve,
         plan_hash: COCKPIT.planHash,
         idempotency_key: COCKPIT.idemKey,
-        budget_usd: isNaN(budget) ? null : budget,
       }),
     });
     const d = await resp.json();

@@ -82,3 +82,40 @@ cost-router route-once --task-id t-0078 --synth
     | `cost-router hero --json` | 0.12초 | 0.12초 |
 
     마지막 행은 3회 실행한 값의 중앙값입니다(최솟값 0.12초, 첫 실행 0.18초). 시스템 정보에는 Ubuntu 22.04.5 LTS, x86_64, 가상 CPU 8개, `Linux-3.10.102-x86_64-with-glibc2.35`로 나왔고, 커널과 배포판이 실제로 맞는지는 따로 검증하지 않았습니다. Python은 두 버전 모두 uv로 설치했습니다. 캐시 없이 설치한 시간은 `pip install --no-cache-dir`로 쟀습니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+위에서 실행한 `cost-router hero`는 비용만 계산하고 요청은 보내지 않습니다. API로 요청을 보내는 코드는 `samples/foundry` 폴더의 `first_call.py`에 있습니다. 이 샘플은 코딩 과제 하나를 Model Router 배포에 보내고, 어느 모델이 답했는지 출력합니다.
+
+```python title="samples/foundry/first_call.py"
+--8<-- "samples/foundry/first_call.py:call"
+```
+
+위에서 만든 가상 환경을 활성화한 상태에서 Foundry용 패키지를 추가로 설치하고 샘플을 실행합니다. `--live`를 붙이지 않으면 내 컴퓨터에서 도는 연습용 서버가 대신 답하므로 Azure 계정은 필요 없습니다.
+
+=== "pip"
+
+    ```bash
+    python -m pip install -e '.[foundry]'
+    ```
+
+=== "uv"
+
+    ```bash
+    uv pip install -e '.[foundry]'
+    ```
+
+```bash
+python samples/foundry/first_call.py          # 연습용 서버로 무료 실행
+python samples/foundry/first_call.py --live   # 내 Azure 배포 호출 (요금 발생)
+```
+
+```text
+Offline replies. Nothing is sent to Azure (measured=false).
+
+requested: model-router
+answered:  grok-4-1-fast-reasoning
+tokens:    {'input': 166, 'cached': 0, 'output': 52, 'reasoning': 640}
+```
+
+답한 모델과 토큰 수는 연습용 서버가 만든 예시입니다. 전체 코드는 [`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py)에서 볼 수 있고, `--live`로 실행하기 전에 준비할 배포와 `.env`는 [Foundry API 샘플 코드](foundry-samples.md#live)에 정리했습니다.

@@ -241,10 +241,6 @@ DEMO_STRINGS = {
         'en': 'Loading the run plan&#8230;',
         'ko': '실행 계획을 불러오는 중입니다&#8230;',
     },
-    'k069': {
-        'en': 'Budget cap (USD)',
-        'ko': '예산 한도 (USD)',
-    },
     'k070': {
         'en': ' I approve this exact plan and the paid calls in it',
         'ko': ' 위 계획 그대로 유료 호출하는 데 동의합니다',
@@ -254,8 +250,8 @@ DEMO_STRINGS = {
         'ko': '승인 후 실행',
     },
     'k072': {
-        'en': "A run starts only after you approve the plan and its budget check passes. The limit is the budget in the plan above, and typing an amount here doesn't change it. ",
-        'ko': '계획을 승인하고 예산 확인을 통과해야 실행이 시작됩니다. 지출 한도는 위 계획에 적힌 예산이고, 여기에 금액을 입력해도 바뀌지 않습니다. ',
+        'en': "A run starts only after you approve the plan and its budget check passes. The spending limit is the budget in the plan above. To change it, edit the plan file and restart the server. ",
+        'ko': '계획을 승인하고 예산 확인을 통과해야 실행이 시작됩니다. 지출 한도는 위 계획에 적힌 예산입니다. 한도를 바꾸려면 계획 파일을 고치고 서버를 다시 시작하세요. ',
     },
     'k073': {
         'en': 'A run starts as measured=false',

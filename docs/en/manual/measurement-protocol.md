@@ -193,5 +193,56 @@ with no rate still cost something, so leave incomplete totals out of a ranking.
     A run more than 90 days old gets a freshness warning, which doesn't fail the check on its own.
     Check the dates of the rates separately.
 
+## Building it with the Foundry API {#foundry-api}
+
+To apply these rules you need a grade and a cost for every reply. The `grade` function checks the
+returned code with the grader from the experiments, and it leaves `passed` as `None` when the reply
+is empty. `cost_of` prices a reply at the rates of the model that answered. If the card has no rate
+for that model, as with `gpt-5.6-terra` in experiment 13, it returns `None`. Don't replace `None`
+with `False` or 0. An ungraded answer would then count as a wrong one, and an unpriced call would
+add $0 to the total.
+
+```python title="samples/foundry/grade_code.py"
+--8<-- "samples/foundry/grade_code.py:grade"
+```
+
+```python title="samples/foundry/calculate_cost.py"
+--8<-- "samples/foundry/calculate_cost.py:price"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/grade_code.py --deployment model-router-cost
+python samples/foundry/calculate_cost.py --router model-router-cost
+
+# Calls your Azure deployment (billed)
+python samples/foundry/grade_code.py --deployment model-router-cost --live
+python samples/foundry/calculate_cost.py --router model-router-cost --live
+```
+
+```text title="grade_code.py"
+answered: grok-4-1-fast-reasoning
+passed:   True
+detail:   PASS
+```
+
+```text title="calculate_cost.py"
+answered: grok-4-1-fast-reasoning
+tokens:   {'input': 166, 'cached': 0, 'output': 52, 'reasoning': 640}
+router:   $0.000023
+model:    $0.000379
+total:    $0.000402
+```
+
+`router` is Model Router's charge on the 166 input tokens, and `model` is the rest of the cost, at
+the `grok-4-1-fast` rates. All the rates come from the August 15 card unless you name another one
+with `--card`. The answer and the token counts are examples from the stand-in server on your own
+machine, so this isn't a real cost.
+
+You can read all of [`grade_code.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/grade_code.py)
+and [`calculate_cost.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/calculate_cost.py)
+on GitHub. [Foundry API sample code](foundry-samples.md) also has a sample that compares all four
+routes.
+
 The [results for 24 tasks on four routes](routing-measured-results.md) come from experiment 12.
 [Verify a routing record](ledger.md) shows how to check a saved run.

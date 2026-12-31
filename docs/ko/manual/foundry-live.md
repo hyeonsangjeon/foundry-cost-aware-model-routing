@@ -134,4 +134,40 @@ Microsoft Entra ID로 인증합니다. `cost-router foundry status`는 로컬 �
     `captured_from: live`가 적히지만 각 항목의 출처는 `recorded`입니다. 계정과 리소스 그룹을 식별할 수 있는
     정보가 들어가므로 비공개로 보관하세요.
 
-새로 측정하려면 이 명령 대신 [실행 계획을 만들고 예산을 검토하는 절차](run-plan.md)를 따릅니다.
+## Foundry API로 구현하기 {#foundry-api}
+
+아래 코드는 응답의 `usage`에서 `input`, `cached`, `output`, `reasoning`을 계산합니다. GPT 모델은
+`completion_tokens`에 추론 토큰까지 넣어 알려 주므로, 여기서 추론 토큰을 뺀 값이 `output`입니다. 위의
+`t-0003`은 `completion_tokens` 148개에서 추론 토큰 8개를 빼서 140개가 나왔습니다. 요율표에는 출력과 추론의
+요율이 따로 있어서, 빼지 않으면 추론 토큰의 비용을 두 번 더하게 됩니다. [Grok은 추론 토큰을 따로
+알려 주므로](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/grok/capabilities/reasoning)
+빼지 않습니다.
+
+```python title="samples/foundry/foundry_client.py"
+--8<-- "samples/foundry/foundry_client.py:tokens"
+```
+
+```bash
+python samples/foundry/first_call.py --task clamp-reading          # 연습용 서버로 무료 실행
+python samples/foundry/first_call.py --task clamp-reading --live   # 내 Azure 배포 호출 (요금 발생)
+```
+
+```text
+requested: model-router
+answered:  gpt-5.4-2026-03-05
+tokens:    {'input': 172, 'cached': 0, 'output': 93, 'reasoning': 640}
+```
+
+`tokens`의 네 숫자가 위의 코드로 계산한 값입니다. 내 컴퓨터에서 도는 연습용 서버가 지어낸 토큰 수라서 실제
+사용량과는 관계가 없습니다.
+
+이 페이지에서 재생한 파일에는 Grok이 답한 두 건의 `output`이 0으로 적혀 있습니다. 이 파일을 저장한 예전
+어댑터가 Grok의 응답에서도 추론 토큰을 뺐기 때문입니다. 자세한 내용은
+[실험 09](../lab-notebook/09-live-routing-proof.md#0)에 있습니다.
+
+전체 코드는 [`foundry_client.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/foundry_client.py)와
+[`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py)에
+있고, 설치 방법은 [Foundry API 샘플 코드](foundry-samples.md)에서 설명합니다.
+
+새로 측정하려면 `foundry live --live`나 이 샘플 대신
+[실행 계획을 만들고 예산을 검토하는 절차](run-plan.md)를 따릅니다.

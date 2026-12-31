@@ -155,3 +155,57 @@ Compare `mode`, `attempts` and `chosen` in the output. Both tasks select `balanc
 first gets there in order after two failures, and the second compares all its candidates in parallel.
 [Comparing four approaches on one task](head-to-head.md) shows what changes when the second task's
 candidates are tried in order too.
+
+## Building it with the Foundry API {#foundry-api}
+
+This sample applies the [rule for comparing all candidates](#selection) to deployments of real models. It
+works out the task value with the same function as the offline router and uses that router's defaults, a
+threshold of `0.75` and a minimum of two candidates. The tasks come from experiments 11–13 and don't give a
+number of changed lines or a `class`, so their value depends on difficulty alone. Only the hard ones reach
+the threshold.
+
+```python title="samples/foundry/choose_approach.py"
+--8<-- "samples/foundry/choose_approach.py:choose"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/choose_approach.py --task braid-channels
+python samples/foundry/choose_approach.py --task toll-schedule
+
+# Makes 3 calls to your Azure deployments (billed)
+python samples/foundry/choose_approach.py --task toll-schedule --live
+```
+
+```text title="braid-channels"
+value:     0.55 (medium)
+threshold: 0.75
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410  kept
+
+all 2 calls    $0.000493
+```
+
+```text title="toll-schedule"
+value:     0.85 (hard)
+threshold: 0.75
+
+gpt-5.4-nano   failed  $0.000216
+gpt-5.4-mini   failed  $0.000785
+gpt-5.4        passed  $0.018442  kept
+
+all 3 calls    $0.019444
+```
+
+`braid-channels` is a medium task, so the sample calls one deployment at a time and stops at the second,
+which passes. `toll-schedule` is hard, so the sample sends it to all three at once. When several answers
+pass, the offline router takes the candidate listed first in the policy. The sample compares what the
+answers cost and puts `kept` next to the cheapest one that passed. The costs above are examples, because a
+stand-in server on your own machine makes up the token counts.
+
+The sample doesn't look at the task type. It uses the list in `--candidates` for every task, so pass a
+different list when you run a task of another type. `--threshold` is the same setting as
+`budget.compare_min_value` in an experiment file. The code above is part of
+[`choose_approach.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/choose_approach.py).
+For other ways to choose a model, see [Foundry API sample code](foundry-samples.md#approaches).

@@ -52,5 +52,46 @@ drop in pass rate, but it doesn't exit with an error. In its output, `signals=sh
 policies used the same checks, and `coverage: 67.0%` is for the reduced policy, compared with 100% for the
 original. Here `coverage` is the [task pass rate](../manual/glossary.md).
 
+## Building it with the Foundry API {#foundry-api}
+
+You can see what dropping a model does to a single task by setting `--candidates` in the
+[sample on the experiment 01 page](01-hero.md#foundry-api). In the offline runs below, the hard task
+`toll-schedule` costs less with two cheap deployments, but neither answer passes. With `gpt-5.4` added, the third
+answer does. The task comes from experiments 11–13 and the model names are real, so you won't find either in the
+table above.
+
+```bash
+# Free, on the stand-in server (two candidates)
+python samples/foundry/try_in_order.py --task toll-schedule \
+  --candidates gpt-5.4-nano,gpt-5.4-mini
+
+# Free, on the stand-in server (the three default candidates)
+python samples/foundry/try_in_order.py --task toll-schedule
+
+# Calls your Azure deployments (billed)
+python samples/foundry/try_in_order.py --task toll-schedule --live
+```
+
+```text title="Two candidates"
+gpt-5.4-nano   failed  $0.000216
+gpt-5.4-mini   failed  $0.000785
+
+all attempts   $0.001001
+```
+
+```text title="Three candidates"
+gpt-5.4-nano   failed  $0.000216
+gpt-5.4-mini   failed  $0.000785
+gpt-5.4        passed  $0.018442
+
+all attempts   $0.019444
+```
+
+The answers come from the stand-in server, a small program on your own machine. We set it up so that the two
+small models fail hard tasks, and it makes up the token counts, so these runs don't tell you how good the models
+are or what they cost. The full file is
+[`try_in_order.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/try_in_order.py),
+and you'll find other ways to choose a model in [Foundry API sample code](../manual/foundry-samples.md).
+
 For the next experiment we kept every model and set up
 [six tasks that only the most expensive candidate could pass](04-no-free-lunch.md).

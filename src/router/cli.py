@@ -12,6 +12,8 @@ import json
 import os
 import sys
 import textwrap
+import urllib.error
+import urllib.request
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -2655,7 +2657,7 @@ def _doctor_inputs_from_plan(plan, config, *, deps_present: bool) -> DoctorInput
         deployments=deployments,
         arms=list(ex["arms"]),
         workload_path=workload_path,
-        workload_ok=Path(workload_path).is_file(),
+        workload_ok=config.resolve_path(workload_path).is_file(),
         rate_card_present=rate_card_present,
         unpriced_direct_arms=unpriced_direct,
         partial_direct_arms=partial_direct,
@@ -2781,6 +2783,25 @@ def _doctor_token_probe(plan):
     return probe
 
 
+def _get_json(url: str, token: str) -> tuple[int | None, Any]:
+    """Read-only GET with a bearer token; ``(None, None)`` when no reply arrived.
+
+    Standard library only: openai 3.x no longer installs ``httpx``, and importing
+    it here turned every access check into ``unknown``. The token is not forwarded
+    if the server redirects.
+    """
+
+    request = urllib.request.Request(url)
+    request.add_unredirected_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(request, timeout=30.0) as response:
+            return response.status, json.load(response)
+    except urllib.error.HTTPError as exc:
+        return exc.code, None
+    except (OSError, ValueError):
+        return None, None
+
+
 def _doctor_rbac_probe(plan):
     """Prove data-plane RBAC with a read-only models GET (never an inference call).
 
@@ -2796,24 +2817,15 @@ def _doctor_rbac_probe(plan):
     def probe() -> bool | None:
         if not endpoint:
             return None
-        import httpx
         from azure.identity import DefaultAzureCredential
 
         token = DefaultAzureCredential().get_token(
             "https://cognitiveservices.azure.com/.default"
         ).token
-        url = f"{endpoint.rstrip('/')}/openai/models?api-version={api_version}"
-        try:
-            resp = httpx.get(
-                url, headers={"Authorization": f"Bearer {token}"}, timeout=30.0
-            )
-        except httpx.HTTPError:
-            return None
-        if resp.status_code == 200:
-            return True
-        if resp.status_code in (401, 403):
-            return False
-        return None
+        status, _ = _get_json(
+            f"{endpoint.rstrip('/')}/openai/models?api-version={api_version}", token
+        )
+        return {200: True, 401: False, 403: False}.get(status)
 
     return probe
 
@@ -2835,7 +2847,6 @@ def _doctor_deployment_probe(plan, *, evidence_out: list[str] | None = None):
     def probe() -> bool | None:
         if not resource_id or not arms:
             return None
-        import httpx
         from azure.identity import DefaultAzureCredential
 
         token = DefaultAzureCredential().get_token(
@@ -2850,14 +2861,8 @@ def _doctor_deployment_probe(plan, *, evidence_out: list[str] | None = None):
                 f"https://management.azure.com{resource_id}/deployments/{dep}"
                 f"?api-version={ROUTING_MODE_API_VERSION}"
             )
-            try:
-                resp = httpx.get(
-                    url, headers={"Authorization": f"Bearer {token}"}, timeout=30.0
-                )
-            except httpx.HTTPError:
-                live[dep] = None
-                continue
-            live[dep] = resp.json().get("properties", {}) if resp.status_code == 200 else None
+            status, payload = _get_json(url, token)
+            live[dep] = payload.get("properties", {}) if status == 200 else None
         ok, lines = evaluate_deployment_modes(arms, live)
         if evidence_out is not None:
             evidence_out.extend(lines)

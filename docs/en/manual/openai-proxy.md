@@ -145,3 +145,37 @@ cost-router ledger proxy-verify --ledger proxy-ledger.jsonl
     Keep credentials in environment variables and out of the preset YAML. By default the proxy listens only on `127.0.0.1` and checks the `Host` and `Origin` headers of each request. It refuses redirects from the model servers.
 
     To accept connections from other machines, set the address to listen on with `--host` and add both `--allow-remote-host` and `--auth-token-env COST_ROUTER_PROXY_TOKEN`. The variable has to contain a token. With client authentication on, send that proxy token as `Authorization: Bearer <token>` on `/v1/` requests, or use it as the SDK's `api_key`. Don't use your cloud key for this.
+
+## Building it with the Foundry API {#foundry-api}
+
+`--preset` also takes the path of a YAML file. With the sample below, the proxy tries Ollama first. When that request fails or the reply isn't usable, as described above, it goes on to a model deployment on Azure AI Foundry. As with the other cloud presets, prompts can then leave your machine, and those calls are billed.
+
+```yaml title="samples/foundry/local_then_foundry.yaml"
+--8<-- "samples/foundry/local_then_foundry.yaml:targets"
+```
+
+```bash
+# Tests the preset with simulated servers (free, needs no model or key)
+cost-router proxy --smoke --preset samples/foundry/local_then_foundry.yaml
+
+# Starts the proxy (requests the local model can't answer go to Azure and are billed)
+export AZURE_AI_FOUNDRY_ENDPOINT='https://<resource>.openai.azure.com'
+export AZURE_AI_FOUNDRY_API_KEY='<key>'
+cost-router proxy --preset samples/foundry/local_then_foundry.yaml
+```
+
+```text title="First lines from the first command"
+proxy smoke PASS (preset=local-then-foundry, measured=false)
+  1. local tier-1 hit       : HTTP 200  tier=local-ollama  escalated=False  frontier_calls=0  cost=$0.00
+  2. tier-1 -> escalation   : HTTP 200  tier=foundry  escalated=True  frontier_calls=1  cost=$0.0003
+```
+
+In the second request, the first model's reply wasn't valid JSON, so the proxy went on to the `foundry` tier. The simulated servers make up the replies and token counts, so the cost is only an example.
+
+The proxy doesn't read `.env`, so set both variables in the shell that starts it. If either one is missing, the proxy prints `skipped` on the `foundry` line when it starts, and it sends nothing to Azure. With both set, every request the local model can't answer goes to Azure. If Ollama isn't running, that means every request.
+
+The proxy sends the key in an `api-key` header and can't use a Microsoft Entra ID token. If key authentication is turned off on your resource, as [Prepare Foundry access](foundry-setup.md) recommends, this preset can't call it.
+
+The file sets the proxy's budget to $5 in total and $0.50 per request. You can change those limits with `--budget-usd` and `--max-request-usd`. Add `max_completion_tokens` to your requests, because without an output limit the budget check assumes 1,024 output tokens and a real reply can be longer. Don't use `max_tokens` for this, because GPT-5 deployments reject it. Apart from that, the Python client above works as it is.
+
+The full file is [`local_then_foundry.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/local_then_foundry.yaml). The Python samples in [Foundry API sample code](foundry-samples.md) call Foundry directly and sign in with Entra ID.

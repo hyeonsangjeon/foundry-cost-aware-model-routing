@@ -27,7 +27,9 @@ for input tokens to that model's own rates. The direct route skipped both. When 
 checks, we didn't try the task again with a stronger model.
 
 - Cost got all 68 of its replies from `grok-4-1-fast-reasoning`. Its total was 95.2% below the
-  direct calls, calculated before rounding.
+  direct calls, calculated before rounding. The Cost and Balanced totals are both slightly too low,
+  because Grok answered 57 Balanced requests too and
+  [the tokens in its answers are missing from our records](../lab-notebook/09-live-routing-proof.md#zero-output-tokens-and-a-missing-router-charge).
 - Balanced got replies from Grok and two GPT models. In
   [experiment 13](../lab-notebook/13-router-modes-rate-card-gap.md) the same deployment returned a
   different mix of models, and 12 of those replies had no rate. A mode doesn't guarantee which
@@ -92,6 +94,44 @@ explains how the three ratios differ.
     The file's `savings_pct` of 95.8% compares Cost with Quality, while the 95.2% above compares Cost
     with the direct calls. The 95.8% pass rate in the table is a separate figure, 23 of 24 tasks.
     [How to read the results](../honesty.md) lists what each saving is compared with.
+
+## Building it with the Foundry API {#foundry-api}
+
+This code sends the requests and counts the tasks that pass. As in experiment 12, it sends one task
+through all four routes, repeats that as many times as you ask, and then goes on to the next task. A
+task passes when more than half of its attempts pass, so with three attempts it needs two. An attempt
+that times out doesn't count as a pass.
+
+```python title="samples/foundry/compare_routes.py"
+--8<-- "samples/foundry/compare_routes.py:loop"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/compare_routes.py --tasks 2 --repeats 3
+```
+
+With this command a small stand-in server on your machine answers instead of Azure. It returns a
+correct solution on every route and makes up the token counts, so the passes and costs below
+**aren't results from experiment 12**.
+
+```text title="Output from the stand-in server"
+route            tasks passed  graded  cost       models that answered
+router-cost      2/2           6/6     $0.002396  grok-4-1-fast-reasoning 6
+router-balanced  2/2           6/6     $0.002396  grok-4-1-fast-reasoning 6
+router-quality   2/2           6/6     $0.118838  gpt-5-2025-08-07 3, gpt-5.5-2026-04-24 3
+direct-premium   2/2           6/6     $0.195720  gpt-5.6-sol 6
+
+The answers and token counts come from the offline stand-in, not from Azure.
+```
+
+`tasks passed` is the pass rate described above, and `graded` is the grading coverage. If even one
+reply on a route has no rate, `cost` says `no rate` instead of giving a partial total.
+
+The sample has no budget and doesn't save anything, so for a paid comparison
+[review a run plan](run-plan.md) first and use `cost-router benchmark run`. The full file is
+[`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py),
+and [Foundry API sample code](foundry-samples.md) covers setup and the other samples.
 
 The [note on experiment 12](../lab-notebook/12-router-modes-measured.md) covers what we changed
 after voiding experiment 11. For the cached tokens in the same logs, see

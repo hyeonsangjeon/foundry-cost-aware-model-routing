@@ -71,5 +71,43 @@ less than always using the most expensive candidate. Those limits are set in
 `experiments/ensemble.yaml`. You can also look at this experiment in the
 [demo](/foundry-cost-aware-model-routing/demo/?run=1).
 
+## Building it with the Foundry API {#foundry-api}
+
+Model Router picks one model for each request. If you want answers from three models to the same prompt,
+you have to send three requests, and you pay for all three even if you use only one answer. This sample
+sends the prompt to three deployments at the same time and keeps the cheapest answer that passes the
+task's tests. The three model names are real and have nothing to do with the placeholders in the table
+above.
+
+```python title="samples/foundry/call_in_parallel.py"
+--8<-- "samples/foundry/call_in_parallel.py:parallel"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/call_in_parallel.py
+
+# Makes 3 calls to your Azure deployments (billed)
+python samples/foundry/call_in_parallel.py --live
+```
+
+```text title="Output from the stand-in server"
+Making 3 calls at the same time.
+
+gpt-5.4-nano   failed  $0.000082
+gpt-5.4-mini   passed  $0.000410  kept
+gpt-5.4        passed  $0.016692
+
+kept           $0.000410
+all 3 calls    $0.017185
+```
+
+`kept` is the cost of the one answer the sample keeps, and `all 3 calls` adds up all three costs before
+rounding. The stand-in server runs on your own machine and makes up the token counts, so neither amount is
+a real cost. The full file is
+[`call_in_parallel.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/call_in_parallel.py),
+and [Foundry API sample code](../manual/foundry-samples.md) explains how to install the samples and create
+the deployments.
+
 The [next experiment](06-fanout-dial.md) uses the same six tasks but stops at the first model that
 passes.

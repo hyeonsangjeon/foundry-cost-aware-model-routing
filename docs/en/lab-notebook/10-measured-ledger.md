@@ -109,5 +109,48 @@ cost.
     Records from the offline simulations go into a [separate ledger](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/src/router/ledger/record.py)
     (`measured=false`).
 
+## Building it with the Foundry API {#foundry-api}
+
+This sample saves each call as a row in a file and checks the file the way we checked the ledger above, by
+recalculating the hashes and the costs. A row of our ledger holds all six calls for a task and the rates
+used to price them. The sample writes one call per row and leaves the rates out, so its check also reads
+the [August 15 rate card](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/foundry-ext-router-2026-08-15.yaml).
+The sample's costs include two things that are missing from the ledger: the router's markup on input tokens
+and [the tokens in Grok's answers](09-live-routing-proof.md#zero-output-tokens-and-a-missing-router-charge).
+
+```python title="samples/foundry/record_calls.py"
+--8<-- "samples/foundry/record_calls.py:verify"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/record_calls.py
+
+# Makes 3 calls to your Azure deployment and saves them (billed)
+python samples/foundry/record_calls.py --live --out results/local/calls.jsonl
+```
+
+```text title="Output from the stand-in server"
+Offline replies. Nothing is sent to Azure (measured=false).
+
+Making 3 calls to model-router.
+3 rows checked. Every hash, link and cost fits.
+last hash: d3dd2ed2ef4a...
+
+The same rows, with the cost in row 2 changed from 0.01737658 to 0.000001:
+row 2: the contents don't match record_hash
+row 2: cost_usd should be 0.01737658
+```
+
+At the end of this run the sample changed one cost in a copy of the file, and row 2 failed both the hash
+check and the cost check. The replies came from a stand-in server on your own machine and have nothing to do
+with the July 20 run we checked above. The server makes up the token counts, so the costs are only examples.
+Each row includes the time it was saved, so you'll see a different last hash.
+
+[Verify a routing record](../manual/ledger.md#foundry-api) shows the code that writes the rows and the
+command that checks a saved file. The full sample is
+[`record_calls.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/record_calls.py),
+and [Foundry API sample code](../manual/foundry-samples.md) covers the setup.
+
 For [experiment 11](11-router-modes-void.md) we added a rate card that includes the router markup and a
 grader that runs the returned code.

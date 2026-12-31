@@ -13,6 +13,9 @@ Covers three seams, all network-free and cost-free:
 from __future__ import annotations
 
 import json
+import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -409,6 +412,38 @@ def test_dashboard_html_carries_fleet_panel(service: RouterService) -> None:
     assert 'id="fleetPanel"' in html
     assert "function loadFleet" in html
     assert "/fleet/run" in html
+
+
+def test_dashboard_preselects_the_saved_roles(service: RouterService, tmp_path: Path) -> None:
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not available")
+    html = service.dispatch("GET", "/").payload
+    fill = re.search(r"function fleetFill\(.*?\n\}", html, re.S).group(0)
+    load = re.search(r"async function loadFleet\(\) \{.*?\n\}", html, re.S).group(0)
+    fleet = service.dispatch("GET", "/fleet").payload
+    script = tmp_path / "fleet.js"
+    script.write_text(
+        "const els = {}; let FLEET; const EP = {fleet: '/fleet'}, D = {setMeta: ''};\n"
+        "const node = () => ({children: [], appendChild(c) { this.children.push(c); }});\n"
+        "const document = {createElement: node, createTextNode: (t) => t};\n"
+        "const $ = (id) => els[id] || (els[id] = node());\n"
+        "const esc = String, mfmt = String;\n"
+        f"const fetch = async () => ({{ok: true, json: async () => ({json.dumps(fleet)})}});\n"
+        f"{fill}\n{load}\n"
+        "const picked = (id) => els[id].children.filter((o) => o.selected).map((o) => o.value);\n"
+        "loadFleet().then(() => console.log(JSON.stringify({router: picked('selRouter'),\n"
+        "  cheapest: picked('selCheapest'), premium: picked('selPremium'),\n"
+        "  ensemble: els.fleetEnsemble.children.map((l) => l.children[0])\n"
+        "    .filter((c) => c.checked).map((c) => c.value)})));\n",
+        encoding="utf-8",
+    )
+    out = subprocess.run([node, str(script)], capture_output=True, text=True, check=True).stdout
+    roles = fleet["roles"]
+    assert json.loads(out) == {
+        "router": [roles["router"]], "cheapest": [roles["cheapest"]],
+        "premium": [roles["premium"]], "ensemble": roles["ensemble"],
+    }
 
 
 # --------------------------------------------------------------------------- #

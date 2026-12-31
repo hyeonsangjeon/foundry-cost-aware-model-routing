@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import sys
+import tomllib
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -120,7 +121,8 @@ def _install_fake_openai(monkeypatch: pytest.MonkeyPatch, response) -> dict:
                 completions=SimpleNamespace(create=lambda **_k: response)
             )
 
-    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(AzureOpenAI=FakeAzureOpenAI))
+    fake = SimpleNamespace(AzureOpenAI=FakeAzureOpenAI, Timeout=SimpleNamespace)
+    monkeypatch.setitem(sys.modules, "openai", fake)
     return captured
 
 
@@ -863,10 +865,6 @@ def _entra_config() -> FoundryConfig:
 def test_sdk_client_disables_retries_and_wires_timeouts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # httpx is only present with the [foundry] extra; the individual-cutoff
-    # assertion is meaningful only then. Without it the SDK path falls back to a
-    # single float deadline (covered by the default-timeout test below).
-    httpx = pytest.importorskip("httpx")
     captured = _install_fake_openai(monkeypatch, _canned_response("gpt-4o"))
     client = AzureModelRouterClient(
         config=_entra_config(),
@@ -877,10 +875,29 @@ def test_sdk_client_disables_retries_and_wires_timeouts(
     # The runner owns every retry: 1 reserved attempt == 1 outbound request.
     assert captured["max_retries"] == 0
     timeout = captured["timeout"]
-    # When httpx is present the four transport cutoffs reach the client.
-    assert isinstance(timeout, httpx.Timeout)
     assert timeout.connect == 3 and timeout.read == 7
     assert timeout.write == 5 and timeout.pool == 4
+
+
+def test_real_sdk_client_keeps_the_read_cutoff_not_the_overall_one() -> None:
+    # openai 3.x ships httpx2 and no httpx. The client used to import httpx, fail,
+    # and quietly hand the overall value (120 or 240 s) to the SDK instead.
+    pytest.importorskip("openai")
+    for timeouts, read in ((None, 90.0), (TransportTimeouts(read=180, overall=240), 180.0)):
+        client = AzureModelRouterClient(
+            config=_entra_config(), token_provider=lambda: "tok", timeouts=timeouts
+        )
+        assert client._sdk_client().timeout.read == read
+
+
+def test_foundry_extra_accepts_the_only_released_inference_sdk() -> None:
+    # azure-ai-inference has never had a final release, so a floor of 1.0 made
+    # `pip install -e '.[foundry]'` fail before any Foundry setup could start.
+    requirements = pytest.importorskip("packaging.requirements")
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    extra = [requirements.Requirement(r) for r in project["optional-dependencies"]["foundry"]]
+    inference = next(r for r in extra if r.name == "azure-ai-inference")
+    assert inference.specifier.contains("1.0.0b9", prereleases=True)
 
 
 def test_sdk_client_defaults_to_bounded_timeouts(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1021,7 +1038,7 @@ def test_to_httpx_omits_overall_so_the_label_is_not_cosmetic() -> None:
     and the label has to be revisited rather than left behind as a stale caveat.
     """
 
-    pytest.importorskip("httpx")
+    pytest.importorskip("openai")
     timeout = TransportTimeouts(connect=1, read=2, write=3, pool=4, overall=60).to_httpx()
     assert (timeout.connect, timeout.read, timeout.write, timeout.pool) == (1, 2, 3, 4)
     # No attribute on the httpx timeout carries the 60 s overall budget.

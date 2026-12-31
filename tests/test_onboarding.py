@@ -17,6 +17,7 @@ correctly-formed *link*.
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 import time
@@ -25,6 +26,7 @@ from pathlib import Path
 
 import pytest
 
+from router import cli
 from router import onboarding as ob
 from router.dashboard import DASHBOARD_HTML
 
@@ -292,6 +294,18 @@ def test_quickstart_maps_readiness_timeout_to_nonzero_and_tears_down(monkeypatch
     rc = qs.run(args)
     assert rc == 4  # dashboard-stage failure
     assert torn["count"] == 1  # teardown always attempted
+
+
+def test_quickstart_next_steps_name_real_files_and_commands(capsys):
+    _load_quickstart().print_track_b()
+    out = capsys.readouterr().out
+    commands = re.findall(r"cost-router ((?:[a-z]+ ?|--[a-z-]+ ?|<?[\w.]+>? ?)+)", out)
+    assert [c.split()[0] for c in commands] == ["config", "doctor", "benchmark", "benchmark"]
+    for command in commands:
+        cli.build_parser().parse_args(command.replace("<plan_hash>", "sha256:0").split())
+    created = {".foundry.local.yaml"}
+    for path in re.findall(r"[\w./-]+\.(?:yaml|md)", out):
+        assert path in created or (_ROOT / path).is_file(), f"{path} does not exist"
 
 
 def test_quickstart_reports_cleanup_failure_as_nonzero(monkeypatch):

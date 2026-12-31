@@ -111,3 +111,56 @@ You can also pick roles in the local dashboard, but the comparison it shows alwa
 we saved for experiment 10. The server's JSON lists that run's deployments under `recorded_fleet`.
 From here you can [read the saved replies](foundry-live.md) or
 [preview a new benchmark](run-plan.md).
+
+## Building it with the Foundry API {#foundry-api}
+
+This sample takes the four roles as command-line options instead of reading a fleet file. It runs one task
+from experiments 11–13 separately for each role. Unlike the saved comparison from experiment 10, it grades
+every answer with the task's tests, and its router cost includes the markup that Model Router charges on
+input tokens.
+
+| Role | Where you name its deployment | Row in the output |
+| --- | --- | --- |
+| `cheapest` | First name in `--candidates` | `cheapest only` |
+| `premium` | Last name in `--candidates` | `premium only` |
+| `ensemble` | Every name in `--candidates` | `all in parallel` |
+| `router` | `--router` | `Model Router` |
+
+```bash
+# Free, on the stand-in server (same roles as the sample fleet file)
+python samples/foundry/compare_approaches.py \
+  --candidates gpt-5.4-nano,gpt-5.4-mini,gpt-5.4 --router model-router
+
+# Makes up to 9 calls to your Azure deployments (billed)
+python samples/foundry/compare_approaches.py --live \
+  --candidates nano-demo,mini-demo,premium-demo --router router-demo
+```
+
+```text title="Output from the stand-in server"
+approach         passed  all calls      wait  deployments called
+cheapest only    no      $0.000148    0.12 s  gpt-5.4-nano
+premium only     yes     $0.017252    0.20 s  gpt-5.4
+all in parallel  yes     $0.017913    0.20 s  gpt-5.4-nano, gpt-5.4-mini, gpt-5.4
+try in order     yes     $0.000660    0.26 s  gpt-5.4-nano, gpt-5.4-mini
+Model Router     yes     $0.000437    0.20 s  model-router (grok-4-1-fast-reasoning answered)
+```
+
+The deployment names in the `--live` command are examples. Replace them with deployments on your own
+resource, and list the candidates from cheapest to most expensive. The first name always becomes
+`cheapest`, the last becomes `premium`, and the parallel group includes them all. To leave nano out of
+that group and still use it as `cheapest`, as in the selection you saved above, you need a fleet file.
+
+`try in order` isn't one of the four roles. It's a fifth approach that calls the same candidates one at a
+time and stops at the first pass. With three candidates, the roles take six calls and this approach adds
+up to three more. A stand-in server on your own machine makes up the answers, token counts and waits, so
+you can't use this output to compare models.
+
+??? example "The code that calls the deployments you name"
+    ```python title="samples/foundry/compare_approaches.py"
+    --8<-- "samples/foundry/compare_approaches.py:approaches"
+    ```
+
+The full file is [`compare_approaches.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_approaches.py),
+and [Comparing four approaches on one task](head-to-head.md#foundry-api) explains the columns in its
+output. The script that creates the deployments is in
+[Foundry API sample code](foundry-samples.md#setup) with the other samples.

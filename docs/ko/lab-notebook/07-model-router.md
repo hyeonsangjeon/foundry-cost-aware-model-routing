@@ -70,5 +70,43 @@ cost-router route-once --synth --task-id t-0002
 후보만 쓸 때보다 20% 이상 낮아야 합니다. `mix`의 통과율도 한 번만 고르는 방식보다 30퍼센트포인트 이상 높아야
 합니다(`min_escalation_gain: 0.30`).
 
+## Foundry API로 구현하기 {#foundry-api}
+
+이 샘플은 위의 `single_call`과 같은 계산식으로 실제 모델을 하나 골라 한 번만 호출합니다. 과제에 적어 둔 난이도만
+보는 단순한 규칙이라, 프롬프트를 읽고 모델을 고르는 Azure의 Model Router와는 다릅니다.
+Model Router를 호출하는 코드는 [`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py)에
+있습니다.
+
+```python title="samples/foundry/pick_once.py"
+--8<-- "samples/foundry/pick_once.py:pick"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/pick_once.py --task toll-schedule \
+  --candidates gpt-5.4-nano,gpt-5.4-mini
+
+# 내 Azure 배포를 한 번 호출 (요금 발생)
+python samples/foundry/pick_once.py --task toll-schedule \
+  --candidates gpt-5.4-nano,gpt-5.4-mini --live
+```
+
+```text title="연습용 서버의 출력"
+difficulty: hard
+value:      0.85
+picked:     gpt-5.4-mini from gpt-5.4-nano, gpt-5.4-mini
+
+answered:   gpt-5.4-mini
+result:     failed, and there is no second attempt
+cost:       $0.000785
+```
+
+과제 점수 0.85에 후보 수 2를 곱하면 1.7이고, 소수점 아래를 버리면 1입니다. 후보 번호는 0부터 매기므로 1번은 두
+번째 후보인 `gpt-5.4-mini`입니다. 이 모델의 답은 테스트에 실패했지만, 샘플은 다른 모델을 시도하지 않고 거기서
+끝납니다. 틀린 코드는 내 컴퓨터에서 도는 연습용 서버가 일부러 보낸 것이고 비용도 지어낸 토큰 수로 계산했습니다.
+그래서 실제 `gpt-5.4-mini`의 성능이나 비용은 이 출력으로 알 수 없습니다. 전체 코드는
+[`pick_once.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/pick_once.py)이고,
+모델을 고르는 다른 방식은 [Foundry API 샘플 코드](../manual/foundry-samples.md#approaches)에 있습니다.
+
 재시도를 하면 통과율은 올라가지만 기다리는 시간도 늘어납니다.
 [다음 실험에서는 과제 하나로 비용과 대기 시간을 함께 비교했습니다.](08-arena.md)

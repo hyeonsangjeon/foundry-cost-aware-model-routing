@@ -183,5 +183,52 @@ v2(`composite-rate-card-v2`)에서는 응답에 적힌 모델 이름으로 요�
     실행한 지 90일이 넘은 기록에는 경고가 나오지만 그것만으로 검사가 실패하지는 않습니다. 요율의 적용일은
     따로 확인해야 합니다.
 
+## Foundry API로 구현하기 {#foundry-api}
+
+이 페이지의 기준을 적용하려면 응답마다 채점 결과와 비용이 있어야 합니다. `grade`는 실험에 쓴 채점기로 답의
+코드를 검사하고, 답이 비어 있으면 `passed`를 `None`으로 둡니다. `cost_of`는 답한 모델의 요율로 비용을
+계산하고, 실험 13의 `gpt-5.6-terra`처럼 요율이 없으면 `None`을 돌려줍니다. `None`을 `False`나 0으로 바꾸면 안
+됩니다. 채점하지 못한 답을 틀린 답으로 세거나, 요율이 없는 호출을 $0로 더하게 됩니다.
+
+```python title="samples/foundry/grade_code.py"
+--8<-- "samples/foundry/grade_code.py:grade"
+```
+
+```python title="samples/foundry/calculate_cost.py"
+--8<-- "samples/foundry/calculate_cost.py:price"
+```
+
+```bash
+# 연습용 서버로 무료 실행
+python samples/foundry/grade_code.py --deployment model-router-cost
+python samples/foundry/calculate_cost.py --router model-router-cost
+
+# 내 Azure 배포 호출 (요금 발생)
+python samples/foundry/grade_code.py --deployment model-router-cost --live
+python samples/foundry/calculate_cost.py --router model-router-cost --live
+```
+
+```text title="grade_code.py"
+answered: grok-4-1-fast-reasoning
+passed:   True
+detail:   PASS
+```
+
+```text title="calculate_cost.py"
+answered: grok-4-1-fast-reasoning
+tokens:   {'input': 166, 'cached': 0, 'output': 52, 'reasoning': 640}
+router:   $0.000023
+model:    $0.000379
+total:    $0.000402
+```
+
+`router`는 입력 166토큰에 붙은 라우터 요금이고 `model`은 `grok-4-1-fast` 요율로 계산한 비용입니다. 요율은
+8월 15일 요율표에서 가져오고, 다른 요율표를 쓰려면 `--card`로 지정합니다. 답과 토큰 수는 내 컴퓨터에서 도는
+연습용 서버가 지어낸 예시라서 이 비용은 실제 결과가 아닙니다.
+
+전체 파일은 [`grade_code.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/grade_code.py)와
+[`calculate_cost.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/calculate_cost.py)입니다.
+네 경로를 한꺼번에 비교하는 샘플은 [Foundry API 샘플 코드](foundry-samples.md)에서 찾을 수 있습니다.
+
 실험 12의 네 경로를 나란히 놓은 표와 그래프는 [과제 24개를 네 경로로 보낸 결과](routing-measured-results.md)에
 있고, 저장한 기록을 검증하는 명령은 [라우팅 기록 검증하기](ledger.md)에서 설명합니다.

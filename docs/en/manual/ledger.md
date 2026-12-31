@@ -41,6 +41,10 @@ which asked for tests of `merge_intervals`. Its `outcome.arms` includes these tw
 | `usage.output` without reasoning | 0 | 368 |
 | `usage.reasoning` | 1,042 | 0 |
 
+Grok's `usage.output` is 0 because
+[the tokens in its answers are missing from our records](../lab-notebook/09-live-routing-proof.md#zero-output-tokens-and-a-missing-router-charge).
+That doesn't mean the answer was empty.
+
 The verifier checks each row's `record_hash`, its link to the previous row (`previous_hash`) and the
 `pricing_hash` of the saved rates. Then it recalculates the cost of each call from `usage` and
 `pricing_snapshot`. It doesn't grade the answers or compare the costs with an Azure invoice.
@@ -113,6 +117,47 @@ The output should show `summary byte-identical : yes`, `file fingerprints match:
 | Local proxy ledger | `cost-router ledger proxy-verify --ledger <file>` |
 | History of totals, no hash chain | [Read the metrics](metrics.md) |
 | Report for sharing | `cost-router measure publish --run "$RUN" --json` prints an export in your terminal and doesn't post it anywhere. Review it for identifiers, prompts and private rates before sharing. Never publish credentials or `raw_outputs`. |
+
+## Building it with the Foundry API {#foundry-api}
+
+You can keep the same kind of record for the calls your own code makes. After each reply, the `record`
+function below adds a row to a file. The row holds the model that answered, the token counts and the cost.
+The function also copies the previous row's `record_hash` into `previous_hash`, so a later check notices if
+a row in the middle was deleted or moved. Prompts and answers aren't saved, because they can contain
+private code or data and the check needs only the model and the token counts.
+
+```python title="samples/foundry/record_calls.py"
+--8<-- "samples/foundry/record_calls.py:record"
+```
+
+```bash
+# Makes 3 calls to the stand-in server, saves them and checks the file (free)
+python samples/foundry/record_calls.py --out results/local/practice.jsonl
+python samples/foundry/record_calls.py --verify results/local/practice.jsonl
+
+# Makes 3 calls to your Azure deployment and saves them (billed)
+python samples/foundry/record_calls.py --live --out results/local/calls.jsonl
+```
+
+```text title="Output of the second command"
+3 rows checked. Every hash, link and cost fits.
+last hash: da6c17149634...
+```
+
+The last hash is different for every file, because each row includes the time it was saved.
+
+Without `--live`, a small stand-in server on your own machine answers instead of Azure. `--verify` never
+contacts Azure, whichever file you give it. If the file after `--out` already exists, the sample adds rows
+to it, so keep practice rows and real calls in separate files.
+
+If rows are missing from the end of a file, the remaining rows still fit together and the check passes. To
+catch that too, write down the last hash somewhere else. The
+[experiment 10 page](../lab-notebook/10-measured-ledger.md#foundry-api) shows the `verify` code and
+what it prints when a cost has been changed.
+
+The `cost-router ledger` commands above can't read this file, because its format is different. The full
+code is in [`record_calls.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/record_calls.py),
+and [Foundry API sample code](foundry-samples.md#live) lists what to set up before you use `--live`.
 
 Replay checks that a record is consistent. It can't tell you whether enough answers were graded or
 whether every charge was priced, so read the [measurement protocol](measurement-protocol.md) before

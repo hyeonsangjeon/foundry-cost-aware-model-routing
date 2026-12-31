@@ -554,7 +554,8 @@ class RouterService:
             return ("not credentialed — set AZURE_AI_FOUNDRY_* in .env and run "
                     "`az login`; the cockpit reads Entra creds from the environment.")
         if not gates["budget_set"]:
-            return "no budget cap — set budget_usd from the dry-run estimate before running."
+            return ("no run plan — restart the dashboard with --config <plan file>; the run's "
+                    "budget comes from that plan.")
         if not gates["approved"]:
             return "not approved — the operator must click 'approve & run' to spend."
         return "blocked."

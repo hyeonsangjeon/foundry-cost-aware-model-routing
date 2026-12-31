@@ -1,6 +1,6 @@
 # CLI로 모델 선택 과정 확인하기
 
-라우터는 저렴한 모델이 검사에 실패하면 다음 모델을 시도합니다. [CLI를 설치한](install.md) 뒤 저장소 최상위 폴더에서 아래 명령을 실행하면 과제 하나에서 이 과정이 어떻게 진행되는지 JSON으로 나옵니다. 예제에 저장된 검사 결과를 읽기 때문에 모델 API는 호출하지 않습니다. 이 페이지의 다른 명령도 `--live`를 붙이지 않으면 유료 호출을 하지 않습니다.
+라우터는 저렴한 모델이 검사에 실패하면 다음 모델을 시도합니다. [CLI를 설치한](install.md) 뒤 저장소 최상위 폴더에서 아래 명령을 실행하면 과제 하나에서 이 과정이 어떻게 진행되는지 JSON으로 나옵니다. 예제에 저장된 검사 결과를 읽기 때문에 모델 API는 호출하지 않습니다. 이 페이지의 다른 명령도 `--live`를 붙이지 않으면 유료 호출을 하지 않습니다. `cost-router proxy`만 예외인데, 환경 변수에 클라우드 키가 있으면 `--live` 없이도 유료 모델을 호출할 수 있습니다.
 
 ```bash
 cost-router route-once --task-id t-0004
@@ -101,3 +101,19 @@ cost-router compare --task t-0003
     ```
 
     `select`는 고른 결과를 `.foundry-fleet.local.yaml`에 저장합니다. 이 파일을 쓰려면 `--fleet`이나 `FOUNDRY_FLEET_PATH`로 경로를 지정해야 합니다. 미리 보기는 종료 코드 `2`로 끝나는 것이 정상입니다. `foundry live`와 `foundry arena`에 `--live`를 붙이면 예산 한도나 승인 단계 없이 Azure를 바로 호출하므로 요금이 발생할 수 있습니다. Azure에서 직접 실험하려면 이 명령 대신 [실행 계획을 검토하고 승인하는 방식](run-plan.md)을 씁니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+CLI 명령이 하는 일을 직접 코드로 짤 때는 아래 샘플을 참고하면 됩니다. 파일 이름을 누르면 GitHub에서 전체 코드가 열립니다.
+
+| CLI 명령 | 샘플 | 샘플이 하는 일 |
+| --- | --- | --- |
+| `cost-router route-once` | [`choose_approach.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/choose_approach.py) | 과제 점수에 따라 후보를 순서대로 시도하거나(`ordered`) 모두 호출합니다(`compare`). |
+| `cost-router compare`, `cost-router foundry arena` | [`compare_approaches.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_approaches.py) | 과제 하나를 다섯 방식으로 처리해 비용과 대기 시간을 비교합니다. 두 명령에 나오는 방식이 모두 들어 있습니다. |
+| `cost-router foundry live` | [`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py) | Model Router에 요청을 하나 보내고 답한 모델과 토큰 수를 출력합니다. |
+| `cost-router doctor --check-identity` | [`check_access.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/check_access.py) | 프롬프트를 보내지 않고 로그인과 접근 권한을 확인합니다. 리소스 ID를 넘기면 배포마다 라우팅 모드도 보여 줍니다. |
+| `cost-router benchmark plan`, `cost-router benchmark run` | [`four_routes.example.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/four_routes.example.yaml), [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py) | YAML 파일은 라우터의 세 모드와 직접 호출을 비교하는 실행 계획의 예시이고, 두 명령에 `--config`로 넘깁니다. Python 샘플도 이 네 경로로 요청을 보내지만, 예산 한도가 없고 결과도 저장하지 않습니다. |
+| `cost-router ledger measured-replay` | [`record_calls.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/record_calls.py) | 호출을 파일에 저장하고, 그 파일의 해시와 비용을 다시 계산해 검증합니다. |
+| `cost-router proxy` | [`local_then_foundry.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/local_then_foundry.yaml) | `--preset`으로 넘기는 설정 파일입니다. 리소스 주소와 키를 환경 변수에 넣어 두면, 로컬 모델이 답하지 못한 요청이 `--live` 없이도 Foundry 배포로 가고 요금이 나옵니다. |
+
+Python 샘플은 `--live`를 붙일 때만 Azure를 호출합니다. 붙이지 않으면 내 컴퓨터에서 도는 연습용 서버가 대신 답하므로 무료입니다. 설치 방법과 나머지 샘플은 [Foundry API 샘플 코드](foundry-samples.md)에 있습니다.

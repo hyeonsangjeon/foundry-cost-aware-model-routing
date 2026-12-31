@@ -565,7 +565,8 @@ def evaluate_deployment_modes(
         if arm.get("kind") == "model_router":
             want = str(expected.get("routing_mode") or ROUTER_DEFAULT_MODE)
             got = live_routing_mode(props)
-            ok = want == got
+            # The API accepts any case, and a mode set through it can come back in lowercase.
+            ok = want.casefold() == got.casefold()
             lines.append(
                 f"{arm.get('id')} ({dep}): mode expected={want} live={got} "
                 f"{'OK' if ok else 'MISMATCH'}"

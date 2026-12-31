@@ -140,5 +140,39 @@ it can't confirm that you have access.
     `captured_from: live`, but each entry in it is labeled `recorded`. Keep the file private, because
     its metadata can identify the account and resource group.
 
-For a new measurement, [preview a run plan and review its budget](run-plan.md) instead of using this
-older command.
+## Building it with the Foundry API {#foundry-api}
+
+The code below turns the `usage` in a reply into the four counts a rate card needs: `input`, `cached`,
+`output` and `reasoning`. GPT models include reasoning in `completion_tokens`, so the code subtracts it.
+For `t-0003`, 148 completion tokens minus 8 for reasoning left 140 for `output`. Rate cards have
+separate rates for output and reasoning, so without the subtraction the reasoning tokens would be
+counted twice. [Grok reports reasoning separately](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/grok/capabilities/reasoning),
+so the code subtracts nothing for Grok.
+
+```python title="samples/foundry/foundry_client.py"
+--8<-- "samples/foundry/foundry_client.py:tokens"
+```
+
+```bash
+python samples/foundry/first_call.py --task clamp-reading          # free, on the stand-in server
+python samples/foundry/first_call.py --task clamp-reading --live   # calls your Azure deployment (billed)
+```
+
+```text
+requested: model-router
+answered:  gpt-5.4-2026-03-05
+tokens:    {'input': 172, 'cached': 0, 'output': 93, 'reasoning': 640}
+```
+
+A small stand-in server on your own machine made up the four numbers after `tokens`, so they say
+nothing about real usage. Both Grok replies in the saved file have an `output` of 0, because the
+adapter that saved them subtracted the reasoning tokens from Grok's counts too.
+[Experiment 09](../lab-notebook/09-live-routing-proof.md#zero-output-tokens-and-a-missing-router-charge)
+has the details.
+
+The code is in [`foundry_client.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/foundry_client.py),
+and [`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py)
+sends the request. [Foundry API sample code](foundry-samples.md) shows how to install and run them.
+
+For a new measurement, [preview a run plan and review its budget](run-plan.md) instead of using
+`foundry live --live` or this sample.

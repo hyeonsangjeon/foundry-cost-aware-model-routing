@@ -56,5 +56,37 @@ Before calling Azure, we had tried a smaller question on prepared examples: if a
 candidate fails, is another attempt worth it? In the [patch example](08-arena.md) the second
 candidate passed but took longer. On [six hard tasks](04-no-free-lunch.md) it saved nothing.
 
+## Building it with the Foundry API {#foundry-api}
+
+Between the runs we changed the output limit, the read timeout and the rate card. All three are set in a
+run plan, a YAML file that describes the whole comparison. Below is part of an example plan, with the output
+limit and timeouts from experiment 13. The rate card is set earlier in the file, under `rate_card`.
+Experiment 13 used the August 5 card. The example uses the August 15 card, which includes `gpt-5.6-terra`.
+
+```yaml title="samples/foundry/four_routes.example.yaml"
+--8<-- "samples/foundry/four_routes.example.yaml:limits"
+```
+
+This command reads local files and prints a summary of the plan. It doesn't contact Azure.
+
+```bash
+cost-router benchmark plan --config samples/foundry/four_routes.example.yaml
+```
+
+```text title="Part of the output"
+    planned cells   : 288
+    transport cutoffs : read 180s, overall 240s (NOT ENFORCED: no runner deadline)
+                        differs from committed default: read 90s → 180s, overall 120s → 240s
+    preregistration   : NONE PINNED — `benchmark run --live` will refuse
+```
+
+As the last line says, the example has no preregistration (the decision rules you commit before a run), so
+it can't start a paid run.
+[Review a run before spending](../manual/run-plan.md) explains what a real run needs and how it gets
+approved. The complete plan is in
+[`four_routes.example.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/four_routes.example.yaml),
+and [Foundry API sample code](../manual/foundry-samples.md#setup) has the script that creates the
+deployments.
+
 [See the four routes in experiment 12](../manual/routing-measured-results.md){ .md-button .md-button--primary }
 [Browse all 13 notes](index.md){ .md-button }

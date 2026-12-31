@@ -106,3 +106,51 @@ cost-router models show --fleet .foundry-fleet.local.yaml --json
 로컬 대시보드에서도 역할을 고를 수 있지만, 화면에 나오는 수치는 실험 10의 기록에서 가져온 것이라 역할을 바꿔도
 달라지지 않습니다. 기록할 때 쓴 리소스와 배포는 서버 응답의 `recorded_fleet`에 들어 있습니다.
 [저장된 응답을 읽는 방법](foundry-live.md)과 [벤치마크 계획을 검토하는 방법](run-plan.md)은 따로 정리했습니다.
+
+## Foundry API로 구현하기 {#foundry-api}
+
+[`compare_approaches.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_approaches.py)는
+모델 목록 파일을 읽지 않고, 네 역할에 쓸 배포를 명령 옵션으로 받습니다. 실험 11–13에 쓴 과제 하나를 역할마다
+따로 보냅니다. 실험 10의 기록과 달리 모든 답을 테스트로 채점하고, 라우터 비용에 입력 토큰 추가 요금도 넣습니다.
+
+| 역할 | 배포를 적는 곳 | 출력에 나오는 이름 |
+| --- | --- | --- |
+| `cheapest` | `--candidates`의 첫 번째 이름 | `cheapest only` |
+| `premium` | `--candidates`의 마지막 이름 | `premium only` |
+| `ensemble` | `--candidates`에 적은 이름 전부 | `all in parallel` |
+| `router` | `--router` | `Model Router` |
+
+```bash
+# 연습용 서버로 무료 실행 (예시 파일과 같은 역할 배정)
+python samples/foundry/compare_approaches.py \
+  --candidates gpt-5.4-nano,gpt-5.4-mini,gpt-5.4 --router model-router
+
+# 내 Azure 배포를 최대 9번 호출 (요금 발생)
+python samples/foundry/compare_approaches.py --live \
+  --candidates nano-demo,mini-demo,premium-demo --router router-demo
+```
+
+```text title="연습용 서버의 출력"
+approach         passed  all calls      wait  deployments called
+cheapest only    no      $0.000148    0.12 s  gpt-5.4-nano
+premium only     yes     $0.017252    0.20 s  gpt-5.4
+all in parallel  yes     $0.017913    0.20 s  gpt-5.4-nano, gpt-5.4-mini, gpt-5.4
+try in order     yes     $0.000660    0.26 s  gpt-5.4-nano, gpt-5.4-mini
+Model Router     yes     $0.000437    0.20 s  model-router (grok-4-1-fast-reasoning answered)
+```
+
+두 번째 명령에 적은 배포 이름은 예시이므로 내 리소스에 있는 배포 이름으로 바꿔서 실행합니다. `--candidates`에는
+저렴한 모델부터 적습니다. 세 역할이 이 목록 하나를 함께 쓰기 때문에, 위의 예시처럼 nano를 `cheapest`로 두고
+`ensemble`에서만 뺄 수는 없습니다. 그렇게 나누려면 모델 목록 파일을 읽는 `cost-router` 명령을 써야 합니다.
+
+`try in order`는 위의 네 역할에 없는 방식으로, 같은 후보를 하나씩 시도하다가 통과하면 멈춥니다. 후보가 세
+개면 네 역할만으로 여섯 번, 이 방식까지 더하면 최대 아홉 번 호출합니다. 답과 토큰 수, 시간은 모두 내 컴퓨터에서
+도는 연습용 서버가 정해 둔 예시라서 이 출력으로 모델을 비교할 수는 없습니다.
+
+??? example "옵션에 적은 배포를 방식마다 호출하는 코드"
+    ```python title="samples/foundry/compare_approaches.py"
+    --8<-- "samples/foundry/compare_approaches.py:approaches"
+    ```
+
+출력의 열을 읽는 방법은 [과제 하나를 네 방식으로 비교하기](head-to-head.md#foundry-api)에서 설명합니다. 배포를
+만드는 스크립트는 [Foundry API 샘플 코드](foundry-samples.md#setup)에 다른 샘플과 함께 있습니다.

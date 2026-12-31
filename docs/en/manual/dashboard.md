@@ -23,6 +23,8 @@ The four-way comparison uses hand-written check results for five examples, while
 
 Cost mode passed 23 of 24 tasks. We ran each task three times, and four of those 72 attempts timed out, so the first row counts only the 68 that were graded. The costs in this view come from recorded tokens and fixed rates, not from an Azure invoice. All of these numbers describe one run, and [Results for 24 tasks on four routes](routing-measured-results.md) has the rest of them.
 
+The dashboard only displays these results. To send tasks through the same four routes yourself, use the sample [`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py). [Foundry API sample code](foundry-samples.md) explains how to run it.
+
 ## Run the offline dashboard locally
 
 After [installing the CLI](install.md), start the server from the repository root:

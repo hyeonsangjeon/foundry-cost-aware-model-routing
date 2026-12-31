@@ -49,6 +49,7 @@ $0.20을 적용했습니다. 실험 12에서도 Grok이 Cost의 68건 전부와 
 ## 직접 호출과 비교한 비용과 통과율
 
 비용은 한 테넌트에서 측정한 사용량과 실행 전에 정해 둔 요율로 계산했고, Azure 청구액은 아닙니다.
+Grok이 답한 요청은 [답의 토큰 수가 기록에서 빠져 있어서](09-live-routing-proof.md#0) 계산한 비용이 실제보다 조금 낮습니다.
 Cost는 $0.064867, 직접 호출은 $1.340535로 Cost가 95.2% 낮았습니다. 대신 통과한 과제는 하나 적었습니다.
 통과율은 라우터의 세 모드가 각각 23/24(95.8%), 직접 호출이 24/24(100%)였습니다. 차이는
 4.17퍼센트포인트로 허용 범위인 10퍼센트포인트 안에 들었고, 네 경로 모두 최소 통과율 60%를 넘었습니다.
@@ -70,6 +71,9 @@ Cost와 Balanced는 요금 구간이 겹칠 때 통행료를 계산하는 `toll-
       `gpt-5.6-sol`은 입력 길이에 따라 요율이 다른데, 응답만 봐서는 어느 구간인지 알 수 없어 긴 입력에
       적용하는 높은 요율을 썼습니다. 그래서 입력이 짧은 요청은 실제보다 비용이 높게 계산됐을 수
       있습니다. 네 경로의 비용을 합하면 $3.269553이고 예산은 $20.00이었습니다.
+    - Grok의 답이 실제로 몇 토큰이었는지는 기록에 없어서 알 수 없습니다. 답의 길이가 `gpt-5.6-sol`과
+      비슷했다고 보면 Cost와 Balanced에 각각 $0.004 정도를 더해야 합니다. 그러면 Cost는 약 $0.069가
+      되고, 직접 호출과의 비용 차이는 95.2%에서 94.8%로 줄어듭니다.
     - 비용은 `router-cost`($0.064867), `router-balanced`($0.305492), `direct-premium`($1.340535),
       `router-quality`($1.558659) 순으로 낮았습니다. 실험 12를 사전등록하면서 고쳐 적은 예상과 같은
       순서입니다. 통과한 과제당 비용은 같은 순서로 $0.00282, $0.01328, $0.05586, $0.06777입니다.
@@ -119,5 +123,48 @@ Cost와 Balanced는 요금 구간이 겹칠 때 통행료를 계산하는 `toll-
 없는 답이 나올 수 있기 때문입니다. 전체 제한 시간도 120초에서 240초로 늘리자고 했습니다. 다만 이 값은
 계획에 기록만 할 뿐 클라이언트가 실제로 적용하지는 않습니다.
 
-[실험 13](13-router-modes-rate-card-gap.md)은 이 제안대로 설정을 바꾸고 사전등록과 계획 승인을 다시
-거쳐 8월 14일에 실행했습니다.
+## Foundry API로 구현하기 {#foundry-api}
+
+실험 12와 같은 비교를 과제 몇 개로 줄여서 해 보는 샘플입니다. 과제마다 아래 배포 네 개에 차례로 요청을
+보내고, 돌아온 코드를 테스트로 채점해 통과한 과제 수와 비용을 표로 보여 줍니다.
+
+```python title="samples/foundry/compare_routes.py"
+--8<-- "samples/foundry/compare_routes.py:routes"
+```
+
+??? example "요청을 보내고 채점하는 코드"
+    ```python title="samples/foundry/compare_routes.py"
+    --8<-- "samples/foundry/compare_routes.py:loop"
+    ```
+
+```bash
+# 연습용 서버로 무료 실행 (과제 두 개를 세 번씩)
+python samples/foundry/compare_routes.py --tasks 2 --repeats 3
+
+# 내 Azure 배포를 24번 호출 (요금 발생)
+python samples/foundry/compare_routes.py --tasks 2 --repeats 3 --live
+```
+
+```text title="연습용 서버의 출력"
+route            tasks passed  graded  cost       models that answered
+router-cost      2/2           6/6     $0.002396  grok-4-1-fast-reasoning 6
+router-balanced  2/2           6/6     $0.002396  grok-4-1-fast-reasoning 6
+router-quality   2/2           6/6     $0.118838  gpt-5-2025-08-07 3, gpt-5.5-2026-04-24 3
+direct-premium   2/2           6/6     $0.195720  gpt-5.6-sol 6
+
+The answers and token counts come from the offline stand-in, not from Azure.
+```
+
+이 표는 실험 12의 결과가 아닙니다. 내 컴퓨터에서 도는 연습용 서버는 답한 모델의 이름만 실험 12에서
+가져오고, 답과 토큰 수는 예시로 채웁니다. 그래서 여기 나온 비용이나 통과한 과제 수로 경로를 비교할 수는
+없습니다.
+
+`--tasks 24 --repeats 3`으로 실행하면 실험 12처럼 288번 시도합니다. 응답은 실험 12의 90초보다 긴
+180초까지 기다립니다. 이 샘플은 예산을 제한하지 않고 호출 기록도 남기지 않습니다. 요금을 내고 비교할 때는
+네 경로가 적힌 [`four_routes.example.yaml`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/four_routes.example.yaml)을
+복사해서 [실행 계획](../manual/run-plan.md)을 만들고, 승인을 받은 뒤에 실행하세요. 이 샘플의 전체 코드는
+[`compare_routes.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/compare_routes.py)에,
+나머지 샘플은 [Foundry API 샘플 코드](../manual/foundry-samples.md)에 있습니다.
+
+[실험 13](13-router-modes-rate-card-gap.md)은 시간 제한 변경 제안서에 적은 대로 대기 시간을 늘리고, 사전등록과
+계획 승인을 다시 거쳐 8월 14일에 실행했습니다.

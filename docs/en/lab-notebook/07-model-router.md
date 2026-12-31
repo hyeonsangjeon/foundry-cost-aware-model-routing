@@ -76,5 +76,45 @@ pass rate for `mix` and selected results that cost at least 20% less than always
 candidate. The pass rate of `mix` also has to be at least 30 percentage points above the single pick
 (`min_escalation_gain: 0.30`).
 
+## Building it with the Foundry API {#foundry-api}
+
+This sample uses the same formula as `single_call` to pick one deployment, and calls only that one. The
+formula is a rule of our own, based on the difficulty we wrote down for each task. Azure's Model Router
+doesn't work this way. It reads the prompt to choose a model.
+[`first_call.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/first_call.py)
+shows how to call the router.
+
+```python title="samples/foundry/pick_once.py"
+--8<-- "samples/foundry/pick_once.py:pick"
+```
+
+```bash
+# Free, on the stand-in server
+python samples/foundry/pick_once.py --task toll-schedule \
+  --candidates gpt-5.4-nano,gpt-5.4-mini
+
+# Makes one call to your Azure deployment (billed)
+python samples/foundry/pick_once.py --task toll-schedule \
+  --candidates gpt-5.4-nano,gpt-5.4-mini --live
+```
+
+```text title="Output from the stand-in server"
+difficulty: hard
+value:      0.85
+picked:     gpt-5.4-mini from gpt-5.4-nano, gpt-5.4-mini
+
+answered:   gpt-5.4-mini
+result:     failed, and there is no second attempt
+cost:       $0.000785
+```
+
+The task value of 0.85 times two candidates is 1.7, which rounds down to 1. Counting from zero, that's
+`gpt-5.4-mini`. Its answer failed the tests, and the run ended there without trying another deployment. The
+stand-in server on your machine sent wrong code for this task on purpose, and the cost comes from token
+counts it made up, so this doesn't show how well the real `gpt-5.4-mini` does or what it costs.
+[`pick_once.py`](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/foundry/pick_once.py)
+has the complete code, and the other ways to choose a model are in
+[Foundry API sample code](../manual/foundry-samples.md#approaches).
+
 Checking and retrying passed more tasks, but every retry adds to the wait. The
 [next experiment](08-arena.md) works out how much it adds on a single patch.
