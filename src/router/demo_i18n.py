@@ -1109,11 +1109,11 @@ ARENA_PROBLEMS: dict[str, dict[str, dict[str, str]]] = {
 ARENA_TEACHES: dict[str, dict[str, str]] = {
     'the cheapest model passes': {
         'en': 'the cheapest model passes',
-        'ko': '쉬운 과제라 가장 저렴한 모델이 통과',
+        'ko': '쉬운 과제라 가장 저렴한 후보가 통과',
     },
     'the cheapest model fails, a later one passes': {
         'en': 'the cheapest model fails, a later one passes',
-        'ko': '가장 저렴한 모델은 실패하고 다음 모델이 통과',
+        'ko': '가장 저렴한 후보는 실패하고 뒤의 후보가 통과',
     },
     'mixed': {'en': 'mixed', 'ko': '혼합'},
 }
@@ -1136,8 +1136,8 @@ ARENA_DIFFICULTIES: dict[str, dict[str, str]] = {
 }
 
 ARENA_APPROACH_LABELS: dict[str, dict[str, str]] = {
-    'cheapest': {'en': 'Cheapest model only', 'ko': '가장 저렴한 모델만'},
-    'premium': {'en': 'Premium model only', 'ko': '가장 비싼 모델만'},
+    'cheapest': {'en': 'Cheapest model only', 'ko': '가장 저렴한 후보만'},
+    'premium': {'en': 'Premium model only', 'ko': '가장 비싼 후보만'},
     'ensemble': {'en': 'All candidates in parallel', 'ko': '모든 후보 동시 호출'},
     'router': {
         'en': 'Try in order',
@@ -1452,12 +1452,12 @@ DYNAMIC = {
         'aWinCost': '가장 저렴',
         'aWinLatency': '가장 빠름',
         'aAcceptance': '통과 기준: ',
-        'aVerdictEasy': '가장 저렴한 모델이 첫 시도에 통과했습니다. 다른 모델을 더 호출하면 비용만 늘어납니다.',
+        'aVerdictEasy': '가장 저렴한 후보가 첫 시도에 통과했습니다. 다른 후보를 더 호출하면 비용만 늘어납니다.',
         'aVerdictRouter': '순서대로 시도하면 처음 통과한 모델에서 멈춥니다.',
-        'aVerdictRatio': ' 가장 비싼 모델만 쓰면 비용이 <b>{ratio}배</b>가 됩니다.',
+        'aVerdictRatio': ' 가장 비싼 후보만 쓰면 비용이 <b>{ratio}배</b>가 됩니다.',
         'aVerdictEqual': ' 여기서는 가장 비싼 후보까지 가서야 통과해 줄어든 비용이 없습니다.',
         'aVerdictEnsemble': ' 모든 후보를 동시에 호출하면 <b>{usd}</b>가 듭니다.',
-        'aVerdictLatency': ' 대신 순서대로 시도하면 가장 비싼 모델만 호출할 때보다 오래 걸립니다.',
+        'aVerdictLatency': ' 대신 순서대로 시도하면 가장 비싼 후보만 호출할 때보다 오래 걸립니다.',
         'aVerdictNone': '후보를 모두 시도했지만 검사를 통과한 모델이 없습니다.',
         'eUnavailable': '실험 결과를 불러오지 못했습니다.',
         'hUnavailable': '실험 이력을 불러오지 못했습니다.',

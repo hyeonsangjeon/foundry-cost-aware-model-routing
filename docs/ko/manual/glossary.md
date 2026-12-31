@@ -55,7 +55,7 @@
 없습니다. 비교 기준으로 쓰는 방식의 이름이고, [과제 유형별 후보](experiment-atlas.md#candidates)에서
 각각 첫 번째, 가운데, 마지막 후보를 고릅니다. 후보가 네 개면 `balanced`는 세 번째 후보를 씁니다.
 그래서 저장소를 수정하는 과제에서 `balanced`가 고르는 모델은 `balanced-pro`가 아니라
-`deep-reasoner`입니다. `all_premium`은 유형마다 마지막 후보를 쓰는 '가장 비싼 모델만' 방식이고,
+`deep-reasoner`입니다. `all_premium`은 유형마다 마지막 후보를 쓰는 '가장 비싼 후보만' 방식이고,
 `direct-premium`과는 다릅니다.
 
 ## 비용 용어 { #costs }

@@ -19,7 +19,7 @@
 | 검토 (`validate`) | **`mini-fast`** → `balanced-pro` → `deep-reasoner` | `t-0005` 재시도 로직 검토 |
 | 저장소 수정 (`repo_patch`) | `swift-coder` → **`balanced-pro`** → `deep-reasoner` → `premium-max` | `t-0003` `parse_duration` 수정 |
 
-비교 기준인 '가장 비싼 모델만'은 행마다 맨 오른쪽 후보를 쓰는 방식입니다. 가장 비싼 모델은 유형마다
+비교 기준인 '가장 비싼 후보만'은 행마다 맨 오른쪽 후보를 쓰는 방식입니다. 가장 비싼 후보는 유형마다
 달라서 테스트 작성에서는 `balanced-pro`, 계획 수립에서는 `deep-reasoner`입니다. 다섯 모델이 모두
 후보로 들어가는 유형은 없습니다.
 

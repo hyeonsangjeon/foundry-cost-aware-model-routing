@@ -365,8 +365,8 @@ cost-router experiment run curated   # run one by name
 cost-router experiment run hero --json
 ```
 
-Experiment 04 has six hard tasks that only the top model passes. Routing keeps the full pass
-rate there but saves 0%, and CI fails if a change ever reports a saving
+In experiment 04 only the most expensive candidate passes each of six hard tasks. Routing keeps
+the full pass rate there but saves 0%, and CI fails if a change ever reports a saving
 ([04 Six tasks where routing saved nothing](docs/en/lab-notebook/04-no-free-lunch.md)):
 
 ```bash
@@ -461,8 +461,8 @@ cost-router replay --workload samples/telemetry/mixed-coding-workload.sample.jso
 
 ```text
 before / after  (offline projection over synthetic data; labels.measured=false)
-  BEFORE  naive: premium model on every task   $2.23
-  AFTER   cost-aware routing                   $1.66
+  BEFORE  naive: most expensive candidate per task   $2.23
+  AFTER   cost-aware routing                         $1.66
   SAVED   $0.57  (25.5% lower)  at 100.0% coverage
   strategy  single-route=74 ensemble=26  |  clean-first=19 compared=18 escalated=55 tie-broken=8
 ```

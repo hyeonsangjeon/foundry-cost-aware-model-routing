@@ -44,7 +44,7 @@
 
 ```bash
 cost-router replay --json         # t-0006의 budget, attempts, signals, chosen 보기
-cost-router compare --task t-0006 # 가장 저렴한 모델만 쓸 때, 가장 비싼 모델만 쓸 때와 비교하기
+cost-router compare --task t-0006 # 가장 저렴한 후보만 쓸 때, 가장 비싼 후보만 쓸 때와 비교하기
 ```
 
 재생할 때는 모델을 호출하지 않고, 고른 모델의 비용만 셉니다. `t-0006`은 $0.0069이고, 세 후보를 모두

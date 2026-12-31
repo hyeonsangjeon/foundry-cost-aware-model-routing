@@ -1,12 +1,12 @@
-# limits.yaml — the boundary case where every task needs the top model.
+# limits.yaml — the boundary case where every task needs its most expensive candidate.
 #
 # A curated workload of genuinely hard tasks where, for every task, only the
 # most expensive candidate passes the offline checks. All six tasks score above
-# `compare_min_value`, so the router checks every candidate and selects the top
-# model each time. The result: routing == the naive arm, savings ≈ 0%.
+# `compare_min_value`, so the router checks every candidate and selects that
+# one each time. The result: routing == the naive arm, savings ≈ 0%.
 #
 # This is the counterexample to the default experiment. Routing cannot reduce
-# cost when every task needs the top model, although all six tasks still pass.
+# cost when every task needs its last candidate, although all six tasks still pass.
 # The `expect` block checks both sides:
 #   - min_coverage 1.0  → routing must keep every task covered, and
 #   - max_delta_pct 0.0 → routing must NOT report any (phantom) savings here.
@@ -30,7 +30,7 @@ dataset:
 policy: null           # null → bundled seed policy (src/policy/seed_policy.yaml)
 pricing: null          # null → bundled illustrative pricing (measured=false)
 
-# No cheaper-model win exists to spotlight — every task needs the top model.
+# No cheaper-model win exists to spotlight — every task needs its last candidate.
 spotlight: none
 
 # Two-sided reproducibility contract (offline projection over synthetic data).
