@@ -64,18 +64,18 @@ nav:
       - Prompt caching: manual/prompt-cache-observed.md
       - How to read the results: honesty.md
   - Lab notes:
-      - Why we ran it three times: lab-notebook/story-arc.md
+      - Three comparison runs: lab-notebook/story-arc.md
       - Foundry measurements:
-          - "09  The first five requests": lab-notebook/09-live-routing-proof.md
+          - "09  Sending five requests": lab-notebook/09-live-routing-proof.md
           - "10  Verifying saved calls": lab-notebook/10-measured-ledger.md
-          - "11  The voided comparison": lab-notebook/11-router-modes-void.md
-          - "12  Four routes compared": lab-notebook/12-router-modes-measured.md
+          - "11  First comparison (void)": lab-notebook/11-router-modes-void.md
+          - "12  Cost and pass rate": lab-notebook/12-router-modes-measured.md
           - "13  A longer timeout": lab-notebook/13-router-modes-rate-card-gap.md
       - Offline simulations:
           - "01  Cheapest model first": lab-notebook/01-hero.md
           - "02  Five decisions": lab-notebook/02-curated.md
           - "03  Dropping two models": lab-notebook/03-coverage-cliff.md
-          - "04  No savings": lab-notebook/04-no-free-lunch.md
+          - "04  Six hard tasks": lab-notebook/04-no-free-lunch.md
           - "05  Calling every candidate": lab-notebook/05-ensemble-fanout.md
           - "06  Stopping at a pass": lab-notebook/06-fanout-dial.md
           - "07  Picking once": lab-notebook/07-model-router.md
@@ -133,18 +133,18 @@ plugins:
                 - 프롬프트 캐시 분석: manual/prompt-cache-observed.md
                 - 결과를 읽는 기준: honesty.md
             - 실험 노트:
-                - 세 번 실행한 이유: lab-notebook/story-arc.md
+                - 세 번의 비교 실험: lab-notebook/story-arc.md
                 - Foundry 실측:
-                    - "09  처음 보낸 다섯 요청": lab-notebook/09-live-routing-proof.md
+                    - "09  요청 다섯 개 보내기": lab-notebook/09-live-routing-proof.md
                     - "10  호출 기록 검증": lab-notebook/10-measured-ledger.md
-                    - "11  무효로 처리한 첫 비교": lab-notebook/11-router-modes-void.md
-                    - "12  네 경로 비교": lab-notebook/12-router-modes-measured.md
+                    - "11  첫 비교 (무효)": lab-notebook/11-router-modes-void.md
+                    - "12  비용과 통과율 비교": lab-notebook/12-router-modes-measured.md
                     - "13  대기 시간 늘리기": lab-notebook/13-router-modes-rate-card-gap.md
                 - 오프라인 예제:
                     - "01  저렴한 모델부터": lab-notebook/01-hero.md
                     - "02  과제 다섯 개 따라가기": lab-notebook/02-curated.md
                     - "03  비싼 모델 빼기": lab-notebook/03-coverage-cliff.md
-                    - "04  줄지 않은 비용": lab-notebook/04-no-free-lunch.md
+                    - "04  어려운 과제 여섯 개": lab-notebook/04-no-free-lunch.md
                     - "05  후보 모두 호출": lab-notebook/05-ensemble-fanout.md
                     - "06  통과하면 멈추기": lab-notebook/06-fanout-dial.md
                     - "07  한 번만 고르기": lab-notebook/07-model-router.md

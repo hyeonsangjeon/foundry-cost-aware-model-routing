@@ -134,7 +134,7 @@ invoice.
     doesn't match or if your clone doesn't have the Git history. Missing history alone doesn't mean
     the file was edited, so restore it and try again.
 
-## Stop here unless spending is explicitly approved
+## Get approval before a paid run {#stop-here-unless-spending-is-explicitly-approved}
 
 Without `--live`, `benchmark run` (in benchmark mode) and `benchmark smoke` only show a preview, and
 they exit with code 2. For an offline check that exits successfully, use `benchmark plan`. An

@@ -1,4 +1,4 @@
-# 12 Cost and pass rate on four routes
+# 12 Comparing cost and pass rate on four routes {#12-cost-and-pass-rate-on-four-routes}
 
 [Experiment 11](11-router-modes-void.md) compared Model Router's Cost, Balanced and Quality modes
 with direct calls to `gpt-5.6-sol`. We voided it for two separate reasons: too few Quality answers
@@ -26,7 +26,7 @@ it.
 | Quality | `model-router-quality` | `gpt-5` 39, `gpt-5.5` 29 | 4 |
 | Direct | `gpt-5.6-sol` | `gpt-5.6-sol` 72 | 0 |
 
-## What we changed after experiment 11
+## Adding a cached-input rate and raising the output limit {#what-we-changed-after-experiment-11}
 
 The first change was a rate for cached input. In experiment 11, 125 Grok replies had cached tokens
 that the rate card didn't cover. On August 6 we searched Azure's retail prices and found no
@@ -48,7 +48,7 @@ experiment 12 we could grade every reply that arrived.
 We registered both changes before running experiment 12. We didn't go back and reprice the calls
 from experiment 11, and timeouts stay in the denominator in both columns.
 
-## Cost fell and one task was lost
+## Comparing cost and pass rate with direct calls {#cost-fell-and-one-task-was-lost}
 
 On these 24 tasks the Cost route came to $0.064867. Calling `gpt-5.6-sol` directly came to
 $1.340535, so Cost was 95.2% cheaper. Both figures are recorded usage from one tenant multiplied by
@@ -116,7 +116,7 @@ request to Azure.
     [look at prompt caching](../manual/prompt-cache-observed.md). That took no new calls and wasn't
     part of this preregistration.
 
-## All 11 timeouts came at the 90-second limit
+## Checking the 11 timeouts {#all-11-timeouts-came-at-the-90-second-limit}
 
 The 11 timeouts (HTTP 408) ended after 90.0 to 90.7 seconds, because 90 seconds was as long as the
 client waited to read a response. Seven were on `toll-schedule` (one of those on Quality), three on

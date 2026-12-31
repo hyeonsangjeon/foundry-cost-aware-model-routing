@@ -17,7 +17,7 @@
 # synthetic data (labels.measured = false), not a measured saving.
 
 name: ensemble
-title: "후보를 모두 호출했을 때의 비용"
+title: "후보를 모두 호출하고 비용 비교하기"
 summary: >-
   과제 여섯 개에서 후보를 모두 호출하고, 검사를 통과한 답 중 가장 저렴한 것을
   고릅니다. 통과율은 100%이고 고른 모델의 비용은 가장 비싼 후보만 쓸 때보다

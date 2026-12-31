@@ -102,8 +102,8 @@ DEMO_STRINGS = {
         'ko': '절감률은 과제 구성과 가정한 요율에 따라 달라집니다.',
     },
     'k020': {
-        'en': 'Why this model was picked',
-        'ko': '이 모델을 선택한 이유',
+        'en': 'Selection steps for one task',
+        'ko': '과제별 선택 과정',
     },
     'k021': {
         'en': 'All passed',
@@ -499,7 +499,7 @@ DEMO_STRINGS = {
     },
     'k142': {
         'en': 'Dropping the two most expensive models',
-        'ko': '비싼 모델 두 개를 뺐을 때',
+        'ko': '비싼 모델 두 개를 빼고 다시 실행하기',
     },
     'k143': {
         'en': 'We replayed the same 100 tasks with the default policy and again without the two most expensive models (',
@@ -562,8 +562,8 @@ DEMO_STRINGS = {
         'ko': '실험 03 읽기&nbsp;→',
     },
     'k160': {
-        'en': 'What it costs to call every candidate',
-        'ko': '후보를 모두 호출했을 때의 비용',
+        'en': 'Extra call cost at each threshold',
+        'ko': '기준값별 추가 호출 비용 비교하기',
     },
     'k161': {
         'en': 'When you raise the threshold ',
@@ -865,8 +865,8 @@ MEASURED = {
         'cCov': 'Attempts graded',
         'cells': '{n} graded attempts',
         'head': 'The Cost route was <b>{cheaper}% cheaper</b> than calling <code>gpt-5.6-sol</code> directly. Its pass rate was also {gap} percentage points lower, <b>{qCost}</b> against {qPrem}.',
-        'domH': 'The Quality route cost more than the direct calls and passed fewer tasks.',
-        'domP': 'It cost {qCostUsd} against {premUsd}, and its pass rate was {qQual} against {premQual}.',
+        'domH': 'Comparing Quality with direct calls',
+        'domP': 'The Quality route cost {qCostUsd} and passed {qQual} of the tasks. The direct calls cost {premUsd} and passed {premQual}.',
         'setupTitle': 'How we ran it',
         'setupNote': "The public file (published.json) has aggregates only. The prompts, the answers and the account details aren't in it.",
         'setEvidence': 'Verification',
@@ -920,8 +920,8 @@ MEASURED = {
         'cCov': '채점한 시도',
         'cells': '채점한 시도 {n}번',
         'head': 'Cost 경로는 <code>gpt-5.6-sol</code>을 직접 호출할 때보다 비용이 <b>{cheaper}% 낮았습니다</b>. 과제 통과율도 <b>{qCost}</b>로 직접 호출({qPrem})보다 {gap}퍼센트포인트 낮았습니다.',
-        'domH': 'Quality 경로는 직접 호출보다 비용이 높았고 통과한 과제는 적었습니다.',
-        'domP': 'Quality의 비용은 {qCostUsd}, 직접 호출은 {premUsd}였습니다. 과제 통과율은 각각 {qQual}와 {premQual}였습니다.',
+        'domH': 'Quality 경로와 직접 호출 비교하기',
+        'domP': 'Quality 경로는 비용이 {qCostUsd}, 과제 통과율이 {qQual}였습니다. 직접 호출은 비용이 {premUsd}, 과제 통과율이 {premQual}였습니다.',
         'setupTitle': '실험 방법',
         'setupNote': '공개한 파일(published.json)에는 집계한 값만 있습니다. 프롬프트와 답안 원문, 계정 정보는 들어 있지 않습니다.',
         'setEvidence': '검증',
@@ -978,8 +978,8 @@ EXPERIMENT_I18N = {
     },
     'ensemble': {
         'title': {
-            'en': 'Experiment 05: What it costs to call every candidate',
-            'ko': '실험 05: 후보를 모두 호출했을 때의 비용',
+            'en': 'Experiment 05: Calling every candidate',
+            'ko': '실험 05: 후보를 모두 호출하고 비용 비교하기',
         },
         'summary': {
             'en': 'All six tasks call every candidate at once. The router keeps the cheapest answer that passes, and the answers it leaves out still cost money.',
@@ -998,8 +998,8 @@ EXPERIMENT_I18N = {
     },
     'limits': {
         'title': {
-            'en': 'Experiment 04: Six tasks where routing saved nothing',
-            'ko': '실험 04: 비용이 전혀 줄지 않은 여섯 과제',
+            'en': 'Experiment 04: Routing six hard tasks',
+            'ko': '실험 04: 어려운 과제 여섯 개에 라우터 사용하기',
         },
         'summary': {
             'en': 'Only the most expensive candidate passes on each of these tasks, so the selected models cost the same as using it every time. The calls to the other candidates cost extra.',
@@ -1009,7 +1009,7 @@ EXPERIMENT_I18N = {
     'single-call': {
         'title': {
             'en': 'Experiment 07: Picking once versus checking first',
-            'ko': '실험 07: 한 번만 고르기와 검사하고 고르기',
+            'ko': '실험 07: 한 번만 고르기와 검사 후 고르기 비교하기',
         },
         'summary': {
             'en': "Picking one model by estimated difficulty passes fewer tasks than checking each answer and trying another candidate when it fails. Both are offline simulations, so they don't measure a real product.",

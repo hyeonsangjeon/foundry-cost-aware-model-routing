@@ -1,4 +1,4 @@
-# 04 Six tasks where routing saved nothing
+# 04 Routing six hard tasks {#04-six-tasks-where-routing-saved-nothing}
 
 We set up six hard tasks so that only the most expensive candidate passed each one. The router had every
 model available and passed all six, but the models it selected cost $0.24, the same as the baseline of
@@ -7,7 +7,7 @@ always using the most expensive candidate.
 The model names are made up. We wrote the [check results](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/hard-tasks-signals.sample.json)
 by hand and didn't call a model (`measured=false`), so this doesn't show how real models do on hard tasks.
 
-## The most expensive candidate depends on the task type
+## Check results for each task {#the-most-expensive-candidate-depends-on-the-task-type}
 
 The router gives each task a value based on its difficulty, size and type. All six came out at 0.85 or higher,
 above the 0.75 threshold for `compare` mode, so the router checked every candidate instead of stopping at the
@@ -51,5 +51,5 @@ to cost the same as the baseline. A saving on these tasks would be a bug, and th
 fails if a change to the inputs or the calculation produces one. The second command lists the model selected
 for each task.
 
-The next note, [What it costs to call every candidate](05-ensemble-fanout.md), covers tasks that more than
+The next note, [Calling every candidate](05-ensemble-fanout.md), covers tasks that more than
 one candidate can pass.

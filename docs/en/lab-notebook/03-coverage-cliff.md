@@ -1,4 +1,4 @@
-# 03 Dropping two expensive models lost 33 tasks
+# 03 Dropping the two most expensive models {#03-dropping-two-expensive-models-lost-33-tasks}
 
 We took `deep-reasoner` and `premium-max` out of the routing policy and ran the 100 tasks from
 [experiment 01](01-hero.md) again. The selected models cost $0.73 instead of $1.66, but the pass rate
@@ -7,7 +7,7 @@ fell from 100% to 67%. The other 33 tasks no longer had a candidate that passed.
 Like experiment 01, this is an offline simulation with made-up model names, and no model was called
 (`measured=false`). Both policies used the same generated check results and example rates.
 
-## Where the 33 failures came from
+## Failures by task type {#where-the-33-failures-came-from}
 
 On the review task `t-0010`, `mini-fast` and `balanced-pro` both failed lint. With the original policy the
 router went on to `deep-reasoner`, which passed. With the [reduced policy](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/experiments/policies/cost-cut.yaml)
@@ -23,13 +23,13 @@ it had no candidates left to try.
 With the original policy, `deep-reasoner` passed 26 of these tasks and `premium-max` passed the other 7. The
 reduced policy left every task at least two candidates, but on these 33 none of them passed.
 
-!!! warning "The 38.9% and 25.5% savings have different baselines"
+!!! warning "Baselines for the 38.9% and 25.5% savings"
     The CLI reports a saving of 38.9% for the reduced policy and 25.5% for the original. It compares each
     policy with the most expensive candidates in that policy, so taking two models out also lowered the
     baseline, from $2.23 to $1.19. The two percentages can't be compared directly, and the reduced policy's
     pass rate is 33 percentage points lower as well.
 
-??? info "Why both policies use the same checks"
+??? info "Using the same checks for both policies"
     With `--synth`, the regression command merges the candidates of both policies and generates one set of
     check results. In that set the most expensive candidate for each task type always passes. When a policy
     leaves that candidate out, its next most expensive one isn't guaranteed to pass. If you ran the two

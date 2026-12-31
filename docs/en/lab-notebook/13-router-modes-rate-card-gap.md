@@ -29,7 +29,7 @@ Balanced. The four-route total of $4.196595, against a budget of $20.00, leaves 
 out too. Costs here are recorded usage multiplied by our rates. We haven't checked them against
 an Azure invoice.
 
-## The models behind Balanced changed
+## Comparing the models behind Balanced {#the-models-behind-balanced-changed}
 
 On August 6, in experiment 12, Grok wrote 57 of the 69 Balanced replies and `gpt-5.4` and
 `gpt-5.5` wrote the other 12. Eight days later, in experiment 13, we sent 72 requests to the same
@@ -43,7 +43,7 @@ The mode name alone wasn't much help in predicting cost, either. Balanced cost $
 experiment 12. In experiment 13, just the 60 replies we could price came to $1.327674. Since
 12 replies are missing from that figure, we can't say how much the total changed.
 
-## The model missing from the rate card
+## Adding the missing models to a new rate card {#the-model-missing-from-the-rate-card}
 
 At first we thought Azure didn't sell `terra`. When we looked again, its public rates had been in
 effect since July 1, 2026, 44 days before the run. The gap was ours. We had built the rate card
@@ -80,7 +80,7 @@ We now look for missing rates at two points.
     added the deployment check. You can run the check offline with
     `python -m pytest -q tests/test_deployed_set_coverage.py`.
 
-??? note "What we predicted and what happened"
+??? note "Predictions and results"
 
     The [preregistration](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/prereg-03d3-router-modes.md)
     predicted that every call could be priced, and 12 could not. The costs we could calculate came
@@ -120,6 +120,6 @@ We now look for missing rates at two points.
       `cost-router measure replay --run <run-directory>` reproduces the summary byte for byte. The
       answers themselves aren't public. The run keeps `output_sha256` so they can be verified.
 
-Looking at the Balanced replies also made us wonder whether the model and the recorded cache tokens
+After experiment 13 we also checked whether the model and the recorded cache tokens
 change when the same prompt is sent again. We reread the saved logs without making new calls and wrote
-up the results in [What the logs show about prompt caching](../manual/prompt-cache-observed.md).
+up the results in [Checking prompt caching in the saved logs](../manual/prompt-cache-observed.md).

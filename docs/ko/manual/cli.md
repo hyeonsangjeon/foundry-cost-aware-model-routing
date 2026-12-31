@@ -50,7 +50,7 @@ cost-router compare --task t-0003
 | `cost-router serve` | 로컬 대시보드. `cost-router hero --serve`로 띄우면 자동으로 재생되는 주소도 나옵니다. |
 | `cost-router proxy --smoke` | 모의 응답으로 [OpenAI 호환 프록시](openai-proxy.md)를 점검한 결과 |
 
-??? question "같은 과제인데 왜 다른 모델을 고르나요?"
+??? info "같은 과제에서 다른 모델을 고르는 경우"
     ```bash
     cost-router route-once --task-id t-0003
     cost-router route-once --task-id t-0003 --synth

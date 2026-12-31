@@ -1,11 +1,11 @@
-# Why we ran the same 24 tasks three times
+# Running the same comparison three times {#why-we-ran-the-same-24-tasks-three-times}
 
 We put together 24 coding tasks to compare Model Router's three modes with calling
-`gpt-5.6-sol` directly. We ended up running them three times, because each run turned up
-something to fix. We voided the first comparison, lost tasks to timeouts in the second and
+`gpt-5.6-sol` directly. We ran the comparison three times and changed the settings after each of the
+first two runs. We voided the first comparison, lost tasks to timeouts in the second and
 got answers from a model with no rate in the third.
 
-## We voided the first comparison
+## Voiding the first comparison {#we-voided-the-first-comparison}
 
 In [experiment 11](11-router-modes-void.md) the output limit was too low, so too few of the
 Quality answers could be graded. Separately, 125 attempts had no usable rate for cached input.
@@ -13,13 +13,13 @@ Either problem would have been enough to void the comparison.
 
 We kept the notes anyway, because they explain why the settings changed in the next run.
 
-## The second comparison had 11 timeouts
+## Checking the timeouts in the second comparison {#the-second-comparison-had-11-timeouts}
 
 For [experiment 12](12-router-modes-measured.md) we filled in the cached-input rate and raised
 the output limit, which let us price all four routes. Each router mode passed 23 of the
 24 tasks. The direct calls passed all 24.
 
-We opened the logs to see which task the cheaper models couldn't solve. Cost and Balanced had
+We checked the logs to see which task each mode had missed. Cost and Balanced had
 missed `toll-schedule`, and Quality had missed `dedupe-stable`. In each case all three attempts
 had timed out, because the client waited no more than 90 seconds to read a response. All 11
 requests cut off that way had gone through the router.
@@ -28,7 +28,7 @@ We had decided before the run that a task needed two passing attempts out of thr
 answer that never arrives can't pass. That's a fair rule if you're waiting for a patch, but it
 doesn't show which model writes better code. So the next thing we changed was the wait.
 
-## In the third comparison, different models answered
+## Checking which models answered in the third comparison {#in-the-third-comparison-different-models-answered}
 
 [Experiment 13](13-router-modes-rate-card-gap.md) raised the read timeout to 180 seconds. Only
 one attempt timed out, and all four routes passed all 24 tasks. The settings also listed a
@@ -46,7 +46,7 @@ The rate card for experiment 13 had no entry for `gpt-5.6-terra`. We couldn't pr
 12 replies, so we didn't publish a saving for Balanced. The replies name the models but don't
 say why Foundry chose them.
 
-## What we look at alongside the cost
+## Reading cost alongside other results {#what-we-look-at-alongside-the-cost}
 
 After three runs, we read a cost together with which model answered, how many requests never
 came back and whether every reply had a rate. Even when all of that checks out, the numbers

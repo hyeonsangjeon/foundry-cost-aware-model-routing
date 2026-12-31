@@ -7,7 +7,7 @@ The dashboard shows which model the router picked for each task and why. The pub
 [Open the 100-task example](/foundry-cost-aware-model-routing/demo/?run=1). It starts playing when the page loads.
 
 1. Start with the two costs: $2.23 for the most expensive candidate on every task, and $1.66 for the answers the router selected. Both pass all 100 simulated tasks. The router also made attempts that failed or weren't used. With all 254 attempts counted, its total is $3.36.
-2. Under **Why this model was picked**, select `t-0078`. `mini-fast` passes on the first try, so the router never gets to `balanced-pro` or `deep-reasoner`. All three are sample names, not deployed models.
+2. Under **Selection steps for one task**, select `t-0078`. `mini-fast` passes on the first try, so the router never gets to `balanced-pro` or `deep-reasoner`. All three are sample names, not deployed models.
 3. Choose **Try one task**. The default example, `t-0003`, asks for a patch that can parse `1h30m`. `swift-coder` fails the simulated compile and test checks. The sequential approach then tries `balanced-pro`, which passes, and stops.
 
 The four-way comparison uses hand-written check results for five examples, while the 100-task simulation generates its own. The same task can therefore come out differently in the two. Both show `measured=false`, and the response times are estimates as well. [Comparing four approaches on one task](head-to-head.md) puts the four side by side.

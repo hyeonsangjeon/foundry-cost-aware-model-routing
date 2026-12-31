@@ -1,4 +1,4 @@
-# 05 What it costs to call every candidate
+# 05 Calling every candidate {#05-what-it-costs-to-call-every-candidate}
 
 We set up six tasks that more than one model could pass. The router ran every candidate on each task
 and kept the cheapest result that passed. Those six results cost $0.13. With the other 14 attempts
@@ -8,7 +8,7 @@ This is an offline simulation. The five model names are placeholders, the rates 
 wrote the [check results](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/ensemble-fanout-signals.sample.json)
 by hand, so no real model was called (`measured=false`).
 
-## Two models passed the same test-writing task
+## Comparing candidates on a test-writing task {#two-models-passed-the-same-test-writing-task}
 
 In [experiment 04](04-no-free-lunch.md), `balanced-pro` was the only model that passed `t-0032`. For
 experiment 05 we changed the check results so that `swift-coder` passes it as well.
@@ -28,7 +28,7 @@ The same rule chose a different model for `t-0024`, a repository patch. `swift-c
 `balanced-pro` failed the tests, while `deep-reasoner` and `premium-max` both passed. The router kept
 `deep-reasoner` because it comes before `premium-max` in price order.
 
-!!! note "The 47.0% reduction covers only the selected models"
+!!! note "What the 47.0% reduction counts"
     Using the most expensive candidate on all six tasks costs $0.250728. The six selected results
     cost $0.132801, which is 47.0% less. That leaves out $0.364011 for the candidates we ran and
     didn't select. With them the total is $0.496812, nearly twice the cost of using the most expensive

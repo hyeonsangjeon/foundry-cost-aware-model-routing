@@ -124,7 +124,7 @@ saved with `cost_usd: null` and `pricing.priced: false`, and `pricing.reason` sa
 missing. The run summary then has `cost_complete: false` and `savings_claim_allowed: false`. A call
 with no rate still cost something, so leave incomplete totals out of a ranking.
 
-??? note "Why experiment 12 has two savings percentages"
+??? note "The two savings percentages in experiment 12"
     Cost was 95.2% cheaper than the direct calls (`1 − 0.064867 / 1.340535`). The public field
     `cost.savings_pct` says 95.8%, because it compares the cheapest route with the most expensive
     one among those whose replies could all be priced. In experiment 12 the most expensive was

@@ -1,4 +1,4 @@
-# 08 The cheapest passing approach took the longest
+# 08 Comparing cost and wait time {#08-the-cheapest-passing-approach-took-the-longest}
 
 We took one patch task and compared the cost and the wait for four approaches. Of the three that passed,
 the cheapest one tried `swift-coder` first and moved on to `balanced-pro` when that failed. It also had
@@ -28,7 +28,7 @@ Trying them in order stops at `balanced-pro`, and the wait is the two attempts a
 approach always goes in order, unlike the default router, which compared all four candidates on this task
 in experiment 02.
 
-!!! note "The in-order cost counts only the attempt that passed"
+!!! note "What the in-order cost counts"
     The $0.032793 for trying in order is the cost of `balanced-pro` alone, because for this approach the
     CLI counts only the selected result. Premium alone costs 2.5 times that, and running all four costs
     5.5 times that. With the failed `swift-coder` attempt included, trying in order costs $0.039473. Its
@@ -38,7 +38,7 @@ in experiment 02.
     in parallel have the same wait, and premium gets the mark because it comes first in the table. The
     CLI doesn't rank the three passing results by quality.
 
-## When the first attempt passes
+## A task that passes on the first attempt {#when-the-first-attempt-passes}
 
 Task `t-0001` asks for a `slugify` function. `mini-fast` passes it on the first attempt, so using only
 the cheapest model and trying models in order come out the same, at $0.000487 and 3,080 ms. Premium,

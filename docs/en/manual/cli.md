@@ -48,7 +48,7 @@ To see more decisions, run `cost-router replay`, which prints five of them, or [
 | `cost-router serve` | Starts the local dashboard. `cost-router hero --serve` also prints a link that starts the simulation. |
 | `cost-router proxy --smoke` | Tests the [OpenAI-compatible proxy](openai-proxy.md) with simulated replies. |
 
-??? question "When the same task gets a different model"
+??? info "When the same task gets a different model"
     ```bash
     cost-router route-once --task-id t-0003
     cost-router route-once --task-id t-0003 --synth

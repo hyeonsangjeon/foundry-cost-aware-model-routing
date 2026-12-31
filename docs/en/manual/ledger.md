@@ -45,7 +45,7 @@ The verifier checks each row's `record_hash`, its link to the previous row (`pre
 `pricing_hash` of the saved rates. Then it recalculates the cost of each call from `usage` and
 `pricing_snapshot`. It doesn't grade the answers or compare the costs with an Azure invoice.
 
-??? note "Why the original rates stay in the ledger"
+??? note "Recording the missing charge in a separate file"
     A rate card from a later date can't show what applied on the day of the call. We left the
     original files unchanged and documented the missing charge in
     `samples/annotations/legacy-router-pricing.annotation.json`. That note identifies the usage file,

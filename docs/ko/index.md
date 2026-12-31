@@ -8,11 +8,11 @@ hide: [navigation, toc]
 
 <div class="lab-kicker"><span class="lab-measured">Azure AI Foundry</span> / 실험 12</div>
 
-# 배포 하나에서<br>**세 모델이 답했습니다** {#foundry}
+# 배포 하나로<br>**세 가지 모델 사용하기** {#foundry}
 
-코딩 과제 24개를 네 경로로 세 번씩 보냈습니다. Balanced 경로는 배포가 하나인데,
-요청에 따라 Grok이 답하기도 하고 GPT가 답하기도 했습니다.
-경로를 바꿔 보면 답한 모델과 비용이 나옵니다.
+Model Router는 요청마다 모델을 하나씩 골라 줍니다. 실험 12에서는 코딩 과제 24개를 네 경로로
+세 번씩 보냈고, Balanced 경로에서는 배포 하나로 Grok, GPT-5.4, GPT-5.5를 사용했습니다.
+경로를 바꾸면 사용한 모델과 비용을 비교할 수 있습니다.
 
 [실험 보드 :material-arrow-right:](lab-notebook/index.md){ .md-button .md-button--primary }
 [:material-play-outline: 오프라인 데모](/foundry-cost-aware-model-routing/ko/demo/?run=1){ .md-button }
@@ -34,12 +34,12 @@ hide: [navigation, toc]
 
 <div class="lab-kicker">오프라인 예제 / 실험 02</div>
 
-## 첫 답이 검사를 통과하지 못하면
+## 통과할 때까지 다음 모델 시도하기 {#_1}
 
 테스트 코드를 작성하는 과제입니다. 답이 검사를 통과하지 못할 때만 다음 후보에게 맡깁니다.
 모델 이름과 검사 결과는 예제용으로 미리 만들어 뒀습니다.
 
-[선택 과정 따라가기 :material-arrow-right:](manual/concept.md)
+[모델을 고르는 과정 보기 :material-arrow-right:](manual/concept.md)
 
 </div>
 <div class="lab-trace" markdown>
@@ -57,9 +57,9 @@ hide: [navigation, toc]
 
 -   :material-notebook-outline: **실험 노트**
 
-    [같은 과제 24개를 세 번 실행한 이유](lab-notebook/story-arc.md)
+    [같은 과제 24개로 세 번 비교하기](lab-notebook/story-arc.md)
 
-    첫 비교는 무효였고, 그다음에는 시간 초과와 빠진 요율이 문제였습니다.
+    두 번째에는 요율표와 출력 한도를, 세 번째에는 대기 시간을 바꿨습니다.
 
 -   :material-console: **첫 실행**
 
@@ -75,7 +75,7 @@ hide: [navigation, toc]
 
 </div>
 
-??? question "내 Foundry 배포도 측정할 수 있나요?"
+??? info "내 Foundry 배포 측정하기"
 
     이 사이트에서는 저장된 결과만 볼 수 있고, 측정은 내 컴퓨터에서 합니다.
     [Foundry를 설정](manual/foundry-setup.md)하고 [실행 계획과 예산을 검토](manual/run-plan.md)한 다음

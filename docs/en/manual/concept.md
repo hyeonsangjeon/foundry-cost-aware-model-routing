@@ -83,5 +83,5 @@ out whether or not the first one passed, so they weren't retries.
   both a pass rate and a grading coverage. The [glossary](glossary.md) explains the difference.
 
 The project reads the number of cached tokens from each reply. It doesn't set a cache key or tie
-requests to one model. [What the logs show about prompt caching](prompt-cache-observed.md) describes
+requests to one model. [Checking prompt caching in the saved logs](prompt-cache-observed.md) describes
 what we found in those records.
