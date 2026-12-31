@@ -267,7 +267,7 @@ def test_coverage_state_warns_below_full(service: RouterService, tmp_path) -> No
 def test_dashboard_shows_three_way_strategy_comparison(service: RouterService) -> None:
     html = service.dispatch("GET", "/").payload
     # P1: three labeled strategies, each with its own cost + coverage element.
-    for label in ("all-mini", "all-premium", "cheapest-first escalation"):
+    for label in ("all-mini", "all-premium", "cheapest candidate first"):
         assert label in html
     for cost_id in ('id="miniVal"', 'id="premVal"', 'id="afterVal"'):
         assert cost_id in html
@@ -286,14 +286,15 @@ def test_dashboard_explains_cost_and_coverage(service: RouterService) -> None:
     # The scatter states what each option costs and solves; only the cost-aware
     # mix reaches the top-left (full coverage, low cost) corner.
     assert 'id="frontier"' in html
-    assert "what each strategy costs and how many tasks it solves" in html
+    assert "What each approach costs and how many tasks it solves" in html
     assert "renderFrontier" in script
     # rendered from the same strategies payload and wired into the replay run.
     assert "s.strategies" in script
     assert "renderFrontier(s)" in script
-    # it draws an inline SVG scatter (no external chart lib) with a both-win zone.
+    # it draws an inline SVG scatter (no external chart lib) and marks where the
+    # pass rate matches the most expensive approach for less money.
     assert "<svg" in script and "<circle" in script
-    assert "both-win zone" in script
+    assert "same pass rate, lower cost" in script
 
 
 def test_regression_endpoint_returns_coverage_cliff(service: RouterService) -> None:
@@ -382,7 +383,7 @@ def test_dashboard_shows_arena_panel(service: RouterService) -> None:
     html = service.dispatch("GET", "/").payload
     script = re.search(r"<script>(.*)</script>", html, re.S).group(1)
     assert 'id="arenaPanel"' in html
-    assert "One problem, four routing strategies" in html
+    assert "Comparing four approaches on one task" in html
     for element_id in (
         'id="arenaTasks"',
         'id="arenaProblem"',
@@ -434,8 +435,8 @@ def test_render_cliff_sets_bars_and_delta(service: RouterService, tmp_path) -> N
         "if (els.cliffBaseCov.textContent !== '100.0%') throw new Error('base cov');\n"
         "if (els.cliffCandCov.textContent !== '67.0%') throw new Error('cand cov');\n"
         "if (els.cliffDrop.textContent.indexOf('33') < 0) throw new Error('drop pts');\n"
-        "if (els.cliffTakeaway.textContent.indexOf('dropped work') < 0)"
-        " throw new Error('takeaway');\n"
+        "if (!/Fewer tasks were solved.*count the difference as a saving/"
+        ".test(els.cliffTakeaway.textContent)) throw new Error('takeaway');\n"
         "if (els.cliffPanel.hidden !== false) throw new Error('panel must reveal');\n"
         "console.log('ok');\n"
     )
@@ -449,9 +450,9 @@ def test_render_cliff_sets_bars_and_delta(service: RouterService, tmp_path) -> N
 def test_dashboard_headline_names_the_mechanism(service: RouterService) -> None:
     html = service.dispatch("GET", "/").payload
     script = re.search(r"<script>(.*)</script>", html, re.S).group(1)
-    # P3: headline names cheap-first + selective escalation, not just the %.
-    assert "cheap-first routing" in script
-    assert "needed the top" in script
+    # P3: the headline says how the router picks a model, not just the %.
+    assert "tried candidates from the cheapest up or compared them all" in script
+    assert "picked the most expensive model" in script
     # count comes from the run's top-tier usage, not a hard-coded number.
     assert "MODEL_ORDER" in script and "by_model" in script
 
@@ -461,7 +462,7 @@ def test_dashboard_states_cheap_vs_premium_volume_split(service: RouterService) 
     # P2: usage panel carries a split line filled from real counts.
     assert 'id="usageSplit"' in html
     assert "renderUsageSplit" in html
-    assert "Cheap tiers carried the volume" in html
+    assert "tasks used the cheapest models" in html
 
 
 def test_dashboard_run_button_is_reentrancy_safe(service: RouterService) -> None:

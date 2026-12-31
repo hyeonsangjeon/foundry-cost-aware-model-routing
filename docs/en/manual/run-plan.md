@@ -1,19 +1,18 @@
 # Review a run before spending
 
-How many prompts will leave your machine, which deployments will receive
-them, and how much are you authorizing? `benchmark plan` answers these
-questions **without contacting Azure**. A plan is a proposal, not permission
-to run it.
+`benchmark plan` shows how many prompts a run would send, which deployments would receive them and
+how much spending you'd be approving. It doesn't contact Azure. Printing a plan isn't permission to
+run it, and a paid run always needs explicit approval first.
 
 ## Preview the sample
 
-From the repository root, no credentials or local configuration required:
+Run this from the repository root. It needs no credentials or local configuration.
 
 ```bash
 cost-router benchmark plan --config foundry.example.yaml
 ```
 
-Selected lines from the preview:
+The preview includes these lines:
 
 ```text
   live_ready        : no
@@ -27,27 +26,26 @@ Selected lines from the preview:
     worst-case reservation : $0.10 (whole ceiling reserved before dispatch)
 ```
 
-The sample checks connectivity, not quality. It proposes three prompts:
-write `slugify`, summarize a repository as JSON and fix `parse_duration`.
-Each would go to `model-router` once. **Three tasks × one strategy × one
-repetition = three planned results** (called cells). The backend that would
-answer each prompt is not known yet.
+The sample checks that the connection works and doesn't measure quality. It would send three
+prompts to `model-router`, once each: write `slugify`, summarize a repository as JSON, and fix
+`parse_duration`. Three tasks, one arm (the router) and one repeat make three planned results, which
+the output calls cells. The plan can't tell you which model would answer each prompt.
 
-The template allows 256 output tokens per request and no retries. Its $0.10
-is an authorization ceiling, **not a price estimate**. A ceiling alone is
-enough for this preview. Actual CLI execution needs a rate card, even for
-`smoke`.
+The template allows 256 output tokens per request and no retries. The $0.10 is the spending limit
+you'd be approving, and it isn't an estimate of what the run would cost. You can preview a plan with
+only that limit, but to send the requests from the CLI you also need a rate card, even in `smoke`
+mode.
 
 ## Choose what to compare
 
-After [setting up Foundry](foundry-setup.md), run `cost-router config init`
-once. Edit `.foundry.local.yaml`, not the committed example. The command
-will not replace an existing file unless you specify `--force`.
+After you [set up Foundry](foundry-setup.md), run `cost-router config init` once and edit the
+`.foundry.local.yaml` file it creates. Leave the committed example as it is. The command won't
+replace an existing file unless you add `--force`.
 
-Each entry in `arms` is one strategy tested on the same prompts. The
-[older role selector](fleet.md) does not populate this list. Here are two
-entries for a comparison like [experiment 12](../lab-notebook/12-router-modes-measured.md).
-Replace the deployment names and example versions with verified values.
+Each entry in `arms` is one of the options you're comparing, and every arm gets the same prompts.
+Models you picked with the [older role selector](fleet.md) aren't copied into this list. The two
+arms below are for a comparison like [experiment 12](../lab-notebook/12-router-modes-measured.md).
+Replace the deployment names and example versions with values you've checked.
 
 ```yaml
 arms:
@@ -69,89 +67,95 @@ arms:
     expected: {format: OpenAI, name: gpt-5.6-sol, version: "2026-07-09"}
 ```
 
-| Follow the request | Where to look |
+| What you want to know | Where to look |
 | --- | --- |
-| Identify each comparison | Give each `id` and `requested_model` a distinct name. `requested_model` appears as `candidate_model` in the trace. |
-| See what Azure receives | `deployment` is the exact request target. `expected` describes the deployment settings to check, not a way to configure them. |
-| Find out who answered | A v2 trace can show `grok-4-1-fast-reasoning` under `pricing.resolved_model` for Cost. If the provider omits the model, that field can fall back to the request label. Do not treat a deployment label as proof of the backend. |
+| Which arm a result belongs to | Give every arm its own `id` and `requested_model`. The trace shows `requested_model` as `candidate_model`. |
+| What Azure receives | `deployment` is the name the request goes to. `expected` lists the settings that deployment should have, so they can be checked. It doesn't change them. |
+| Which model answered | In a v2 trace, look at `pricing.resolved_model`. For Cost it can say `grok-4-1-fast-reasoning`. If the provider doesn't name a model, the field can fall back to the name you requested, so a deployment name there doesn't tell you which model answered. |
 
 ## Review the local file
 
-For a graded comparison, switch to `run_mode: benchmark`. Set these fields
-under `benchmark` and review their values with the operator:
+For a graded comparison, set `run_mode: benchmark`. Then fill in these fields under `benchmark` and
+go through the values with the operator who approves the run.
 
-| Field | Decision to make |
+| Field | What to decide |
 | --- | --- |
-| `workload`, `grader` | Review the actual prompts, not just task IDs. For executable checks, use `kind: exec-signals` and a workload with `harness/grade.py` beside it, such as `benchmarks/original-coding/tasks.jsonl`. Otherwise results can be ungraded. |
-| `repetitions`, `max_output_tokens`, `retry.max_retries` | Count tasks × strategies × repetitions. A started cell can take 1 to `1 + max_retries` attempts. Include possible retries in the budget. |
-| `rate_card`, `budget_usd` | Pin a [v2 rate card](measurement-protocol.md#61-v1-vs-v2) reviewed for the intended dates and models. Set a positive budget and `smoke_authorization_ceiling_usd: null`. |
-| `estimand` | State the unit of comparison, how repeats and failures count, the denominator, cost per pass and the paired statistic. This block records the intended analysis, not an automatic check. |
-| `preregistration` | Commit the [decision rules](measurement-protocol.md) before seeing results. Record the file's `path`, Git `blob` and `commit`. |
+| `workload`, `grader` | Read the prompts themselves as well as the task IDs. To grade answers by running the code, use `kind: exec-signals` and a workload with `harness/grade.py` next to it, such as `benchmarks/original-coding/tasks.jsonl`. Without that, results can end up ungraded. |
+| `repetitions`, `max_output_tokens`, `retry.max_retries` | The number of planned results is tasks × arms × repeats. Each one can take from 1 to `1 + max_retries` attempts, so leave room for retries in the budget. |
+| `rate_card`, `budget_usd` | Use a [v2 rate card](measurement-protocol.md#61-v1-vs-v2) that you've reviewed for the dates and models in this run. Set a budget above zero and `smoke_authorization_ceiling_usd: null`. |
+| `estimand` | Write down how you'll analyze the results: the unit you compare, how repeats and failures count, the denominator, the cost per passed task and the paired statistic. The runner records this block and doesn't enforce it. |
+| `preregistration` | Commit your [decision rules](measurement-protocol.md) before you see any results. Then enter the file's `path`, Git `blob` and `commit`. |
 
-Keep credentials out of YAML. Use Microsoft Entra ID. Verify that exported
-settings and `.env` point to the same resource, authentication method and
-API version as the plan: the live client reads these separately. Set
-`template: false` only after replacing placeholders. Then preview again:
+Sign in with Microsoft Entra ID and keep credentials out of the YAML. The live client reads
+exported variables and `.env` separately from the plan, so check that they point to the same
+resource, authentication method and API version. Once every placeholder is replaced, set
+`template: false` and preview the plan again.
 
 ```bash
 cost-router doctor --config .foundry.local.yaml
 cost-router benchmark plan --config .foundry.local.yaml
 ```
 
-`live_ready: yes` is not a sign-in check. Confirm the budget, storage location,
-privacy settings and permissions before anyone approves the `plan_hash`.
-**The CLI checks known priced spend before the next cell.** In-flight calls
-or unknown prices can leave costs beyond that subtotal. A local budget
-cannot guarantee the final Azure bill.
+`live_ready: yes` means an endpoint is set and the config is no longer marked as a template. It
+doesn't tell you whether you can sign in. The preview also prints a `plan_hash`, which is what the
+operator approves. Before anyone approves it, confirm the budget, storage location, privacy settings
+and permissions.
 
-??? note "What changes the plan hash?"
-    `benchmark plan --json` exposes `execution`, `sources` and presentation
-    settings. The SHA-256 `plan_hash` covers the normalized `execution` only:
-    mode, deployment settings, workload and rate-card fingerprints, budget,
-    repetitions, output limit, retries, timeouts, analysis and grading,
-    preregistration, seed, privacy and storage. Changing even a comment in
-    the rate file can change the hash. Changing the display language cannot.
+During a run, the CLI adds up the calls it could price. Before it starts each cell it compares that
+total with the budget, and it stops once the total has reached the limit. A call in flight or a call
+with no rate can add cost that isn't in the total, so a local budget can't cap the final Azure
+invoice.
 
-    Workload, rate-card and preregistration paths are relative to the config.
-    Where supported, flags override YAML, then exported values, then defaults.
-    Language uses `--locale`, `COST_ROUTER_LOCALE`, `display.locale`, then `en`.
-    The plan reduces HTTPS endpoints to `scheme://host[:port]` and rejects
-    embedded credentials. Hostnames, resource IDs, deployment names and paths
-    can still identify your environment. Remove them before sharing.
+??? note "What changes the plan hash"
+    `benchmark plan --json` prints `execution`, `sources` and the display settings. The `plan_hash`
+    is a SHA-256 hash of the normalized `execution` block and nothing else. That block covers the
+    mode, deployment settings, hashes of the workload and rate card, budget, repeats, output limit,
+    retries, timeouts, analysis and grading, preregistration, seed, privacy and storage. Even
+    editing a comment in the rate card can change the hash, but switching the display language
+    can't.
 
-    The default read timeout is 90 seconds. `overall_timeout_seconds: 120`
-    is hashed but **not enforced as a deadline**. Tasks run in task, repeat,
-    then strategy order. `random_seed` does not make Azure replies deterministic.
+    Paths to the workload, rate card and preregistration are relative to the config file. When a
+    setting can come from more than one place, a command-line flag wins, then the YAML file, then an
+    exported variable, then the default. Language has its own order: `--locale`,
+    `COST_ROUTER_LOCALE`, `display.locale`, then `en`. The plan shortens an HTTPS endpoint to
+    `scheme://host[:port]` and rejects one with credentials in it. Hostnames, resource IDs,
+    deployment names and paths can still identify your environment, so remove them before you share
+    a plan.
 
-??? note "Which version of the preregistration is checked?"
-    The preview displays the pins. Before a paid CLI benchmark, the runner
-    checks that the commit predates the run and `git rev-parse <commit>:<repo-path>`
-    equals the declared blob. It checks that Git object, **not** the current
-    working copy. Missing pins, missing history or a mismatch block execution.
-    If history is missing, restore it; that alone does not prove an edit.
+    The default read timeout is 90 seconds. `overall_timeout_seconds: 120` goes into the hash, but it
+    never stops a call. Requests go out by task, then repeat, then arm. Setting `random_seed` doesn't
+    make Azure's replies repeatable.
+
+??? note "Which version of the preregistration gets checked"
+    The preview shows the preregistration values from your config without checking them. Before a
+    paid CLI benchmark, the runner checks that the file was committed before the run started and that
+    `git rev-parse <commit>:<repo-path>` returns the blob you entered. It checks that Git object and
+    doesn't compare it with your working copy. The run is blocked if a value is missing, if the blob
+    doesn't match or if your clone doesn't have the Git history. Missing history alone doesn't mean
+    the file was edited, so restore it and try again.
 
 ## Stop here unless spending is explicitly approved
 
-Without `--live`, `benchmark run` in benchmark mode and `benchmark smoke`
-show a preview and exit with code **2**. Use `benchmark plan` for a successful
-offline check. An estimate from `measure run` cannot authorize a live run.
+Without `--live`, `benchmark run` (in benchmark mode) and `benchmark smoke` only show a preview, and
+they exit with code 2. For an offline check that exits successfully, use `benchmark plan`. An
+estimate from `measure run` can't be used to approve a live run.
 
-??? warning "Paid CLI benchmark: only after operator approval"
-    Use the exact `sha256:…` value the operator reviewed. Repeat any preview
-    flags such as `--budget-usd` or `--max-output-tokens` unchanged. This
-    command sends prompts to Azure and can incur charges:
+??? warning "Run a paid CLI benchmark only after the operator approves it"
+    This command sends prompts to Azure and can incur charges. Use the exact `sha256:…` value the
+    operator reviewed. If the preview used flags such as `--budget-usd` or `--max-output-tokens`,
+    repeat them unchanged.
 
     ```bash
     cost-router benchmark run --config .foundry.local.yaml \
       --live --approve-plan 'sha256:<reviewed-hash>'
     ```
 
-    For a separately approved connectivity test use `benchmark smoke` and
-    its own reviewed plan. A missing or stale hash stops the CLI before it
-    creates the client (exit 1). Review any change and obtain new approval.
-    A [local browser run](dashboard.md#approved-run) also needs a bound
-    plan and explicit approval. Keep the session URL private.
+    A connection test with `benchmark smoke` needs its own reviewed plan and its own approval. If
+    the hash is missing or out of date, the CLI stops with exit code 1 before it creates the client.
+    When anything in the plan changes, review it again and get a new approval. The
+    [local browser run screen](dashboard.md#approved-run) also needs a plan and explicit approval.
+    Keep its session URL private.
 
-After a run, compare the approved hash with `manifest.json` under
-`results/local/run/<run-id>` or `results/local/smoke/<run-id>`. Keep raw
-outputs private. [Replay the snapshot](ledger.md) before using its totals.
+After the run, check that the hash in `manifest.json` matches the one that was approved. The file is
+under `results/local/run/<run-id>` or `results/local/smoke/<run-id>`. Keep the raw answers private,
+and [replay the saved run](ledger.md) before you use its totals.

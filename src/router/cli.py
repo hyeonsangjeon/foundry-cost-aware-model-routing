@@ -2179,7 +2179,7 @@ def format_compare_text(payload: dict[str, object]) -> str:
     # rather than truncating a reworded strategy name.
     label_w = max(8, *(len(str(a["label"])) for a in approaches))
     lines = [
-        "one problem, four routing strategies   (measured = false)",
+        "comparing four approaches on one task   (measured = false)",
         f"task  {task_id}   class={arena['class']}   difficulty={arena['difficulty']}",
     ]
     lines += _format_problem_block(arena.get("problem"))

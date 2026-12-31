@@ -8,22 +8,23 @@ hide: [navigation, toc]
 
 <div class="lab-kicker"><span class="lab-measured">Azure AI Foundry</span> / Experiment 12</div>
 
-# One deployment.<br>**Three models.** {#foundry-cost-aware-model-routing}
+# Three models answered<br>**from one deployment** {#foundry-cost-aware-model-routing}
 
-We sent 24 coding tasks three times per route. **Balanced** picked one Grok or GPT model
-per request. Switch routes to see who answered and what it cost.
+We sent 24 coding tasks through four routes, three times each. Every Balanced request
+went to the same deployment, but some answers came from Grok and others from GPT.
+Switch routes to see which models answered and what they cost.
 
 [Experiment board :material-arrow-right:](lab-notebook/index.md){ .md-button .md-button--primary }
 [:material-play-outline: Offline demo](/foundry-cost-aware-model-routing/demo/?run=1){ .md-button }
 
-<small>Free demo. No install, sign-in or model calls.</small>
+<small>The demo is free, needs no install or sign-in and calls no models.</small>
 
 </div>
 <div class="lab-instrument" markdown>
 
 <!-- route-picker -->
 
-<div class="lab-source" markdown="span">One measured run, not a forecast. [Compare all four routes :material-arrow-right:](manual/routing-measured-results.md)</div>
+<div class="lab-source" markdown="span">From one run in one environment. [Compare all four routes :material-arrow-right:](manual/routing-measured-results.md)</div>
 
 </div>
 </div>
@@ -33,10 +34,10 @@ per request. Switch routes to see who answered and what it cost.
 
 <div class="lab-kicker">Offline simulation / Experiment 02</div>
 
-## What if the first answer fails?
+## When the first answer fails a check
 
-For a test-writing task, we tried the next candidate **only after a failed check**.
-These are sample names and simulated checks, not the models Foundry called.
+This task asks for unit tests. The next candidate gets a turn only when the previous
+answer fails a check. The model names and check results are sample data.
 
 [Follow the decision :material-arrow-right:](manual/concept.md)
 
@@ -58,13 +59,13 @@ These are sample names and simulated checks, not the models Foundry called.
 
     [Why we ran the same 24 tasks three times](lab-notebook/story-arc.md)
 
-    A timeout fix exposed a missing price.
+    The first run was void. After that came timeouts and a missing rate.
 
 -   :material-console: **Get started**
 
-    [Replay the sample on your machine](manual/install.md)
+    [Run the sample on your machine](manual/install.md)
 
-    Inspect five decisions, then try 100 tasks.
+    Install the CLI and run 100 sample tasks.
 
 -   :material-source-branch: **Apply it**
 
@@ -76,8 +77,9 @@ These are sample names and simulated checks, not the models Foundry called.
 
 ??? question "Can I measure my own Foundry deployment?"
 
-    Yes, from your machine, not this site. [Set up Foundry](manual/foundry-setup.md)
-    and [review the run](manual/run-plan.md) before approving paid calls.
-    The [local dashboard](manual/dashboard.md) saves the record in `results/cockpit/<run-id>`.
+    Yes, on your own machine. This site only shows saved results.
+    [Set up Foundry](manual/foundry-setup.md), [review the run plan and budget](manual/run-plan.md),
+    then approve the paid calls. The [local dashboard](manual/dashboard.md) saves each run
+    in `results/cockpit/<run-id>`.
 
 </div>

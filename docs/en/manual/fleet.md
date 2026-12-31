@@ -1,14 +1,14 @@
 # Assign models to roles
 
-Which deployments would receive the same prompt? A **fleet** is the local
-list used by the older four-way comparison. Assign the small model, premium
-model, parallel candidates and router here. For a new benchmark, set `arms`
-in the [run plan](run-plan.md) instead. It does not import this file.
+The older four-way comparison from experiment 10 sends each prompt to a small model, a premium
+model, a router and a group of candidates called in parallel. A fleet is the local file that says
+which deployment fills each of those roles. The benchmark commands don't read this file, so for a new
+benchmark set `arms` in the [run plan](run-plan.md).
 
-## Count the requests before picking models
+## Requests per prompt
 
-Read the sample from the repository root. This command neither discovers
-deployments in Azure nor sends prompts.
+Run this from the repository root to print the roles in the sample file. The command doesn't look up
+deployments in Azure or send any prompts.
 
 ```bash
 cost-router models show --fleet samples/fleet/foundry-5series.fleet.yaml
@@ -24,21 +24,22 @@ cost-router models show --fleet samples/fleet/foundry-5series.fleet.yaml
 
 | Role | What happens for one prompt | Requests |
 | --- | --- | ---: |
-| `cheapest` | Send directly to `gpt-5.4-nano`. You assign the role; the tool does not search prices. | 1 |
-| `premium` | Send directly to `gpt-5.4` for a fixed comparison. | 1 |
-| `ensemble` | Call nano, mini and `gpt-5.4` in parallel. Count all three costs and the slowest latency. This adapter keeps the **last model listed** (`gpt-5.4`), not the best graded answer. | 3 |
-| `router` | Ask `model-router` once. Only the response tells you the backend, for example `grok-4-1-fast-reasoning`. | 1 |
+| `cheapest` | Goes directly to `gpt-5.4-nano`. You assign the model yourself, because the tool doesn't search prices. | 1 |
+| `premium` | Always goes directly to `gpt-5.4`, so you have a fixed point of comparison. | 1 |
+| `ensemble` | Goes to nano, mini and `gpt-5.4` in parallel. The cost is the total of all three calls, and the latency is that of the slowest one. The tool doesn't grade the answers and keeps the one from the last model listed (`gpt-5.4`). | 3 |
+| `router` | Goes to `model-router` once. The reply names the model that answered, for example `grok-4-1-fast-reasoning`. | 1 |
 
-That is **six requests per prompt**, not four. The five prompts in
-[the recorded comparison](../lab-notebook/10-measured-ledger.md) took 30 calls.
-The direct calls were not reused for the parallel group. The report has no
-quality grades, and its router price lacks the input markup.
+That adds up to six requests per prompt. The parallel group makes its own calls to nano and
+`gpt-5.4`, so each of those gets the prompt twice. In our
+[saved comparison](../lab-notebook/10-measured-ledger.md), five prompts took 30 calls. We didn't
+grade those answers, and the router cost in that report leaves out the markup that Model Router
+charges on input tokens.
 
-## Match catalog names to deployments
+## Catalog names and deployment names
 
-In the output above, the left side of `->` is the local `name`; the right
-side is the Azure `deployment`. They can differ. For example, change one
-entry in a private copy of the sample:
+The models listed in a fleet file are its catalog. In the output above, the catalog `name` is on the
+left of `->` and the Azure `deployment` is on the right. The two can be different. In a private copy
+of the sample, for example, you could change one entry to this:
 
 ```yaml
 models:
@@ -48,16 +49,16 @@ models:
     provider: openai
 ```
 
-Leave `roles.cheapest: gpt-5.4-nano` in the copy. The client will target
-`nano-demo`. Check the model reported in the response against your rates;
-`tier` is just a label. A router returning Grok does not require a separate
-Grok deployment in your catalog.
+Leave `roles.cheapest: gpt-5.4-nano` as it is in the copy, and the client sends that role's requests
+to `nano-demo`. The cost is calculated at the rate for the model named in the reply, so make sure
+your rate card lists that model. `tier` is only a label. The router can answer with Grok even if your
+catalog has no Grok deployment.
 
 ## Save a local selection
 
-This example removes nano from the parallel group. It writes
-`.foundry-fleet.local.yaml`, **overwriting any previous selection**. Use `--out`
-for a different path. The second command reads back that exact file.
+This example takes nano out of the parallel group. The first command writes
+`.foundry-fleet.local.yaml` and **overwrites any selection already saved there**. Add `--out` to use
+a different path. The second command reads the saved file back.
 
 ```bash
 cost-router models select --fleet samples/fleet/foundry-5series.fleet.yaml \
@@ -66,21 +67,22 @@ cost-router models select --fleet samples/fleet/foundry-5series.fleet.yaml \
 cost-router models show --fleet .foundry-fleet.local.yaml --json
 ```
 
-Expect `valid: true` and two deployments under `slate.ensemble`. `roles`
-contains catalog names; `slate` contains request targets. The preview is free.
-**Do not run the printed `--live` command without explicit spending approval.**
-It is a separate, billable command, with no plan-hash check.
+The result should show `valid: true` and two deployments under `slate.ensemble`. `roles` holds the
+catalog names, and `slate` holds the deployments that would receive requests. Both commands are free.
 
-??? note "Pick interactively or diagnose a missing model"
-    `cost-router models list` shows the catalog and the configured provider for
-    each model. `credentialed` indicates local configuration, not authorization.
-    In `cost-router models select`, enter a number or name, or leave a role
-    blank to keep it. Use commas for multiple candidates.
+The first command also prints a `--live` command that runs the comparison on Azure. That one is
+billable and doesn't check a plan hash, so **don't run it without explicit spending approval**.
 
-    A saved file is not selected automatically. Lookup order is `--fleet`,
-    `FOUNDRY_FLEET_PATH`, `COST_ROUTER_FLEET`, the bundled sample, then built-in
-    defaults. `models show --json` lists errors such as duplicate catalog names,
-    roles assigned to unknown models or an empty candidate list.
+??? note "Picking models interactively and checking for errors"
+    `cost-router models list` shows the catalog and the provider configured for each model. Its
+    `credentialed` value only shows that local settings are in place, and you may still lack
+    permission to call the models. In `cost-router models select`, enter a number or a name for each
+    role, or leave it blank to keep the current model. Separate several candidates with commas.
+
+    A saved file is used only if you point to it. The tool looks for `--fleet` first, then
+    `FOUNDRY_FLEET_PATH`, `COST_ROUTER_FLEET`, the bundled sample and finally its built-in defaults.
+    `models show --json` lists errors such as duplicate catalog names, roles assigned to unknown
+    models or an empty candidate list.
 
     ```python
     from router.fleet import FleetRegistry
@@ -90,22 +92,22 @@ It is a separate, billable command, with no plan-hash check.
     print(changed.slate().ensemble)  # ('gpt-5.4-mini', 'gpt-5.4')
     ```
 
-??? note "One deployment or multiple providers?"
-    `samples/fleet/single-deployment.example.yaml` points all four roles at
-    `gpt-4o`. This still means four requests per prompt. It can test a connection
-    but cannot compare models.
+??? note "One deployment for every role, or several providers"
+    `samples/fleet/single-deployment.example.yaml` points all four roles at `gpt-4o`. Each prompt
+    still takes four requests. You can test a connection this way, but you can't compare models.
 
-    `samples/fleet/foundry-ext-full.fleet.yaml` has 12 entries including
-    `model-router` and `gpt-5.6-sol`. The default `provider: openai` uses Azure
-    OpenAI Chat Completions. Seven entries use `provider: foundry`, the older
-    partner model connector at `https://<resource>.services.ai.azure.com/models`
-    (`AZURE_AI_FOUNDRY_INFERENCE_ENDPOINT`, Microsoft Entra ID).
+    `samples/fleet/foundry-ext-full.fleet.yaml` has 12 entries, including `model-router` and
+    `gpt-5.6-sol`. The default `provider: openai` uses Azure OpenAI Chat Completions. Seven entries
+    use `provider: foundry`, an older connector for partner models. It uses the same Microsoft Entra
+    ID identity and calls `https://<resource>.services.ai.azure.com/models`. You can set a different
+    address with `AZURE_AI_FOUNDRY_INFERENCE_ENDPOINT`.
 
-    The `azure-ai-inference` SDK has a retirement date of 2026-08-26.
-    `assert_provider_benchmark_safe` blocks this connector for benchmarks and
-    publishable measurements. Treat it as a legacy connectivity option only.
-    The partner rates in `samples/pricing/foundry-ext-full.yaml` are illustrative.
+    That connector depends on the `azure-ai-inference` SDK, which has a retirement date of August 26,
+    2026. `assert_provider_benchmark_safe` blocks it in benchmarks and in measurements meant for
+    publication, so use it only to check an existing connection. The partner rates in
+    `samples/pricing/foundry-ext-full.yaml` are illustrative.
 
-If the local dashboard shows `recorded_fleet`, the numbers describe the old
-recording, **not your selection**. [Read the recorded responses](foundry-live.md)
-or [preview a new benchmark](run-plan.md).
+You can also pick roles in the local dashboard, but the comparison it shows always comes from the run
+we saved for experiment 10. The server's JSON lists that run's deployments under `recorded_fleet`.
+From here you can [read the saved replies](foundry-live.md) or
+[preview a new benchmark](run-plan.md).

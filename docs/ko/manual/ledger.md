@@ -1,20 +1,20 @@
 # 라우팅 기록 검증하기
 
-프롬프트를 다시 보내지 않고도 과거 결과를 확인할 수 있습니다. 원장에는 합계뿐 아니라
-모델을 고르거나 비용을 계산할 때 쓴 입력값도 남습니다. **`PASS`는 다시 계산한 값이
-기록과 일치한다는 뜻입니다.** 요금 항목이 빠진 계산도 이 검사를 통과할 수 있습니다.
+원장은 실행 기록을 차례로 이어 붙인 파일입니다. 모델을 고르거나 비용을 계산할 때 쓴 입력값이 합계와 함께 들어
+있어서, 프롬프트를 다시 보내지 않고도 같은 결과가 나오는지 계산해 볼 수 있습니다. 계산한 값이 기록과 같으면
+`PASS`가 나옵니다.
 
-## Azure에 접속하지 않고 실측 비용 확인하기
+## Azure에 접속하지 않고 호출 비용 다시 계산하기
 
-저장소 최상위 폴더에서 [실험 10](../lab-notebook/10-measured-ledger.md)의
-과제 5개를 검증합니다. 기존 원장과 요금 관련 주석을 읽기만 하므로 자격 증명이 필요 없습니다.
+저장소 최상위 폴더에서 다음 명령을 실행하면 [실험 10](../lab-notebook/10-measured-ledger.md)에서 다룬 과제 5개의
+원장을 검증합니다. 저장된 원장과, 어떤 요금이 빠졌는지 적어 둔 정정 기록만 읽으므로 자격 증명은 필요 없습니다.
 
 ```bash
 cost-router ledger measured-replay \
   --ledger samples/ledger/arena-measured.ledger.jsonl
 ```
 
-출력에서 다음 줄을 찾으세요.
+출력에는 다음 줄이 들어 있습니다.
 
 ```text
 records: 5
@@ -23,42 +23,43 @@ replayed: 5
   → router arm cost is pricing incomplete — missing Router input markup
 ```
 
-요금이 누락됐다는 경고가 나오지만 마지막 줄은 `status: PASS`입니다.
-원장 한 줄에는 API 호출 한 번이 아니라 **과제 하나를 네 가지 전략으로 실행한 결과**가
-들어 있습니다. 마지막 과제는 `merge_intervals` 테스트를 작성하는 `t-0006`입니다.
-이 행의 `outcome.arms`에서 두 전략을 비교해 보세요.
+마지막 줄은 라우터 비용에 빠진 요금이 있다는 경고입니다. 원장에 적힌 호출은 2026년 7월 20일에 보냈는데, 비용을
+계산할 때 쓴 요율표에 라우터의 입력 토큰 추가 요금이 없었습니다. 같은 요율표로 다시 계산하면 기록과 같은 값이
+나오므로 출력은 `status: PASS`로 끝납니다. 토큰 사용량과 직접 호출의 비용은 참고할 수 있지만, 라우터 비용은
+일부가 빠진 값이라 절감률 계산에 **쓰면 안 됩니다**.
+
+원장 한 행에는 과제 하나를 네 가지 비교 전략(arm)으로 실행한 결과가 모두 들어 있습니다. 마지막 행은
+`merge_intervals` 테스트를 작성하는 과제 `t-0006`이고, 이 행의 `outcome.arms`에서 라우터 호출과 직접 호출만
+뽑으면 다음과 같습니다.
 
 | 필드 | 라우터 호출(`router.calls[0]`) | 직접 호출(`premium.calls[0]`) |
 | --- | --- | --- |
 | 요청한 배포 `deployment` | `model-router` | `gpt-5.4` |
-| 응답에 기록된 모델 `model` | `grok-4-1-fast-reasoning` | `gpt-5.4` |
+| 응답에 적힌 모델 `model` | `grok-4-1-fast-reasoning` | `gpt-5.4` |
 | 입력 토큰 `usage.input` (그중 캐시) | 59 (59) | 65 (0) |
 | 추론을 제외한 출력 토큰 `usage.output` | 0 | 368 |
 | 추론 토큰 `usage.reasoning` | 1,042 | 0 |
 
-검증기는 각 행의 `record_hash`, 직전 행과의 연결(`previous_hash`), 저장된 요율표의
-`pricing_hash`를 확인합니다. 그런 다음 사용량(`usage`)과 당시 요율표(`pricing_snapshot`)로
-호출별 비용을 다시 계산합니다. 답변을 다시 채점하거나 청구서와 대조하지는 않습니다.
+검증할 때는 먼저 행마다 내용이 해시(`record_hash`)와 맞는지, 바로 앞 행과 이어지는지(`previous_hash`), 함께
+저장된 요율표가 그대로인지(`pricing_hash`) 봅니다. 그다음 사용량(`usage`)에 그 요율표(`pricing_snapshot`)를
+적용해 호출별 비용을 다시 계산합니다. 답을 채점하거나 청구서와 대조하지는 않습니다.
 
-2026년 7월 20일에 쓴 요율표에는 라우터의 입력 토큰 추가 요금이 빠졌습니다.
-토큰 사용량과 직접 호출 기록은 참고할 수 있지만 **이 라우터 금액으로 절감률을 제시하면 안 됩니다.**
+??? note "빠진 요금을 원장에 바로 고쳐 넣지 않은 이유"
+    호출한 뒤에 나온 요율표로는 호출한 날의 요율이 얼마였는지 입증할 수 없습니다. 그래서 원본은 바꾸지 않고
+    요금이 빠진 이유를 `samples/annotations/legacy-router-pricing.annotation.json`에 따로 적었습니다. 이 요금
+    정정 기록에는 사용량 기록, 네 전략의 비교 보고서, 원장의 경로와 바이트 수, SHA-256이 들어 있고, 원장 다섯
+    행의 해시와 마지막 해시도 적혀 있습니다.
 
-??? note "누락된 요금을 원장에 바로 고치지 않는 이유"
-    나중에 나온 요율표로는 호출 당일의 단가를 입증할 수 없습니다.
-    `samples/annotations/legacy-router-pricing.annotation.json`에 원본을 바꾸지 않고
-    누락 사유를 기록했습니다. 사용량 기록, 네 전략의 비교 보고서, 원장을 각각 경로와
-    바이트 수, SHA-256으로 식별하고 원장 다섯 행의 해시와 마지막 해시도 보관합니다.
+    정정 기록이 없거나 원본과 맞지 않으면 라우터 기록의 검증은 실패합니다. 원본은 그대로 보관하세요. 비용을 고쳐
+    발표하려면 호출한 날의 요율과 적용일을 입증하는 자료(`reprice.rate_basis`)와 해시를 따로 붙인 대체
+    파일(`reprice.superseding_artifact`)이 필요합니다.
 
-    이 주석이 없거나 원본과 맞지 않으면 해당 라우터 기록의 검증은 실패합니다.
-    원본은 그대로 보관하세요. 비용을 고쳐 발표하려면 당시 단가와 적용일을 입증하는
-    자료(`reprice.rate_basis`)와 별도 해시를 붙인 대체 파일(`reprice.superseding_artifact`)이
-    필요합니다.
+## 오프라인 실험의 모델 선택 과정 검증하기
 
-## 모의 실험에서 특정 답변을 고른 이유 확인하기
-
-이번에는 비용이 아니라 **모델 선택 과정**을 검증합니다. 로컬 파일에 결정을 기록하고
-다시 재생하세요. 두 단계 모두 오프라인입니다. 같은 파일을 쓰면 뒤에 행이 더해지므로
-아래와 같은 건수가 나오려면 새 경로를 쓰세요.
+오프라인 실험의 원장에는 어떤 모델을 왜 골랐는지가 남습니다. 아래 첫 번째 명령은 모델을 고른 과정을 로컬 파일에
+기록하고, 두 번째 명령은 그 기록으로 결정을 다시 내려 결과가 같은지 봅니다. 두 명령 모두 Azure에 접속하지
+않습니다. 이미 있는 파일을 지정하면 행이 그 뒤에 더해져 건수가 아래와 달라지므로, 한 번 더 실행할 때는
+경로를 바꿉니다.
 
 ```bash
 cost-router replay --synth --ledger results/local/routing.jsonl
@@ -72,41 +73,41 @@ completeness: 100.0%
 status: PASS
 ```
 
-합성한 검사 결과 대신 저장된 검사 결과로 과제 하나만 확인하려면
-`cost-router route-once --task-id t-0003 --ledger results/local/one.jsonl`을
-실행하세요. `swift-coder`는 테스트에 실패하고 `balanced-pro`가 통과해 채택됩니다.
-둘 다 가상의 모델입니다. 비용에는 검토한 답변 전체가 아니라 채택한 답변만
-포함합니다(`selected-execution-only`).
+위 예시의 검사 결과는 도구가 만든 합성 데이터입니다. 파일에 저장된 검사 결과로 과제 하나만 보려면
+`cost-router route-once --task-id t-0003 --ledger results/local/one.jsonl`을 실행합니다. 이 과제에서는
+`swift-coder`가 테스트에 실패하고, 통과한 후보 셋 중 순서가 가장 앞인 `balanced-pro`가 채택됩니다. 둘 다
+예제용으로 지은 모델 이름입니다. 비용은 검토한 답을 모두 더하지 않고 채택한 답만
+계산합니다(`selected-execution-only`).
 
-??? note "선택 기록이 검증을 통과하려면"
-    검증기는 과제의 특성과 예산에 따른 판단(`gate_decision`)을 재현하고 정책, 요율,
-    `raw_candidates`에 저장된 후보 순서와 실행 신호를 확인합니다. 그 결과로 다시 내린
-    결정이 원장의 `final`과 같아야 합니다. 기록이 한 건 이상이고, 모든 결정이 일치하며,
-    필수 필드 완성도가 99% 이상이어야 통과합니다. 형식이 잘못된 행은 그 전에 거부될 수 있습니다.
+??? note "선택 기록이 검증을 통과하는 조건"
+    검증할 때는 과제를 다시 분류하고 예산에 따른 판단(`gate_decision`)도 다시 내립니다. 정책과 요율,
+    `raw_candidates`에 저장된 후보 순서와 검사 결과도 대조합니다. 이렇게 다시 내린 결정이 원장의 `final`과
+    같아야 합니다. 기록이 한 건 이상 있고, 모든 결정이 일치하고, 필수 필드가 99% 이상 채워져 있으면
+    통과합니다. 형식이 잘못된 행은 이 검사를 하기 전에 거부될 수 있습니다.
 
-    Python에서는 `synth_signal_source()`와 `fixture_signal_source(path)`로 검사 결과를
-    공급합니다. 오프라인 원장은 `SignalSource`의 출처가 `synth` 또는 `fixture`인
-    경우만 받아들입니다. `measured`나 `live`는 기록할 수 없습니다.
+    Python에서는 `synth_signal_source()`나 `fixture_signal_source(path)`로 검사 결과를 넘깁니다. 오프라인
+    원장에는 `SignalSource`의 출처가 `synth`나 `fixture`인 결과만 기록할 수 있고, `measured`나 `live`는
+    받지 않습니다.
 
-## JSONL 파일이 아니라 벤치마크 폴더라면
+## 벤치마크 실행 폴더 검증하기 { #jsonl }
 
-공개 요약본이나 개별 호출 기록이 아니라 `manifest.json`이 있는 비공개 실행 폴더가
-필요합니다. `<run-id>`를 저장한 실행 ID로 바꾸세요.
+벤치마크는 `manifest.json`이 있는 비공개 실행 폴더 전체로 검증합니다. 공개 요약본이나 호출 기록 파일 하나로는
+검증할 수 없습니다. `<run-id>`에는 저장한 실행의 ID를 넣습니다.
 
 ```bash
 RUN='results/local/run/<run-id>'
 cost-router measure replay --run "$RUN"
 ```
 
-`summary byte-identical : yes`, `file fingerprints match: yes`, `status: PASS`를
-확인하세요. 값이 다르면 원본은 보존하고 `--json`을 붙여 `fingerprint_issues`와
-`cost_mismatches`를 살펴보세요. 검증 실패를 해결하려고 유료 실험을 다시 실행할 필요는 없습니다.
+기록이 맞으면 `summary byte-identical : yes`, `file fingerprints match: yes`, `status: PASS`가 나옵니다. 하나라도
+다르면 원본은 그대로 두고, `--json`을 붙인 출력의 `fingerprint_issues`와 `cost_mismatches`에서 어긋난 곳을
+찾습니다. 검증에 실패했다고 유료 실험을 다시 실행하지는 마세요.
 
-| 다른 기록 | 확인 방법 |
+| 다른 기록 | 확인하는 방법 |
 | --- | --- |
-| 로컬 프록시 원장 | `cost-router ledger proxy-verify --ledger <file>` |
-| 해시로 연결하지 않은 합계 이력 | [실험 지표 읽기](metrics.md) |
-| 공유용 보고서 | `cost-router measure publish --run "$RUN" --json`은 로컬에서만 내보냅니다. 공유 전 식별 정보, 프롬프트, 비공개 단가를 확인하고 제거하세요. 자격 증명과 `raw_outputs`는 공개하면 안 됩니다. |
+| 로컬 프록시 원장 | `cost-router ledger proxy-verify --ledger <file>`로 검증합니다. |
+| 해시로 연결하지 않은 합계 이력 | [실험 지표 읽고 저장하기](metrics.md)에 정리했습니다. |
+| 공유용 보고서 | `cost-router measure publish --run "$RUN" --json`을 실행하면 보고서가 터미널에만 출력되고 외부로 전송되지는 않습니다. 공유하기 전에 식별 정보, 프롬프트, 비공개 요율이 남아 있는지 보고 지워야 합니다. 자격 증명과 `raw_outputs`는 공개하면 안 됩니다. |
 
-기록이 일치해도 채점한 답변이 부족하거나 일부 요금이 빠졌을 수 있습니다.
-결론을 내리기 전에 [실측 결과의 판단 기준](measurement-protocol.md)을 확인하세요.
+검증에서는 기록과 계산이 맞는지만 봅니다. 채점한 답이 충분한지, 빠진 요금은 없는지는
+[측정 절차와 비교 기준](measurement-protocol.md)에 따라 따로 판단해야 합니다.

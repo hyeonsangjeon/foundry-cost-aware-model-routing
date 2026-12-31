@@ -1,6 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="420" viewBox="0 0 760 420" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" role="img" aria-label="Cost versus task pass rate scatter of five strategies: all-mini cheap but low pass rate, single-call mid cost 52 percent, cheapest-first escalation 100 percent pass rate at low cost, all-premium 100 percent at higher cost, ensemble-all 100 percent at the highest cost">
-  <rect x="0" y="0" width="760" height="420" fill="#ffffff"/>
-  <text x="24" y="30" font-size="16" font-weight="700" fill="#1f2933">Cost × task pass rate — the trade-off frontier</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="440" viewBox="0 0 760 440" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" role="img" aria-labelledby="chart-title chart-desc">
+  <title id="chart-title">Cost and pass rate of five approaches on 100 synthetic tasks</title>
+  <desc id="chart-desc">Cost is on the horizontal axis and pass rate on the vertical axis. Using only the cheapest candidate costs $0.19 and passes 22.0%. Picking one model once costs $1.59 and passes 52.0%. The default policy costs $1.66, using only the most expensive candidate costs $2.23 and calling every candidate costs $4.23. Those three all pass 100.0%. The default policy's cost counts only the model selected for each task.</desc>
+  <rect x="0" y="0" width="760" height="440" fill="#ffffff"/>
+  <text x="24" y="30" font-size="17" font-weight="700" fill="#1f2933">Cost and pass rate of five approaches on 100 synthetic tasks</text>
+  <text x="24" y="50" font-size="12.5" fill="#52606d">Calculated offline with example rates. No model was called.</text>
 
   <!-- axes -->
   <line x1="90" y1="96" x2="90" y2="360" stroke="#9aa5b1" stroke-width="1.4"/>
@@ -9,46 +12,46 @@
   <line x1="90" y1="100" x2="724" y2="100" stroke="#e1e6ec" stroke-width="1" stroke-dasharray="4 4"/>
   <line x1="90" y1="230" x2="724" y2="230" stroke="#e1e6ec" stroke-width="1" stroke-dasharray="4 4"/>
   <!-- y ticks -->
-  <text x="80" y="104" font-size="11" fill="#7b8794" text-anchor="end">100%</text>
-  <text x="80" y="234" font-size="11" fill="#7b8794" text-anchor="end">50%</text>
-  <text x="80" y="364" font-size="11" fill="#7b8794" text-anchor="end">0%</text>
-  <text x="34" y="235" font-size="12" fill="#52606d" text-anchor="middle" transform="rotate(-90 34 235)">task pass rate</text>
+  <text x="80" y="104" font-size="12" fill="#52606d" text-anchor="end">100%</text>
+  <text x="80" y="234" font-size="12" fill="#52606d" text-anchor="end">50%</text>
+  <text x="80" y="364" font-size="12" fill="#52606d" text-anchor="end">0%</text>
+  <text x="34" y="230" font-size="13" fill="#52606d" text-anchor="middle" transform="rotate(-90 34 230)">Pass rate</text>
   <!-- x labels -->
-  <text x="90" y="382" font-size="11" fill="#7b8794">$0</text>
-  <text x="724" y="382" font-size="12" fill="#52606d" text-anchor="end">cost → $4.23</text>
+  <text x="90" y="380" font-size="12" fill="#52606d" text-anchor="middle">$0</text>
+  <text x="669" y="380" font-size="12" fill="#52606d" text-anchor="middle">$4.23</text>
+  <text x="407" y="380" font-size="13" fill="#52606d" text-anchor="middle">Cost</text>
 
-  <!-- both-win zone -->
+  <!-- same pass rate as the most expensive candidate, for less -->
   <rect x="94" y="95" width="316" height="22" rx="6" fill="#2e8b57" opacity="0.10"/>
-  <text x="252" y="134" font-size="11.5" font-weight="700" fill="#2e7d4f" text-anchor="middle">both-win zone</text>
+  <text x="252" y="134" font-size="12" font-weight="700" fill="#2e7d4f" text-anchor="middle">Same pass rate, lower cost</text>
 
   <!-- points -->
-  <!-- all-mini $0.19 22% -> x116 y303 -->
+  <!-- cheapest candidate only $0.19 22% -> x116 y303 -->
   <circle cx="116" cy="303" r="9" fill="#c8922b"/>
-  <text x="132" y="300" font-size="12.5" font-weight="700" fill="#a9741f">all-mini</text>
-  <text x="132" y="316" font-size="11.5" fill="#7b8794">$0.19 · 22.0%</text>
+  <text x="132" y="300" font-size="13" font-weight="700" fill="#8a5a12">Cheapest candidate only</text>
+  <text x="132" y="316" font-size="12" fill="#52606d">$0.19, 22.0%</text>
 
-  <!-- single-call $1.59 52% -> x308 y225 -->
-  <rect x="322" y="209" width="150" height="20" rx="5" fill="#3b7dd8" opacity="0.12"/>
+  <!-- pick once $1.59 52% -> x308 y225 -->
   <circle cx="308" cy="225" r="9" fill="#3b7dd8"/>
-  <text x="326" y="222" font-size="12.5" font-weight="700" fill="#2f6bc0">single-call</text>
-  <text x="326" y="238" font-size="11.5" fill="#7b8794">$1.59 · 52.0%</text>
+  <text x="326" y="207" font-size="13" font-weight="700" fill="#2f6bc0">Pick one model once</text>
+  <text x="326" y="223" font-size="12" fill="#52606d">$1.59, 52.0%</text>
 
-  <!-- cheapest-first escalation $1.66 100% -> x317 y100 -->
+  <!-- default policy $1.66 100% -> x317 y100 -->
   <circle cx="317" cy="100" r="9" fill="#2e8b57"/>
-  <text x="300" y="70" font-size="12.5" font-weight="700" fill="#2e7d4f" text-anchor="middle">cheapest-first escalation</text>
-  <text x="300" y="86" font-size="11.5" fill="#7b8794" text-anchor="middle">$1.66 · 100.0%</text>
+  <text x="298" y="70" font-size="13" font-weight="700" fill="#2e7d4f" text-anchor="middle">Default policy</text>
+  <text x="298" y="86" font-size="12" fill="#52606d" text-anchor="middle">$1.66, 100.0%</text>
 
-  <!-- all-premium $2.23 100% -> x395 y100 -->
+  <!-- most expensive candidate only $2.23 100% -> x395 y100 -->
   <circle cx="395" cy="100" r="9" fill="#c0392b"/>
-  <text x="470" y="70" font-size="12.5" font-weight="700" fill="#b3372a" text-anchor="middle">all-premium</text>
-  <text x="470" y="86" font-size="11.5" fill="#7b8794" text-anchor="middle">$2.23 · 100.0%</text>
+  <text x="432" y="70" font-size="13" font-weight="700" fill="#b3372a" text-anchor="middle">Most expensive only</text>
+  <text x="432" y="86" font-size="12" fill="#52606d" text-anchor="middle">$2.23, 100.0%</text>
 
-  <!-- ensemble-all $4.23 100% -> x669 y100 -->
+  <!-- every candidate $4.23 100% -> x669 y100 -->
   <circle cx="669" cy="100" r="9" fill="#7b52c9"/>
-  <text x="690" y="70" font-size="12.5" font-weight="700" fill="#6a45b0" text-anchor="end">ensemble-all</text>
-  <text x="690" y="86" font-size="11.5" fill="#7b8794" text-anchor="end">$4.23 · 100.0%</text>
+  <text x="669" y="70" font-size="13" font-weight="700" fill="#6a45b0" text-anchor="middle">Every candidate</text>
+  <text x="669" y="86" font-size="12" fill="#52606d" text-anchor="middle">$4.23, 100.0%</text>
 
   <!-- caption -->
-  <text x="24" y="406" font-size="11" fill="#52606d"><tspan font-weight="700" fill="#3b7dd8">single-call</tspan> commits up front (52%); the <tspan font-weight="700" fill="#2e7d4f">cheapest-first escalation</tspan> reclaims 100% at nearly the same cost.</text>
-  <text x="724" y="406" font-size="10.5" fill="#9aa5b1" text-anchor="end">labels.measured=false</text>
+  <text x="24" y="408" font-size="12.5" fill="#1f2933">Picking once passed 52% of the tasks. The default policy passed 100% at nearly the same cost,</text>
+  <text x="24" y="426" font-size="12.5" fill="#1f2933">but its $1.66 counts only the model selected for each task, not the other attempts.</text>
 </svg>

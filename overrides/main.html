@@ -10,14 +10,14 @@
         {% if number | int <= 8 %}
           <span>{{ '오프라인 예제' if ko else 'Offline simulation' }}</span>
         {% elif number == '09' %}
-          <span class="lab-measured">{{ 'Foundry 사용량 실측' if ko else 'Foundry usage only' }}</span>
+          <span class="lab-measured">{{ 'Foundry 실측, 채점 안 함' if ko else 'Foundry run, not graded' }}</span>
         {% elif number == '10' %}
-          <span class="lab-measured">{{ 'Foundry 기록 재검증' if ko else 'Foundry record check' }}</span>
+          <span class="lab-measured">{{ '저장한 Foundry 기록 검증' if ko else 'Saved Foundry records, checked offline' }}</span>
         {% else %}
-          <span class="lab-measured">{{ 'Foundry 실측' if ko else 'Foundry measurement' }}</span>
+          <span class="lab-measured">{{ 'Foundry 실측' if ko else 'Foundry run' }}</span>
         {% endif %}
         {% if number == '11' %}<span class="lab-alert">{{ '무효' if ko else 'Void' }}</span>{% endif %}
-        {% if number == '13' %}<span class="lab-alert">{{ 'Balanced 가격 일부 누락' if ko else 'Balanced cost incomplete' }}</span>{% endif %}
+        {% if number == '13' %}<span class="lab-alert">{{ 'Balanced 비용 일부 누락' if ko else 'Balanced cost incomplete' }}</span>{% endif %}
       {% else %}
         {{ page.parent.title }}
       {% endif %}

@@ -1,12 +1,12 @@
 site_name: Foundry Routing Lab
-site_description: See which models answered 24 coding tasks on Azure AI Foundry. Compare cost and pass rate, follow the experiments, or replay a routing decision offline.
+site_description: Which models answered 24 coding tasks on Azure AI Foundry, what they cost and how many tasks they passed. Includes a free offline demo of how a model gets picked.
 site_author: Hyeonsang Jeon
 site_url: https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/
 repo_url: https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing
 repo_name: GitHub
 edit_uri: edit/main/docs/
 copyright: >-
-  Independent research on Azure AI Foundry. <a href="/foundry-cost-aware-model-routing/honesty/">How to read the evidence</a>
+  Independent research on Azure AI Foundry. <a href="/foundry-cost-aware-model-routing/honesty/">How to read the results</a>
 
 theme:
   name: material
@@ -54,32 +54,32 @@ nav:
   - Home: index.md
   - Models & methods:
       - How routing works: manual/concept.md
-      - One task, four routes: manual/head-to-head.md
-      - Policies by task: manual/experiment-atlas.md
+      - One task, four approaches: manual/head-to-head.md
+      - Candidates by task type: manual/experiment-atlas.md
       - Glossary: manual/glossary.md
   - Experiment board:
       - All experiments: lab-notebook/index.md
       - Foundry results: manual/routing-measured-results.md
       - Offline results: manual/projection-results.md
       - Prompt caching: manual/prompt-cache-observed.md
-      - Evidence rules: honesty.md
+      - How to read the results: honesty.md
   - Lab notes:
-      - Why we ran it again: lab-notebook/story-arc.md
+      - Why we ran it three times: lab-notebook/story-arc.md
       - Foundry measurements:
-          - "09  Which backend answered?": lab-notebook/09-live-routing-proof.md
-          - "10  Verifying the record": lab-notebook/10-measured-ledger.md
-          - "11  The void run": lab-notebook/11-router-modes-void.md
+          - "09  The first five requests": lab-notebook/09-live-routing-proof.md
+          - "10  Verifying saved calls": lab-notebook/10-measured-ledger.md
+          - "11  The voided comparison": lab-notebook/11-router-modes-void.md
           - "12  Four routes compared": lab-notebook/12-router-modes-measured.md
-          - "13  The missing rate": lab-notebook/13-router-modes-rate-card-gap.md
+          - "13  A longer timeout": lab-notebook/13-router-modes-rate-card-gap.md
       - Offline simulations:
-          - "01  Starting cheap": lab-notebook/01-hero.md
+          - "01  Cheapest model first": lab-notebook/01-hero.md
           - "02  Five decisions": lab-notebook/02-curated.md
-          - "03  Dropping a candidate": lab-notebook/03-coverage-cliff.md
+          - "03  Dropping two models": lab-notebook/03-coverage-cliff.md
           - "04  No savings": lab-notebook/04-no-free-lunch.md
-          - "05  Calling every model": lab-notebook/05-ensemble-fanout.md
-          - "06  Limiting extra calls": lab-notebook/06-fanout-dial.md
-          - "07  Pick once or retry?": lab-notebook/07-model-router.md
-          - "08  The cost of waiting": lab-notebook/08-arena.md
+          - "05  Calling every candidate": lab-notebook/05-ensemble-fanout.md
+          - "06  Stopping at a pass": lab-notebook/06-fanout-dial.md
+          - "07  Picking once": lab-notebook/07-model-router.md
+          - "08  Cost and wait time": lab-notebook/08-arena.md
   - Guides:
       - Install and run: manual/install.md
       - Using the router:
@@ -88,15 +88,15 @@ nav:
           - CLI commands: manual/cli.md
       - Designing an experiment:
           - Choose a workload: manual/workload-inventory.md
-          - Bring your own tasks: manual/customize.md
+          - Preview your prompts: manual/customize.md
           - Experiment YAML: manual/experiments.md
       - Measuring on Azure:
           - Foundry setup: manual/foundry-setup.md
           - Assign model roles: manual/fleet.md
           - Review and approve a run: manual/run-plan.md
           - Measurement protocol: manual/measurement-protocol.md
-          - Foundry adapter: manual/foundry-live.md
-          - Verify a ledger: manual/ledger.md
+          - Read a saved response: manual/foundry-live.md
+          - Verify a record: manual/ledger.md
           - Metrics and history: manual/metrics.md
 
 plugins:
@@ -114,7 +114,7 @@ plugins:
           default: false
           build: true
           site_name: Foundry 라우팅 랩
-          site_description: 코딩 과제 24개에 실제로 답한 모델을 확인하세요. Azure AI Foundry 실측 결과와 합성 예제를 구분하고, 비용과 통과율을 비교하며 모델 선택 과정을 따라갑니다.
+          site_description: 코딩 과제 24개를 Azure AI Foundry에 보내 어떤 모델이 답했는지, 비용과 통과율은 어땠는지 기록했습니다. 모델을 고르는 과정은 무료 오프라인 데모로 볼 수 있습니다.
           copyright: >-
             Azure AI Foundry를 사용한 독립 실험입니다. <a href="/foundry-cost-aware-model-routing/ko/honesty/">결과를 읽는 기준</a>
           theme:
@@ -123,7 +123,7 @@ plugins:
             - 홈: index.md
             - 모델과 방식:
                 - 모델을 고르는 과정: manual/concept.md
-                - 한 문제를 네 방식으로: manual/head-to-head.md
+                - 과제 하나를 네 방식으로: manual/head-to-head.md
                 - 과제별 후보와 설정: manual/experiment-atlas.md
                 - 용어집: manual/glossary.md
             - 실험 보드:
@@ -133,22 +133,22 @@ plugins:
                 - 프롬프트 캐시 분석: manual/prompt-cache-observed.md
                 - 결과를 읽는 기준: honesty.md
             - 실험 노트:
-                - 다시 실험한 이유: lab-notebook/story-arc.md
+                - 세 번 실행한 이유: lab-notebook/story-arc.md
                 - Foundry 실측:
-                    - "09  실제로 답한 모델": lab-notebook/09-live-routing-proof.md
-                    - "10  기록 재검증": lab-notebook/10-measured-ledger.md
-                    - "11  무효가 된 첫 비교": lab-notebook/11-router-modes-void.md
-                    - "12  네 경로의 비용": lab-notebook/12-router-modes-measured.md
-                    - "13  빠진 요율 한 줄": lab-notebook/13-router-modes-rate-card-gap.md
+                    - "09  처음 보낸 다섯 요청": lab-notebook/09-live-routing-proof.md
+                    - "10  호출 기록 검증": lab-notebook/10-measured-ledger.md
+                    - "11  무효로 처리한 첫 비교": lab-notebook/11-router-modes-void.md
+                    - "12  네 경로 비교": lab-notebook/12-router-modes-measured.md
+                    - "13  대기 시간 늘리기": lab-notebook/13-router-modes-rate-card-gap.md
                 - 오프라인 예제:
-                    - "01  싼 모델부터 시도": lab-notebook/01-hero.md
-                    - "02  다섯 가지 선택": lab-notebook/02-curated.md
-                    - "03  후보를 빼면": lab-notebook/03-coverage-cliff.md
-                    - "04  절감이 없는 경우": lab-notebook/04-no-free-lunch.md
-                    - "05  후보 전체 호출": lab-notebook/05-ensemble-fanout.md
-                    - "06  추가 호출 줄이기": lab-notebook/06-fanout-dial.md
-                    - "07  한 번 선택과 재시도": lab-notebook/07-model-router.md
-                    - "08  기다리는 비용": lab-notebook/08-arena.md
+                    - "01  저렴한 모델부터": lab-notebook/01-hero.md
+                    - "02  과제 다섯 개 따라가기": lab-notebook/02-curated.md
+                    - "03  비싼 모델 빼기": lab-notebook/03-coverage-cliff.md
+                    - "04  줄지 않은 비용": lab-notebook/04-no-free-lunch.md
+                    - "05  후보 모두 호출": lab-notebook/05-ensemble-fanout.md
+                    - "06  통과하면 멈추기": lab-notebook/06-fanout-dial.md
+                    - "07  한 번만 고르기": lab-notebook/07-model-router.md
+                    - "08  비용과 대기 시간": lab-notebook/08-arena.md
                 - 개발 일지: lab-notebook/devlog.md
             - 사용 설명서:
                 - 설치와 첫 실행: manual/install.md
@@ -157,16 +157,16 @@ plugins:
                     - OpenAI 호환 프록시: manual/openai-proxy.md
                     - CLI 명령어: manual/cli.md
                 - 실험 설계:
-                    - 워크로드 고르기: manual/workload-inventory.md
-                    - 내 과제 연결하기: manual/customize.md
+                    - 과제 고르기: manual/workload-inventory.md
+                    - 내 프롬프트 확인하기: manual/customize.md
                     - 실험 설정 YAML: manual/experiments.md
                 - Azure 실측:
                     - Foundry 준비: manual/foundry-setup.md
-                    - 모델별 역할 지정: manual/fleet.md
+                    - 모델별 역할 정하기: manual/fleet.md
                     - 실행 계획과 승인: manual/run-plan.md
-                    - 측정 절차와 기준: manual/measurement-protocol.md
-                    - Foundry 어댑터: manual/foundry-live.md
-                    - 원장 검증: manual/ledger.md
+                    - 측정 절차와 비교 기준: manual/measurement-protocol.md
+                    - 저장된 응답 읽기: manual/foundry-live.md
+                    - 라우팅 기록 검증: manual/ledger.md
                     - 지표와 실행 이력: manual/metrics.md
   - redirects:
       redirect_maps:

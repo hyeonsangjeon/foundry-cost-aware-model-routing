@@ -1,33 +1,34 @@
-# 10 How can an incomplete price pass verification?
+# 10 Verifying the saved calls
 
-We put [experiment 09’s four-way capture](09-live-routing-proof.md) into a ledger
-and checked it **without calling Azure again**. All five rows passed. The same
-command warned us not to use the router price.
+On July 20, 2026, the day of [experiment 09](09-live-routing-proof.md), we also sent the same five prompts
+four different ways and saved every call. For experiment 10 we put that four-way run into a ledger, one
+row per task, and checked it without calling Azure again. All five rows passed. The command that checks
+them also warns against using the router's cost, because it leaves out one of the charges.
 
-## Six calls behind one row
+## What one ledger row contains
 
-Take `t-0001`: write `slugify("Hello, World!")` so it returns `hello-world`.
-The [saved run](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/foundry-arena-measured.json)
-tried four strategies on this task. Each strategy is one **arm** of the comparison.
-One arm called three models, so this row contains six calls.
+Task `t-0001` asks for a function where `slugify("Hello, World!")` returns `hello-world`. The
+[saved run](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/foundry-arena-measured.json)
+sent that task four ways, and the file calls each one an arm. One arm called three models, so the row for
+this task contains six calls.
 
-| Strategy | Deployment requested | What came back for `t-0001` | Calls |
+| Arm | Deployment requested | What came back for `t-0001` | Calls |
 | --- | --- | --- | ---: |
 | `cheapest` | `gpt-5.4-nano` | `gpt-5.4-nano` | 1 |
 | `premium` | `gpt-5.4` | `gpt-5.4` | 1 |
-| `ensemble` | `gpt-5.4-nano`, `gpt-5.4-mini`, `gpt-5.4` | All three replied in parallel. We kept `gpt-5.4`. | 3 |
+| `ensemble` | `gpt-5.4-nano`, `gpt-5.4-mini`, `gpt-5.4` | All three replied in parallel, and we kept `gpt-5.4`. | 3 |
 | `router` | `model-router` | `grok-4-1-fast-reasoning` | 1 |
 
-We kept the last model in the ensemble by design, not because a grader preferred
-its answer. We recorded usage for **all three** and used the slowest call for elapsed
-time. Across the five tasks, that makes **30 call records**. None of the answers was graded.
+The `ensemble` arm always keeps the last model on its list, so `gpt-5.4` wasn't chosen by comparing the
+answers. We recorded the usage of all three calls and used the slowest one for the elapsed time. With six
+calls per task, the five tasks add up to 30 saved calls. None of the answers were graded.
 
-## Try the check offline { #how-to-reproduce }
+## Run the check offline { #how-to-reproduce }
 
 With the CLI installed, run this from the repository root. The
 [five-row ledger](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/ledger/arena-measured.ledger.jsonl)
-already contains the usage and rates. You don’t need credentials, the original
-workload or a separate pricing file.
+already contains the usage and the rates, so you don't need credentials, the original workload or a
+separate rate card.
 
 ```bash
 cost-router ledger measured-replay --ledger samples/ledger/arena-measured.ledger.jsonl
@@ -42,56 +43,56 @@ replayed: 5
 status: PASS
 ```
 
-`PASS` means the rows still link together and the arithmetic works. For the
-direct GPT-5.4 call above, for example, the ledger records 62 input and 68 output
-tokens. At $1.25 and $10 per million respectively, that’s
-`(62 × 1.25 + 68 × 10) / 1,000,000`, or **$0.000758** to six decimals.
+`PASS` means that the rows link together and that recalculating each call from its saved usage and rates
+gives the recorded cost. Take the `premium` call in the table above, which went straight to GPT-5.4. The
+ledger records 62 input and 68 output tokens for it, at $1.25 and $10 per million.
+`(62 × 1.25 + 68 × 10) / 1,000,000` comes to $0.000758 at six decimal places, which matches the ledger.
 
-## What the ledger couldn’t tell us
+## The charge missing from the rate card
 
-The [list-price card](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/foundry-5series.yaml)
-used for the capture had backend rates but **no router input markup**. We could
-reproduce the recorded amount exactly and still be missing a charge. No applicable
-markup rate was saved for July 20, 2026, so we didn’t retrofit a later one.
+The [rate card](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/foundry-5series.yaml)
+we used for the four-way run has list prices for the models that answered, but no rate for the markup
+that Model Router charges on input tokens. So the check can reproduce the recorded cost to the last digit
+even though that charge was never included. We didn't save a markup rate for the day of the run, July 20,
+2026, and we didn't use a rate from another date in its place.
 
-Instead, a [versioned pricing annotation](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/annotations/legacy-router-pricing.annotation.json)
-keeps the ledger intact and excludes the router amounts from cost and savings
-claims. If that annotation is missing or inconsistent, the CLI reports `FAIL` for
-this ledger and the reports withhold router prices.
+We left the ledger unchanged and added a versioned [pricing annotation](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/annotations/legacy-router-pricing.annotation.json)
+that keeps the router's cost out of cost and savings comparisons. If the annotation is missing or doesn't
+match the original files, the CLI reports `FAIL` for this ledger, and our reports withhold the router's
+cost.
 
-??? note "What the five rows recorded, by strategy"
+??? note "What the five rows recorded for each arm"
 
-    These are the original list-price calculations, **not an invoice**. The
-    three strategies that called deployments directly don’t incur router markup.
-    The router amount is historical only and can’t be compared with them.
+    These costs are the recorded usage multiplied by list prices. They aren't an Azure invoice. The first
+    three arms called their deployments directly, and direct calls have no router markup, so only the
+    router's cost is incomplete.
 
-    | Strategy | Models used across five tasks | Mean elapsed time | Recorded amount |
+    | Arm | Models used across five tasks | Mean elapsed time | Recorded cost |
     | --- | --- | ---: | ---: |
     | `cheapest` | `gpt-5.4-nano` × 5 | 9.08 s | $0.001191 |
     | `premium` | `gpt-5.4` × 5 | 4.11 s | $0.015368 |
     | `ensemble` | nano, mini and GPT-5.4 on each task | 8.33 s | $0.022046 |
     | `router` | `gpt-5.4` × 3, `grok-4-1-fast-reasoning` × 2 | 12.18 s | $0.020806 **incomplete** |
 
-    This was the four-way run with a 3,000-token limit, not the router-only
-    timing table in experiment 09. Grok recorded 1,623 reasoning tokens on
-    `t-0001` here, versus 1,078 there. The original `measured=true` refers to the
-    live usage, not to any new spend in this experiment. Five tasks on one tenant
-    remain directional evidence (`evidence_tier=directional`).
+    The four-way run had an output limit of 3,000 tokens and was separate from the router-only run timed in
+    experiment 09. On `t-0001`, for example, Grok used 1,623 reasoning tokens in the four-way run and 1,078
+    in the router-only run. The rows say `measured=true` because their usage came from live calls.
+    Experiment 10 only read them back. The rows cover five tasks on one tenant, so treat the numbers as
+    directional (`evidence_tier=directional`).
 
-??? note "Two checks and what each one catches"
+??? note "The two checks and what each one catches"
 
-    1. **Record integrity.** Each row has a `record_hash` over its canonical
-       contents and a `previous_hash` linking it to the row before. Changing
-       the recorded routing amount for `t-0004` from $0.014502 (incomplete)
-       to $0.000001 while leaving the original seal in place fails on row 3.
-    2. **Cost replay.** Even an internally consistent row fails if a call amount
-       disagrees with the stored usage and `pricing_snapshot`. For a mismatched
-       router call, the verifier identifies `arms.router.calls[0].cost_usd`.
+    1. The first check is on the record itself. Each row stores a `record_hash` of its own contents and a
+       `previous_hash` that links it to the row before. If you change the router's cost for `t-0004` from
+       $0.014502 to $0.000001 and leave the original hash in place, the check fails on row 3.
+    2. The second check recalculates the cost. Even when the hashes agree, a row fails if the cost of a
+       call doesn't match its saved usage and `pricing_snapshot`. When the router's call is the one that
+       doesn't match, the error names `arms.router.calls[0].cost_usd`.
 
-    These are consistency checks, not proof that a provider’s bill or an answer
-    was correct. The [ledger implementation](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/src/router/ledger/measured.py)
-    stores the task and all four arms in `outcome`, plus `schema_version=1`,
-    `captured_at`, `pricing_version` and the snapshot’s `pricing_hash`.
+    Both checks look for consistency within the ledger. They can't tell you whether an answer was right or
+    what Azure billed. In the [ledger code](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/src/router/ledger/measured.py),
+    `outcome` holds the task and all four arms, and each row also stores `schema_version=1`, `captured_at`,
+    `pricing_version` and the snapshot's `pricing_hash`.
 
     | Task | Previous hash (prefix) | Record hash (prefix) |
     | --- | --- | --- |
@@ -101,11 +102,11 @@ this ledger and the reports withhold router prices.
     | `t-0005` | `a3d0d95451ff` | `89b6da64fa12` |
     | `t-0006` | `89b6da64fa12` | `8847b126d77e` |
 
-    [The sample builder](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/scripts/build_measured_ledger_sample.py)
-    fixes `captured_at` at `2026-07-20T16:33:39+00:00`, so rebuilding from the
-    capture produces identical bytes. It rewrites the sample; the command above
-    only reads it. The [offline projection ledger](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/src/router/ledger/record.py)
-    stays separate (`measured=false`).
+    The [script that builds the sample](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/scripts/build_measured_ledger_sample.py)
+    sets `captured_at` to `2026-07-20T16:33:39+00:00`, the time stored in the saved run, so rebuilding the
+    ledger produces the same bytes. The script overwrites the sample, while the command above only reads it.
+    Records from the offline simulations go into a [separate ledger](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/src/router/ledger/record.py)
+    (`measured=false`).
 
-For [experiment 11](11-router-modes-void.md) we needed more than repeatable arithmetic.
-We added a rate card with both charges and a grader that could run the returned code.
+For [experiment 11](11-router-modes-void.md) we added a rate card that includes the router markup and a
+grader that runs the returned code.

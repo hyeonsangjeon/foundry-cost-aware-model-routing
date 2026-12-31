@@ -1,13 +1,13 @@
-# limits.yaml — the boundary case where every task needs the top model.
+# limits.yaml — the boundary case where every task needs its most expensive candidate.
 #
 # A curated workload of genuinely hard tasks where, for every task, only the
-# most expensive candidate passes the offline checks. Cost-aware routing tries
-# the cheap models first, watches them fail, and correctly escalates to the top
-# model on every task. The result: routing == the naive arm, savings ≈ 0%.
+# most expensive candidate passes the offline checks. All six tasks score above
+# `compare_min_value`, so the router checks every candidate and selects that
+# one each time. The result: routing == the naive arm, savings ≈ 0%.
 #
-# This is the deliberate counterexample to the default experiment. Routing cannot
-# reduce cost when every task needs the top model, and it retains a 100% pass rate
-# by escalating every task. The `expect` block checks both sides:
+# This is the counterexample to the default experiment. Routing cannot reduce
+# cost when every task needs its last candidate, although all six tasks still pass.
+# The `expect` block checks both sides:
 #   - min_coverage 1.0  → routing must keep every task covered, and
 #   - max_delta_pct 0.0 → routing must NOT report any (phantom) savings here.
 # If a future change ever makes this workload look "cheaper", CI fails loudly.
@@ -16,12 +16,11 @@
 # synthetic data (labels.measured = false), not a measured saving.
 
 name: limits
-title: "모든 태스크가 어려우면 비용은 줄지 않습니다"
+title: "비용이 전혀 줄지 않은 여섯 과제"
 summary: >-
-  가장 비싼 모델만 통과하도록 만든 합성 워크로드입니다. 라우터는 저렴한 모델부터
-  시도하지만 모든 태스크에서 실패한 뒤 최상위 모델로 에스컬레이션합니다.
-  통과율은 100%이고 비용 절감률은 0%입니다. 이 결과는 실제 호출 비용이 아니라
-  고정된 합성 데이터와 예시 요율을 사용한 오프라인 투영입니다.
+  과제마다 가장 비싼 후보만 통과하도록 검사 결과를 정했습니다. 라우터가 후보를
+  모두 검사해도 매번 그 후보를 고르기 때문에 통과율은 100%, 절감률은 0%입니다.
+  합성 데이터와 예시 요율로 계산했습니다.
 
 dataset:
   workload: samples/telemetry/mixed-coding-workload.sample.jsonl
@@ -31,7 +30,7 @@ dataset:
 policy: null           # null → bundled seed policy (src/policy/seed_policy.yaml)
 pricing: null          # null → bundled illustrative pricing (measured=false)
 
-# No cheaper-model win exists to spotlight — every task needs the top model.
+# No cheaper-model win exists to spotlight — every task needs its last candidate.
 spotlight: none
 
 # Two-sided reproducibility contract (offline projection over synthetic data).

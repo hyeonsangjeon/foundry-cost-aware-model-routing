@@ -894,8 +894,8 @@ def _format_before_after(summary: Mapping[str, Any]) -> list[str]:
     return [
         "",
         "before / after  (offline projection over synthetic data; labels.measured=false)",
-        f"  BEFORE  naive: premium model on every task   {format_usd(baseline)}",
-        f"  AFTER   cost-aware routing                   {format_usd(routed)}",
+        f"  BEFORE  naive: most expensive candidate per task   {format_usd(baseline)}",
+        f"  AFTER   cost-aware routing                         {format_usd(routed)}",
         f"  SAVED   {format_usd(delta)}  ({delta_pct:.1%} lower)  at {coverage:.1%} coverage",
         f"  strategy  single-route={single} ensemble={ensemble}"
         + (f"  |  {routes}" if routes else ""),

@@ -290,7 +290,6 @@ def on_page_content(html: str, *, config: MkDocsConfig, **kwargs: object) -> str
 BG = "#ffffff"
 INK = "#1f2933"
 SUB = "#52606d"
-MUTE = "#7b8794"
 AXIS = "#9aa5b1"
 GRID = "#e1e6ec"
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
@@ -312,11 +311,13 @@ def _txt(x, y, s, *, size=12, fill=SUB, weight=None, anchor="start", rotate=None
     return f"<text {attrs}>{_esc(s)}</text>"
 
 
-def _svg_open(w, h, label):
+def _svg_open(w, h, title, desc):
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
         f'viewBox="0 0 {w} {h}" font-family="{FONT}" role="img" '
-        f'aria-label="{_esc(label)}">\n'
+        f'aria-labelledby="chart-title chart-desc">\n'
+        f'  <title id="chart-title">{_esc(title)}</title>\n'
+        f'  <desc id="chart-desc">{_esc(desc)}</desc>\n'
         f'  <rect x="0" y="0" width="{w}" height="{h}" fill="{BG}"/>\n'
     )
 
@@ -346,90 +347,82 @@ def _rect(x, y, w, h, fill, *, rx=None, opacity=None):
 
 
 # --------------------------------------------------------------------------- #
-# Chart 1 — arm cost comparison (horizontal bars + pass-rate / cost-per-pass)
+# Chart copy. The charts are drawn in Korean; localize_03d_svgs.py holds the
+# English for every string here, so change the two files together.
+# --------------------------------------------------------------------------- #
+SAMPLE_NOTE = (
+    "과제 24개를 네 경로로 세 번씩, 모두 288번 시도했습니다. "
+    "한 환경에서 한 번 측정한 결과입니다."
+)
+
+
+def _route_name(row: dict) -> str:
+    return "직접 호출" if row["label"] == "direct-premium" else row["mode"]
+
+
+def _route_colour(row: dict) -> str:
+    return {"router-cost": WIN, "direct-premium": PREM}.get(row["label"], NEUT)
+
+
+def _heading(title: str, *notes: str) -> list[str]:
+    out = [_txt(24, 34, title, size=17, fill=INK, weight=700)]
+    out += [_txt(24, 56 + 18 * i, note, size=12, fill=SUB) for i, note in enumerate(notes)]
+    return out
+
+
+def _row_label(x, middle, row: dict) -> list[str]:
+    """Route name, with the identifier used in published.json under it."""
+    return [
+        _txt(x, middle, _route_name(row), size=13, fill=INK, weight=600, anchor="end"),
+        _txt(x, middle + 15, row["label"], size=11, anchor="end"),
+    ]
+
+
+# --------------------------------------------------------------------------- #
+# Chart 1 — total cost by route, with pass rate and cost per passed task
 # --------------------------------------------------------------------------- #
 def render_cost_chart(rows: list[dict]) -> str:
-    w, h = 760, 360
+    w, h = 800, 384
     x0, top, bar_h, gap = 150, 78, 40, 26
     max_cost = max(r["total_usd"] for r in rows)
     axis_w = 470
-    label = (
-        "Experiment 12, one measured run. Per-arm total cost bar chart. router-cost "
-        f"{format_usd(rows[0]['total_usd'])} versus direct-premium "
-        f"{format_usd(next(r['total_usd'] for r in rows if r['label'] == 'direct-premium'))}; "
-        "each bar annotated with task pass-rate and cost-per-pass."
+    title = "실험 12의 경로별 총비용"
+    costs = ", ".join(f"{_route_name(r)} {format_usd(r['total_usd'])}" for r in rows)
+    desc = (
+        f"경로별 총비용을 가로 막대로 비교합니다. {costs}입니다. "
+        "막대 옆에 통과율과 통과한 과제당 비용을 함께 적었습니다."
     )
-    out = [_svg_open(w, h, label)]
-    out.append(
-        _txt(
-            24,
-            34,
-            "실험 12 실측 · arm별 총비용 — 통과율 · cost-per-pass",
-            size=16,
-            fill=INK,
-            weight=700,
-        )
-    )
-    out.append(
-        _txt(
-            24,
-            56,
-            "24 tasks × n=3 = 288 cells · measured=true · directional · "
-            "금액 2자리(서브센트 4자리) · 절감은 풀정밀도",
-            size=11,
-            fill=MUTE,
-        )
-    )
+    out = [_svg_open(w, h, title, desc), *_heading(title, SAMPLE_NOTE)]
     for i, r in enumerate(rows):
         y = top + i * (bar_h + gap)
-        colour = (
-            WIN
-            if r["label"] == "router-cost"
-            else (PREM if r["label"] == "direct-premium" else NEUT)
-        )
         bw = max(2, round(axis_w * (r["total_usd"] / max_cost)))
+        out += _row_label(x0 - 10, y + bar_h / 2, r)
         out.append(
-            _txt(
-                x0 - 10, y + bar_h / 2 + 4, r["label"], size=12, fill=INK, weight=600, anchor="end"
-            )
+            f'  <rect x="{x0}" y="{y}" width="{bw}" height="{bar_h}" rx="4" '
+            f'fill="{_route_colour(r)}"/>'
         )
-        out.append(
-            _txt(x0 - 10, y + bar_h / 2 + 18, f"({r['mode']})", size=10, fill=MUTE, anchor="end")
-        )
-        out.append(
-            f'  <rect x="{x0}" y="{y}" width="{bw}" height="{bar_h}" rx="4" fill="{colour}"/>'
-        )
-        pr = f"pass {r['pass_rate'] * 100:.1f}% ({r['tasks_passed']}/{r['tasks_planned']})"
-        cpp = f"$/pass {format_usd_avg(r['cost_per_pass'])}"
-        out.append(
-            _txt(
-                x0 + bw + 10,
-                y + bar_h / 2 - 2,
-                format_usd(r["total_usd"]),
-                size=13,
-                fill=INK,
-                weight=700,
-            )
-        )
-        out.append(_txt(x0 + bw + 10, y + bar_h / 2 + 14, f"{pr} · {cpp}", size=10, fill=SUB))
-    # headline contrast callout
-    cy = h - 24
+        tx = x0 + bw + 10
+        passed = f"{r['pass_rate'] * 100:.1f}% ({r['tasks_passed']}/{r['tasks_planned']})"
+        per_pass = format_usd_avg(r["cost_per_pass"])
+        out.append(_txt(tx, y + 10, format_usd(r["total_usd"]), size=14, fill=INK, weight=700))
+        out.append(_txt(tx, y + 26, f"통과율 {passed}", size=12))
+        out.append(_txt(tx, y + 41, f"통과한 과제당 {per_pass}", size=12))
     out.append(
         _txt(
             24,
-            cy,
-            "실험 12: router-cost는 direct-premium 대비 95.2% 저렴(풀정밀도), "
-            "통과율 격차 4.17퍼센트포인트 이내.",
-            size=11,
-            fill=SUB,
+            h - 36,
+            "Cost 경로는 직접 호출보다 비용이 95.2%, 통과율이 4.17퍼센트포인트 낮았습니다.",
+            size=13,
+            fill=INK,
         )
     )
+    out.append(_txt(24, h - 17, "95.2%는 반올림하기 전 비용으로 계산했습니다.", size=12))
     out.append("</svg>\n")
     return "".join(x if x.endswith("\n") else x + "\n" for x in out)
 
 
 # --------------------------------------------------------------------------- #
-# Chart 2 — cost vs quality scatter (quality mode costs more and passes less)
+# Chart 2 — cost against pass rate (Quality costs more than direct and passes less)
 # --------------------------------------------------------------------------- #
 def render_scatter(rows: list[dict]) -> str:
     w, h = 760, 440
@@ -443,33 +436,18 @@ def render_scatter(rows: list[dict]) -> str:
     def py(rate):
         return bot - (bot - top) * (rate - ymin) / (ymax - ymin)
 
-    label = (
-        "Experiment 12, one measured run. Cost versus pass-rate scatter. "
-        "direct-premium costs less and has a higher "
-        "pass rate than router-quality. router-cost has the lowest cost among the "
-        "router arms with the same pass rate."
+    title = "실험 12의 경로별 비용과 통과율"
+    desc = (
+        "가로축은 총비용, 세로축은 통과율입니다. "
+        "직접 호출은 $1.34에 과제 24개를 모두 통과했습니다. "
+        "Cost, Balanced, Quality는 모두 23개를 통과했고 "
+        "비용은 차례로 $0.06, $0.31, $1.56입니다."
     )
-    out = [_svg_open(w, h, label)]
-    out.append(
-        _txt(
-            24,
-            34,
-            "실험 12 · 비용 × 통과율 — Quality 모드는 비용이 더 들고 덜 풀었다",
-            size=16,
-            fill=INK,
-            weight=700,
-        )
+    axis_note = (
+        "세로축을 94%부터 101%까지만 그려서 "
+        "통과율 차이 4.17퍼센트포인트가 실제보다 커 보입니다."
     )
-    out.append(
-        _txt(
-            24,
-            56,
-            "y축 확대(94–101%)로 4.17퍼센트포인트 격차 가시화 · "
-            "x축 총비용(USD) · 실측 1회, directional",
-            size=11,
-            fill=MUTE,
-        )
-    )
+    out = [_svg_open(w, h, title, desc), *_heading(title, SAMPLE_NOTE, axis_note)]
     # axes
     out.append(_line(left, top, left, bot, width="1.4"))
     out.append(_line(left, bot, right, bot, width="1.4"))
@@ -477,74 +455,44 @@ def render_scatter(rows: list[dict]) -> str:
     for rate in (94, 96, 98, 100):
         yy = py(rate)
         out.append(_line(left, f"{yy:.1f}", right, f"{yy:.1f}", stroke=GRID, dash="4 4"))
-        out.append(_txt(left - 10, yy + 4, f"{rate}%", size=11, fill=MUTE, anchor="end"))
-    out.append(
-        _txt(34, (top + bot) / 2, "task pass-rate", size=12, fill=SUB, anchor="middle", rotate=-90)
-    )
+        out.append(_txt(left - 10, yy + 4, f"{rate}%", size=12, anchor="end"))
+    out.append(_txt(34, (top + bot) / 2, "통과율", size=13, anchor="middle", rotate=-90))
     # x ticks every $0.25
     tick = 0.0
     while tick <= xmax + 1e-9:
         xx = px(tick)
         out.append(_line(f"{xx:.1f}", bot, f"{xx:.1f}", bot + 5))
-        out.append(_txt(xx, bot + 20, format_usd(tick), size=10, fill=MUTE, anchor="middle"))
+        out.append(_txt(xx, bot + 21, format_usd(tick), size=12, anchor="middle"))
         tick += 0.25
-    out.append(
-        _txt((left + right) / 2, h - 40, "arm 총비용 (USD)", size=12, fill=SUB, anchor="middle")
-    )
-    # Highlight the area that costs more and has an equal-or-lower pass rate than premium.
+    out.append(_txt((left + right) / 2, h - 32, "총비용(달러)", size=13, anchor="middle"))
+    # Shade the area that costs more and passes no more than direct.
     prem = next(r for r in rows if r["label"] == "direct-premium")
     ppx, ppy = px(prem["total_usd"]), py(prem["pass_rate"] * 100)
     out.append(
         f'  <rect x="{ppx:.1f}" y="{ppy:.1f}" width="{right - ppx:.1f}" height="{bot - ppy:.1f}" '
         f'fill="#e8683f" opacity="0.06"/>'
     )
-    out.append(
-        _txt(
-            right - 8,
-            ppy + 16,
-            "direct-premium보다 비싸고 통과율 낮음",
-            size=10,
-            fill=PREM,
-            anchor="end",
-        )
-    )
-    out.append(
-        _txt(right - 8, ppy + 29, "→ 비용 높음 · ↓ 통과율 낮음", size=9, fill=MUTE, anchor="end")
-    )
-    # points
+    for i, line in enumerate(("직접 호출보다", "비용은 높고", "통과율은 낮은 영역")):
+        out.append(_txt(right - 5, ppy + 24 + 15 * i, line, size=11, anchor="end"))
+    # Labels sit above their point; Balanced goes below because Cost is right beside it.
     for r in rows:
         cx, cy = px(r["total_usd"]), py(r["pass_rate"] * 100)
-        colour = (
-            WIN
-            if r["label"] == "router-cost"
-            else (PREM if r["label"] == "direct-premium" else NEUT)
-        )
-        out.append(_circle(f"{cx:.1f}", f"{cy:.1f}", 7, colour))
-        # keep labels inside the frame: right-side points label leftwards
-        right_side = cx > 560
-        anchor = "end" if right_side else "start"
-        lx = cx - 12 if right_side else cx + 12
-        dy = 20 if r["label"] == "router-balanced" else -14
-        out.append(_txt(lx, cy + dy, r["label"], size=11, fill=INK, weight=600, anchor=anchor))
-        out.append(
-            _txt(
-                lx,
-                cy + dy + 13,
-                f"{format_usd(r['total_usd'])} · {r['pass_rate'] * 100:.1f}%",
-                size=10,
-                fill=SUB,
-                anchor=anchor,
-            )
-        )
+        out.append(_circle(f"{cx:.1f}", f"{cy:.1f}", 7, _route_colour(r)))
+        near_axis = cx < 300
+        lx, anchor = (cx - 7, "start") if near_axis else (cx, "middle")
+        dy = 24 if r["label"] == "router-balanced" else -29
+        values = f"{format_usd(r['total_usd'])}, {r['pass_rate'] * 100:.1f}%"
+        out.append(_txt(lx, cy + dy, _route_name(r), size=13, fill=INK, weight=600, anchor=anchor))
+        out.append(_txt(lx, cy + dy + 15, values, size=12, anchor=anchor))
     out.append("</svg>\n")
     return "".join(x if x.endswith("\n") else x + "\n" for x in out)
 
 
 # --------------------------------------------------------------------------- #
-# Chart 3 — backend distribution (stacked bars per arm)
+# Chart 3 — which models answered on each route (stacked bars)
 # --------------------------------------------------------------------------- #
 def render_backends(rows: list[dict]) -> str:
-    w, h = 760, 380
+    w, h = 760, 400
     x0, top, bar_h, gap = 150, 92, 34, 30
     axis_w = 470
     models = []
@@ -552,44 +500,22 @@ def render_backends(rows: list[dict]) -> str:
         for m in r["backends"]:
             if m not in models:
                 models.append(m)
-    label = (
-        "Experiment 12, one measured run. Per-arm backend distribution stacked bars. "
-        "router-cost routed 100% to "
-        "grok-4-1-fast-reasoning; router-quality split gpt-5 and gpt-5.5 with no "
-        "grok; direct-premium is 100% gpt-5.6-sol."
+    title = "실험 12에서 경로별로 답한 모델"
+    desc = (
+        "경로마다 답한 모델의 비율을 누적 막대로 나타냅니다. "
+        "Cost는 모두 grok-4-1-fast-reasoning이 답했습니다. "
+        "Balanced는 Grok 83%, gpt-5.4 13%, gpt-5.5 4%입니다. "
+        "직접 호출은 모두 gpt-5.6-sol이 답했고, Quality는 gpt-5 57%, gpt-5.5 43%입니다."
     )
-    out = [_svg_open(w, h, label)]
-    out.append(
-        _txt(
-            24,
-            34,
-            "실험 12 · 백엔드 분포 — 각 arm이 실제로 도달한 모델",
-            size=16,
-            fill=INK,
-            weight=700,
-        )
+    replies_note = (
+        "답을 받은 277건만 셌습니다. "
+        "나머지 11건은 시간이 초과돼 어떤 모델이 맡았는지 알 수 없습니다."
     )
-    out.append(
-        _txt(
-            24,
-            56,
-            "채점된 셀만 · Cost 모드 100% Grok은 무효 처리된 실험 11과 "
-            "실험 12에서 연속 재현 — 보장이 아니라 반복 관측",
-            size=11,
-            fill=MUTE,
-        )
-    )
+    out = [_svg_open(w, h, title, desc), *_heading(title, SAMPLE_NOTE, replies_note)]
     for i, r in enumerate(rows):
         y = top + i * (bar_h + gap)
         total = sum(r["backends"].values()) or 1
-        out.append(
-            _txt(
-                x0 - 10, y + bar_h / 2 + 4, r["label"], size=12, fill=INK, weight=600, anchor="end"
-            )
-        )
-        out.append(
-            _txt(x0 - 10, y + bar_h / 2 + 18, f"({r['mode']})", size=10, fill=MUTE, anchor="end")
-        )
+        out += _row_label(x0 - 10, y + bar_h / 2, r)
         cx = x0
         for m, cnt in r["backends"].items():
             seg = axis_w * (cnt / total)
@@ -597,27 +523,40 @@ def render_backends(rows: list[dict]) -> str:
             out.append(
                 f'  <rect x="{cx:.1f}" y="{y}" width="{seg:.1f}" height="{bar_h}" fill="{colour}"/>'
             )
-            pct = cnt / total * 100
+            share = f"{cnt / total * 100:.0f}%"
             if seg > 42:
                 out.append(
                     _txt(
                         cx + seg / 2,
-                        y + bar_h / 2 + 4,
-                        f"{pct:.0f}%",
-                        size=11,
-                        fill="#ffffff",
+                        y + bar_h / 2 + 5,
+                        share,
+                        size=13,
+                        fill=INK,
                         weight=700,
                         anchor="middle",
                     )
                 )
+            else:  # too narrow for a label inside, so it goes at the end of the bar
+                out.append(
+                    _txt(cx + seg + 6, y + bar_h / 2 + 5, share, size=13, fill=INK, weight=700)
+                )
             cx += seg
     # legend
-    ly = h - 34
+    ly = 346
     lx = x0
     for m in models:
         out.append(_rect(lx, ly - 10, 12, 12, MODEL_COLOURS.get(m, "#b0b8c4"), rx=2))
-        out.append(_txt(lx + 16, ly, m, size=10, fill=SUB))
+        out.append(_txt(lx + 17, ly, m, size=12))
         lx += 40 + 7 * len(m)
+    out.append(
+        _txt(
+            24,
+            h - 20,
+            "무효로 처리한 실험 11에서도 Cost 경로의 답은 모두 Grok이 썼습니다. "
+            "다음 실행에서는 달라질 수 있습니다.",
+            size=12,
+        )
+    )
     out.append("</svg>\n")
     return "".join(x if x.endswith("\n") else x + "\n" for x in out)
 

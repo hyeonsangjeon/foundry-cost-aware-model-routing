@@ -64,5 +64,7 @@ def test_every_label_key_is_used() -> None:
     corpus = "".join(
         (_ASSET_DIR / f"{name}.svg").read_text(encoding="utf-8") for name in loc.CHARTS
     )
-    unused = [ko for ko in loc.LABELS if ko not in corpus]
+    unused = [ko for ko in loc.LABELS if f">{ko}<" not in corpus]
     assert not unused, f"LABELS keys not found in any chart: {unused}"
+    unused = [ko for ko, _ in loc.NUMBER_LABELS if not re.search(f">{ko}<", corpus)]
+    assert not unused, f"NUMBER_LABELS patterns not found in any chart: {unused}"

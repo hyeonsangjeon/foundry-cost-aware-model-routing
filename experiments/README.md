@@ -1,27 +1,22 @@
 # Experiments
 
-Every experiment here tests the same intervention: **route each task to the
-cheapest candidate model first, check the result against offline signals, and
-escalate to a stronger model only when that check fails** — with a budget gate
-deciding, before any extra call is made, whether the task is worth calling more
-than one model on. The comparison is always against the **premium-on-every-task
-baseline**, which bills the most expensive candidate on every task and which the
-CLI labels `naive`. An **arm** is one such strategy
-scored over the same workload.
+The experiments in this folder all test the same idea. For each task the router starts with
+the cheapest candidate model, looks up the check results we prepared for it, and moves to a
+stronger model only when a check failed. On high-value tasks a budget gate can tell it to
+compare all the candidates instead. The cost is compared with the premium baseline, which
+uses the most expensive candidate on every task and which the CLI labels `naive`. An arm is
+one strategy scored on the same workload.
 
-A named experiment is a small YAML file that pins a **workload**, its offline
-**signals** (curated fixture or deterministic synthesis), a **pricing** table,
-and a **policy**, plus an `expect` block of **reproducibility criteria**. Running
-one re-derives the before/after against that premium baseline and fails loudly if
-the offline projection ever drifts below the contracted floor.
+A named experiment is a small YAML file. It fixes a workload, its offline check results
+(saved or generated), the rates and a policy. Its `expect` block sets the limits the result
+has to stay within, and the command fails if a run ends up outside them.
 
-Everything on this page is offline, deterministic, and labelled
-`measured = false` — these are projections over synthetic data, not measured
-savings. No model is called, so nothing here can tell you what a real deployment
-would bill. For runs that did call real models, see the measured track
-(experiments 09 · 10 · 12 · 13, plus 11, which is measured but voided by its own
-grading-coverage gate) in the
-[lab notebook](../docs/en/lab-notebook/index.md).
+Everything on this page runs offline, gives the same result every time and is labeled
+`measured = false`. The costs are projections from synthetic data, and no model is called, so
+they can't tell you what a real deployment would cost. For results from real calls, see
+experiments 09, 10, 12 and 13 in [All 13 experiments](../docs/en/lab-notebook/index.md).
+Experiment 11 made real calls too, but we voided it because too few of the Quality answers
+could be graded.
 
 ## Run
 
@@ -29,144 +24,130 @@ grading-coverage gate) in the
 cost-router hero                 # the default experiment (experiments/hero.yaml)
 cost-router experiment list      # list every experiment
 cost-router experiment run curated
-cost-router experiment run ensemble  # best-of-N fan-out: 100% coverage, -47%, but extra calls cost 3.74x the winner
-cost-router experiment run adaptive  # the honest fix: same coverage/savings, extra-call ratio down to 0.00x
-cost-router experiment run limits    # the honest boundary: routing saves ~0% here
-cost-router experiment run single-call  # one pick per prompt, no escalation: 52% pass rate vs 100% when escalating
+cost-router experiment run ensemble  # calls every candidate: 100% pass rate, -47%, but all calls cost 3.74x the selected ones
+cost-router experiment run adaptive  # tries candidates in order: same pass rate and saving, extra-call ratio 0.00x
+cost-router experiment run limits    # six hard tasks where routing saves 0%
+cost-router experiment run single-call  # picking once passes 52% of the tasks, checking first passes 100%
 cost-router experiment run hero --json
 ```
 
-`cost-router experiment list` prints **six** runnable experiments, which is fewer
-than the thirteen write-ups in the lab notebook: the remaining ones are driven by
-`policy regression`, `foundry arena`, and the measured commands rather than by an
-`experiments/*.yaml` file.
+`cost-router experiment list` prints six experiments. The other seven write-ups in the lab
+notebook have no `experiments/*.yaml` file. They use other commands, such as
+`policy regression`, `foundry arena` and the ones for measured runs.
 
-`cost-router hero --serve` runs the experiment and then boots the offline
-dashboard so you can watch the routing decisions live.
+`cost-router hero --serve` runs the default experiment and then starts the offline dashboard,
+where you can follow the routing decisions.
 
-## The honest boundary (no free lunch)
+## Tasks where routing saves nothing
 
-`limits.yaml` is the deliberate counter-weight to the default run: a curated set
-of genuinely hard tasks where **only the most expensive candidate passes** every
-offline check. Routing tries the cheap models, watches them fail, and escalates
-to the top model on every task — so it keeps a **100% pass rate** while saving
-**0%**. Its `expect` block is a *two-sided* contract (`min_coverage: 1.0` **and**
-`max_delta_pct: 0.0`), so CI fails if this workload ever reports phantom savings.
+`limits.yaml` has six hard tasks where only the most expensive candidate passes every offline
+check. The router compares all the candidates and selects that one each time, so the pass rate
+is 100% and the saving is 0%. The `expect` block sets a limit on both sides
+(`min_coverage: 1.0` and `max_delta_pct: 0.0`), and CI fails if this workload ever reports a
+saving.
 
 ```bash
 cost-router experiment run limits
-# coverage 100.0% · saved 0.0% → routing spends correctly on hard work.
+# coverage 100.0% · saved 0.0%
 ```
 
-See the lab notebook:
-[Experiment 04 · When every task is hard, there is no saving](../docs/en/lab-notebook/04-no-free-lunch.md).
+If your own tasks look like these, don't expect routing to save money. You would still get a
+check on every answer, and you can keep a record of each decision.
+[04 Six tasks where routing saved nothing](../docs/en/lab-notebook/04-no-free-lunch.md) goes
+through the tasks one by one.
 
-**What this result supports.** On a workload of genuinely hard tasks, adopt
-routing for the pass-rate guarantee and the audit trail, not for savings. The
-`expect` block treats any saving reported here as a failure, so a future change
-that appears to find one is a bug until proven otherwise.
+## What it costs to call every candidate
 
-## Extra candidate-call cost (the hidden price of "just run every model")
-
-`ensemble.yaml` uses a curated set of high-value tasks where the cheap
-candidate fails one check and the mid/top candidates pass fully (a tie broken to
-the cheapest passing model). The budget gate sends these to **compare mode**, so
-routing fans out to *every* candidate but only charges the winner. The common
-metrics module (`src/router/metrics.py`) recovers what that fan-out really cost:
+`ensemble.yaml` has six high-value tasks that more than one model can pass. The budget gate
+puts all six in compare mode, so the router checks every candidate and keeps the cheapest one
+that passes. The projected cost counts only the selected answers, and
+`src/router/metrics.py` adds up what all the candidates cost:
 
 ```bash
 cost-router experiment run ensemble
-# coverage 100.0% · saved 47.0% — but the 6 tasks fan out to $0.50 of models
-# and keep $0.13 of winners: a $0.36 (3.74x) extra candidate-call cost.
-cost-router metrics emit ensemble                        # Azure Foundry-shaped metric records
-cost-router experiment run ensemble --metrics-store runs.jsonl  # record to history
-cost-router metrics history --store runs.jsonl           # historical dashboard feed
+# coverage 100.0% · saved 47.0%. The selected answers cost $0.13, but checking every
+# candidate on the 6 tasks costs $0.50. That is $0.36 more, or 3.74x in total.
+cost-router metrics emit ensemble                        # metric records for Azure Monitor / OpenTelemetry
+cost-router experiment run ensemble --metrics-store runs.jsonl  # save the run to a history file
+cost-router metrics history --store runs.jsonl           # read the saved runs
 ```
 
-Those three dollar figures are rounded for display. At full precision the run
-reports `fanout_usd 0.496812`, `winner_usd 0.132801` and
-`ensemble_tax_usd 0.364011`; the `3.74x` is `fanout_usd / winner_usd`. Subtracting
-the two rounded amounts gives `$0.37`, which is not how the figure is computed.
+Those three dollar amounts are rounded. At full precision the run reports
+`fanout_usd 0.496812`, `winner_usd 0.132801` and `ensemble_tax_usd 0.364011`, and the `3.74x`
+is `fanout_usd / winner_usd`. If you subtract the two rounded amounts you get `$0.37`, because
+the program subtracts first and rounds afterwards.
 
-The metrics are provider-neutral and `measured = false`: `FoundryMetricsEmitter`
-renders Azure Monitor / OpenTelemetry records and only forwards through an
-injected sink, so the default path never touches the network. See the lab
-notebook:
-[Experiment 05 · Calling several models at once multiplies the cost](../docs/en/lab-notebook/05-ensemble-fanout.md).
+`FoundryMetricsEmitter` turns a run into Azure Monitor / OpenTelemetry records, labeled
+`measured = false`. It passes them on only if you give it a sink, so by default nothing goes
+over the network.
 
-**What this result supports.** Do not adopt "call every candidate and keep the
-best" as a default. Price the extra calls first: here they cost 3.74× what the
-winning call did, for the same pass rate the escalating strategy already reached.
+Work out what the extra calls would cost before you call every candidate by default. On these
+six tasks all the calls together cost 3.74× as much as the selected ones, and trying the
+candidates one at a time reached the same pass rate.
+[05 What it costs to call every candidate](../docs/en/lab-notebook/05-ensemble-fanout.md) lists
+the costs for each task.
 
-## The fan-out threshold (the honest fix for that cost)
+## The threshold for comparing every candidate
 
-`adaptive.yaml` answers experiment 05: the extra candidate-call cost is a
-**threshold you set**, not a fixed price. The budget gate's `compare_min_value` is
-the knob — raise it and the router fans out on fewer tasks. The pass rate (100%)
-and the savings (47%) stay flat while the extra-call cost collapses. `adaptive.yaml`
-sets it to `1.1` (above every task's value), so nothing fans out and the extra cost
-is exactly `$0.00`. Its `expect` block adds a `max_tax_ratio` ceiling, so CI fails if
-fan-out ever creeps back in.
+`adaptive.yaml` runs the same six tasks with one setting changed. The budget gate compares all
+the candidates only when a task's value reaches `compare_min_value`, so a higher threshold
+means fewer comparisons. `adaptive.yaml` sets it to `1.1`, above the value of every task, and
+the router tries the candidates in price order instead. The pass rate (100%) and the saving on
+the selected answers (47%) stay the same, and the extra cost of comparing drops to `$0.00`.
+The attempts that fail along the way cost about $0.05. The `expect` block adds a
+`max_tax_ratio` limit, so CI fails if the comparisons come back.
 
 ```yaml
 budget:
-  compare_min_value: 1.1      # set the fan-out threshold above every task value
+  compare_min_value: 1.1      # above the value of every task, so nothing is compared
   min_compare_candidates: 2
 expect:
-  max_tax_ratio: 0.01         # fan-out cost / winner cost must stay ~0
+  max_tax_ratio: 0.01         # cost of all compared candidates / cost of the selected ones
 ```
 
 ```bash
 cost-router experiment run adaptive
-# coverage 100.0% · saved 47.0% · extra-call ratio 0.00x → same win, no extra cost.
+# coverage 100.0% · saved 47.0% · extra-call ratio 0.00x
 ```
 
-The dashboard's **fan-out** panel sweeps the threshold live (`/fanout-sweep`)
-so you can watch the pass rate and the savings hold flat while the extra-call ratio
-steps down to zero. See the lab notebook:
-[Experiment 06 · When is it worth calling several models](../docs/en/lab-notebook/06-fanout-dial.md).
+The dashboard shows these tasks at several thresholds (`/fanout-sweep`). As the threshold
+rises, the extra-call ratio drops to zero while the pass rate and the saving stay the same. On
+tasks like these it makes sense to keep the comparison off by default and turn it on only where
+a task's value calls for it. The attempts on each task are in
+[06 Stopping at the first pass](../docs/en/lab-notebook/06-fanout-dial.md).
 
-**What this result supports.** Keep fan-out available but gate it on task value.
-On this workload the threshold that removes every extra call costs nothing in
-pass rate or savings, so fan-out should be opt-in per task rather than on by
-default.
+## Removing the expensive models from a policy
 
-## Policy regression (the pass-rate cliff)
-
-`experiments/policies/` holds candidate policies for **regression experiments**
-— the honest counter-story to the before/after wins. `cost-cut.yaml` naively
-deletes the expensive fallback models to look cheaper; comparing it against the
-seed policy exposes the pass rate it silently loses:
+`experiments/policies/` has candidate policies to compare with the bundled one.
+`cost-cut.yaml` removes the two most expensive models, which makes it look cheaper. The
+comparison also shows how much of the pass rate goes with them:
 
 ```bash
 cost-router policy regression --candidate experiments/policies/cost-cut.yaml --synth
-# coverage: 67.0% (base 100.0%)  → cheaper only because a third of tasks no
-# longer have a model that passes. Cost is comparable only at fixed coverage.
+# coverage: 67.0% (base 100.0%). A third of the tasks no longer have a model that passes.
 ```
 
-See the lab notebook:
-[Experiment 03 · What you lose by using only the cheapest model](../docs/en/lab-notebook/03-coverage-cliff.md).
+Dropping an expensive model always looks cheaper, so compare costs only between policies with
+the same pass rate.
+[03 Dropping two expensive models lost 33 tasks](../docs/en/lab-notebook/03-coverage-cliff.md)
+shows which types of task failed.
 
-**What this result supports.** Reject any policy change that is justified by cost
-alone. Compare policies at a fixed pass rate, because deleting an expensive
-fallback always looks cheaper and this one silently drops a third of the tasks.
+## Picking once versus checking first
 
-## One pick per prompt vs checking the result and escalating
-
-Azure AI Foundry **Model Router** picks one model per prompt, up front, in a
-single call (not an ensemble). `single-call.yaml` adds that shape as the
-frontier's fifth arm and pins the honest gap: committing per prompt with no
-escalation loses pass rate that checking the result and escalating keeps.
+Azure AI Foundry's Model Router picks one model per prompt, in a single call, before any
+answer exists. `single-call.yaml` adds a simple rule of that kind as a fifth arm. It picks one
+model per task and doesn't try another when a check fails. The experiment compares its pass
+rate with that of checking the answers first:
 
 ```bash
 cost-router experiment run single-call
 # coverage 100.0% · saved 25.5% · escalation_gain: +48.0 percentage points ≥ 30.0 percentage points
 ```
 
-The `single_call` arm is a transparent proxy (`measured=false`,
-`equivalent=illustrative`) for a router's *shape*, not Azure's internal logic. To
-score a **real** deployment's decisions on the same offline frontier, use the
-dependency-free, env-gated adapter `router.foundry_router.FoundryModelRouter`:
+The rule behind `single_call` is our own (`measured=false`, `equivalent=illustrative`) and says
+nothing about how Azure chooses. To score the choices of a real deployment on the same offline
+tasks, use the adapter `router.foundry_router.FoundryModelRouter`. It reads these settings from
+the environment, and you pass it the client that makes the calls:
 
 ```bash
 export AZURE_AI_FOUNDRY_ENDPOINT=...          # or AZURE_OPENAI_ENDPOINT
@@ -174,23 +155,20 @@ export AZURE_AI_FOUNDRY_MODEL_ROUTER=...      # the Model Router deployment name
 export AZURE_AI_FOUNDRY_API_KEY=...           # or AZURE_OPENAI_API_KEY
 ```
 
-With no config the adapter is inert and the offline proxy stands in; even with
-live **decisions** the cost and pass-rate figures stay offline projections
-(`measured=false`) — only the model *choice* may be live. A recorded snapshot
-lives at
-`samples/responses/model-router-choices.sample.json`. See the lab notebook:
-[Experiment 07 · One pick vs observe-then-escalate](../docs/en/lab-notebook/07-model-router.md).
+Without the settings and a client, the offline rule is used instead. With a live deployment
+only the choice of model is real, and the cost and pass rate remain offline projections
+(`measured=false`). The choices in `samples/responses/model-router-choices.sample.json` are
+examples we made up.
 
-**What this result supports.** Treat model selection as solved by the product and
-put the effort into what happens after the pick. On this workload, committing to
-one model per prompt leaves **48% of tasks unsolved** — a 48 percentage-point gap
-against observe-then-escalate — which checking the result and escalating recovers
-at about the same cost. In the command output above, the gain is printed as `+48.0 percentage points`.
+On this workload, picking once leaves 48% of the tasks unsolved. Checking first solves them
+all, at about the same cost if you count only the selected answers. The command prints the
+difference as `+48.0 percentage points`. The notes are in
+[07 Picking once versus checking first](../docs/en/lab-notebook/07-model-router.md).
 
 ### Arm naming (`single_call`, formerly `model_router`)
 
-The single-call routing arm is named **`single_call`**. Its earlier name
-`model_router` stays as a backward-compatible alias, so nothing breaks:
+The arm that picks once is called `single_call`. Its earlier name, `model_router`, still works
+as an alias:
 
 | current | alias (still works) |
 | --- | --- |
@@ -198,37 +176,36 @@ The single-call routing arm is named **`single_call`**. Its earlier name
 | strategy key `single_call` | `model_router` (emitted alongside it) |
 | `single_call_pick()` / `single_call_summary()` | `model_router_pick()` / `model_router_summary()` |
 
-The real Azure deployment name `model-router` and the sample file
-`model-router-choices.sample.json` are unchanged — only the offline arm/strategy
-identifier was renamed.
+Only the name of the offline arm changed. The Azure deployment name `model-router` and the
+sample file `model-router-choices.sample.json` are the same as before.
 
 ## Fields
 
 | field | meaning |
 | --- | --- |
-| `name` / `title` / `summary` | identity and human description |
+| `name` / `title` / `summary` | the experiment's name and its description |
 | `dataset.workload` | workload JSONL (default: bundled sample) |
-| `dataset.signals` | offline signals JSON, or `null` to synthesize |
-| `dataset.synth` | `true` → derive signals deterministically |
-| `policy` / `pricing` | policy + pricing YAML (default: bundled) |
-| `budget.compare_min_value` | optional fan-out threshold — compare (fan out) only when task value ≥ this; raise it to shrink the extra candidate-call cost (see `adaptive.yaml`) |
-| `budget.min_compare_candidates` | optional minimum candidates required before compare mode |
-| `spotlight` | `auto`, a `task_id`, or `none` — the representative task the run highlights |
-| `expect.min_coverage` | routing must keep at least this pass rate |
-| `expect.min_delta_pct` | routing must cut at least this share of the premium baseline's bill |
-| `expect.max_delta_pct` | optional **upper** bound — savings must not exceed this (guards against phantom savings; see `limits.yaml`) |
-| `expect.max_tax_ratio` | optional **ceiling on extra candidate-call cost** — fan-out cost / winner cost must not exceed this (see `adaptive.yaml`) |
-| `expect.min_escalation_gain` | optional **escalation-gain floor** — the escalating strategy's pass rate minus the `single_call` arm's pass rate must be at least this, in percentage points (see `single-call.yaml`) |
+| `dataset.signals` | JSON file with the offline check results. With `null` the five example tasks are used, unless `synth` is on |
+| `dataset.synth` | `true` generates the check results, the same ones on every run |
+| `policy` / `pricing` | policy and pricing YAML (default: bundled) |
+| `budget.compare_min_value` | optional threshold. All candidates are compared only when the task value is at least this. Raise it to compare on fewer tasks (see `adaptive.yaml`) |
+| `budget.min_compare_candidates` | optional. How many candidates a task needs before they are compared |
+| `spotlight` | the task the run highlights: `auto`, a `task_id`, or `none` |
+| `expect.min_coverage` | the pass rate must be at least this |
+| `expect.min_delta_pct` | the selected answers must cost at least this much less than the premium baseline, as a fraction |
+| `expect.max_delta_pct` | optional upper limit on that saving, to catch one that can't be real (see `limits.yaml`) |
+| `expect.max_tax_ratio` | optional limit on the cost of comparing. The cost of all compared candidates divided by the cost of the selected ones must not exceed this (see `adaptive.yaml`) |
+| `expect.min_escalation_gain` | optional. The router's pass rate minus the `single_call` arm's must be at least this, as a fraction, so 0.30 is 30 percentage points (see `single-call.yaml`) |
 | `expect.min_tasks` | minimum tasks the run must cover |
 
-The field name `min_coverage` and the CLI's `coverage` line both mean the offline
-**pass rate**: tasks a model passed ÷ tasks counted. The measured runs distinguish
-that from **grading coverage**, which counts cells rather than tasks; see the
-[glossary](../docs/en/manual/glossary.md). The CLI names the strategy
-`observe-then-escalate` and reports the gain in `percentage points`.
+`min_coverage` and the `coverage` line in the CLI output both mean the offline pass rate, which
+is the number of tasks a model passed divided by the number of tasks counted. The measured runs
+also report grading coverage, which counts the attempts that could be graded. The
+[glossary](../docs/en/manual/glossary.md) explains the difference. In the CLI output, checking
+first is called `observe-then-escalate` and the gain is given in `percentage points`.
 
 ---
 
-**한국어** — 같은 내용의 한국어 매뉴얼과 실험노트는 문서 사이트의 한국어 판을
-보세요: <https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/>
-(English: <https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/>).
+한국어 매뉴얼과 실험 노트는 문서 사이트의 한국어 판에 있습니다.
+<https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/>
+(English: <https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/>)

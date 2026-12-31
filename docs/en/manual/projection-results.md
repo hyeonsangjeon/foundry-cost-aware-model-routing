@@ -1,52 +1,58 @@
 # Offline results
 
-On 100 synthetic tasks, the default policy passed all 100. Counting **only the
-selected model** per task gave **$1.66**, 25.5% below the $2.23 premium baseline.
-Counting **all 254 attempts** instead gave **$3.36**. The choice of what to count
-reverses the cost comparison.
+In experiment 01 the default policy passed all 100 synthetic tasks. The premium baseline, which used
+the most expensive candidate for every task, passed them all too, at a projected cost of $2.23.
+Counting only the model selected for each task, the default policy cost $1.66, or 25.5% less.
+Counting all 254 attempts, it cost $3.36, more than the baseline. The comparison depends on what you
+count, so this page lists both totals for every experiment.
 
 ## Experiments 01–08 { #results }
 
-These are repeatable projections with placeholder models and example rates
-(`measured=false`). Each row links to its source. The last column counts every
-attempt for the **right-hand strategy**, including failures and discarded results.
-It replaces the selected cost; don't add the two. Percentages use unrounded totals.
+These are projections from placeholder models and example rates (`measured=false`), and the same
+input gives the same result every time. Each row links to the notes for that experiment. Fan-out
+means checking every candidate for a task, and ordered checks stop at the first pass.
 
-| Comparison | Projected passes | Reported cost, USD | All attempts, USD |
+The last column adds up every attempt made by the approach to the right of the arrow, including
+failures and answers that weren't used. The selected cost is already part of that total, so don't
+add the two. Percentages are calculated before rounding.
+
+| Comparison | Tasks passed | Selected cost, USD | All attempts, USD |
 | --- | --- | --- | --- |
-| [01 Premium → default policy](../lab-notebook/01-hero.md) | Both 100/100 | $2.23 → **$1.66** (−25.5%) | 254 for $3.36 |
-| [02 Premium → curated routing](../lab-notebook/02-curated.md) | Both 5/5 | $0.13 → **$0.06** (−56.7%) | 11 for $0.21 |
-| [03 Default → reduced policy](../lab-notebook/03-coverage-cliff.md) | 100/100 → **67/100** | $1.66 → $0.73 | 206 for $1.24 |
+| [01 Premium → default policy](../lab-notebook/01-hero.md) | Both 100/100 | $2.23 → $1.66 (−25.5%) | 254 for $3.36 |
+| [02 Premium → default policy, five tasks](../lab-notebook/02-curated.md) | Both 5/5 | $0.13 → $0.06 (−56.7%) | 11 for $0.21 |
+| [03 Default policy → reduced policy](../lab-notebook/03-coverage-cliff.md) | 100/100 → 67/100 | $1.66 → $0.73 | 206 for $1.24 |
 | [04 Premium → fan-out, only premium passes](../lab-notebook/04-no-free-lunch.md) | Both 6/6 | $0.24 → $0.24 (0.0%) | 20 for $0.47 |
-| [05 Premium → fan-out](../lab-notebook/05-ensemble-fanout.md) | Both 6/6 | $0.25 → $0.13 (−47.0%) | 20 for **$0.50** |
-| [06 Premium → ordered checks](../lab-notebook/06-fanout-dial.md) | Both 6/6 | $0.25 → $0.13 (−47.0%) | 13 for **$0.19** |
-| [07 Generic single call → default policy](../lab-notebook/07-model-router.md) | **52% → 100%** of 100 | $1.59 → $1.66 | 254 for $3.36 |
+| [05 Premium → fan-out](../lab-notebook/05-ensemble-fanout.md) | Both 6/6 | $0.25 → $0.13 (−47.0%) | 20 for $0.50 |
+| [06 Premium → ordered checks](../lab-notebook/06-fanout-dial.md) | Both 6/6 | $0.25 → $0.13 (−47.0%) | 13 for $0.19 |
+| [07 Picking once → default policy](../lab-notebook/07-model-router.md) | 52% → 100% of 100 tasks | $1.59 → $1.66 | 254 for $3.36 |
 | [08 Premium → ordered checks on `t-0003`](../lab-notebook/08-arena.md) | Both pass one patch | $0.0820 → $0.0328 | 2 for $0.0395 |
 
-**Pass rate** in 01–07 is accepted tasks divided by counted tasks (`coverage`),
-not [grading coverage](glossary.md#denominators). In 08, three of
-[four routes](head-to-head.md) pass **one** task. That isn't a 75% task pass rate.
-The time estimates in that comparison are illustrative.
+For 01–07 the pass rate is the number of tasks that passed divided by the number of tasks in the run.
+The output calls it `coverage`, which is different from [grading coverage](glossary.md#denominators).
+Experiment 08 tried [four approaches](head-to-head.md) on a single task, and three of them passed.
+With only one task, that can't be read as a 75% pass rate. The times in that comparison are
+illustrative.
 
 ## Why the totals differ { #accounting }
 
-- **01 and 03:** Premium means the last candidate **for that class**. Removing
-  `deep-reasoner` and `premium-max` also lowers the reduced policy's own premium
-  baseline to $1.19. Its 38.9% saving and the original 25.5% use different
-  denominators. Compare the task counts first: 33 fewer pass.
-- **05 and 06:** The same six tasks select `balanced-pro` three times,
-  `swift-coder` twice and `deep-reasoner` once. In 05, all candidates cost **3.74×**
-  the selected candidates (`0.496812 / 0.132801`); the **difference** is $0.364011.
-  In 06, no task fans out, so `fanout.tax_ratio` returns `0` by convention.
-  Ordered retries still cost something in the all-attempt calculation.
-- **07:** A generic up-front pick passes 52 of 100. The default policy uses
-  ordered checks on 74 tasks and fan-out on 26. Its **+48 percentage points**
-  compare two strategies on identical synthetic checks, not two products.
+- In 01 and 03, premium means the last candidate for each task type. The reduced policy in 03 has no
+  `deep-reasoner` or `premium-max`, so its own premium baseline is lower, at $1.19. Its 38.9% saving
+  is measured against that lower baseline and can't be compared with the 25.5% in 01. The number of
+  tasks passed can be compared directly, and the reduced policy passed 33 fewer.
+- Experiments 05 and 06 used the same six tasks and selected the same models: `balanced-pro` three
+  times, `swift-coder` twice and `deep-reasoner` once. In 05 all the candidates together cost 3.74
+  times as much as the selected ones (`0.496812 / 0.132801`), a difference of $0.364011. In 06 no
+  task used fan-out, so `fanout.tax_ratio` was reported as `0`. The failed attempts before each pass
+  also cost something, and the last column includes them.
+- In 07, picking one model up front passed 52 of 100 tasks. The default policy used ordered checks on
+  74 tasks and fan-out on 26, and passed all 100. The gap of 48 percentage points is between two
+  approaches scored on the same synthetic checks, so it says nothing about any product.
 
-??? example "Which models were selected on the 100 tasks?"
-    These are selections, not attempts or passes. Each column totals 100.
+??? example "Models selected on the 100 tasks"
+    The table counts how often each model was selected, so each column adds up to 100. It doesn't
+    count attempts or passes.
 
-    | Alias | Default policy | Generic single call |
+    | Placeholder model | Default policy | Picking once |
     | --- | ---: | ---: |
     | `mini-fast` | 19 | 31 |
     | `swift-coder` | 14 | 23 |
@@ -54,16 +60,16 @@ The time estimates in that comparison are illustrative.
     | `deep-reasoner` | 26 | 19 |
     | `premium-max` | 7 | 7 |
 
-    ![Five projected strategies on 100 tasks. Cheapest-only passes 22 for $0.19. Trying every candidate passes all 100 for $4.23.](/foundry-cost-aware-model-routing/assets/frontier.svg)
+    ![Projected cost and pass rate of five approaches on 100 tasks. The cheapest candidate alone passes 22 for $0.19. Trying every candidate passes all 100 for $4.23.](/foundry-cost-aware-model-routing/assets/frontier.svg)
 
-    In the chart, “all-mini” uses the cheapest model **in each class**. The
-    default policy counts selected models only, while `all_ensemble` counts
-    every candidate on every task. The chart doesn't show the $3.36 sum of the
-    default policy's attempts.
+    In the chart, **Cheapest candidate only** uses the cheapest candidate for each task type. The
+    default policy counts only the selected models. **Every candidate** (`all_ensemble` in the output)
+    counts all the candidates on every task. The $3.36 for all of the default policy's attempts
+    isn't on the chart.
 
-??? example "Reproduce a row without sending a prompt"
-    Use the bundled policy, with `COST_ROUTER_POLICY` unset. The six named runs
-    read `experiments/<name>.yaml`. Rows 03 and 08 use separate commands.
+??? example "Reproduce a row offline"
+    Leave `COST_ROUTER_POLICY` unset so that the bundled policy is used. Six of the rows run a named
+    experiment from `experiments/<name>.yaml`. Rows 03 and 08 have commands of their own.
 
     ```bash
     cost-router hero --json  # 01
@@ -76,14 +82,17 @@ The time estimates in that comparison are illustrative.
     cost-router compare --task t-0003 --json  # 08
     ```
 
-    `summary.total_cost_usd` sums the chosen attempt per task, even when no
-    candidate passes. `summary.fanout` covers **compare-mode tasks only**.
-    The final column is a separate calculation from the underlying traces:
-    sum `attempts[].signals.cost_usd` across both modes before rounding.
-    For 01, inspect `cost-router replay --synth --json`. For 03, use the shared
-    checks from `synthesize_shared_signals()`, not a new run of the reduced policy
-    alone. In 08, add the two attempted models' costs for the ordered route.
+    `summary.total_cost_usd` adds up the chosen attempt for each task, even when no candidate passed.
+    `summary.fanout` covers only the tasks where all candidates were compared. The last column of the
+    table is a separate calculation. We added up `attempts[].signals.cost_usd` from the traces of all
+    tasks, whether they were compared or checked in order, and rounded at the end.
 
-The synthetic generator guarantees a passing last candidate in the full policy.
-To see which backends actually answered and how often their outputs passed,
-use the [measured results](routing-measured-results.md) instead.
+    For 01 the traces are in the output of `cost-router replay --synth --json`. For 03 use the shared
+    checks from `synthesize_shared_signals()`, because running the reduced policy on its own
+    generates new checks in which its last candidate always passes. For 08 add the costs of the two
+    models that were tried in order.
+
+The generated checks in 01, 03 and 07 always let the last candidate in the full policy pass, so the
+default policy can't score below 100% there. For real models, see the
+[Foundry results](routing-measured-results.md), which list the models that answered and how many
+tasks each route passed.

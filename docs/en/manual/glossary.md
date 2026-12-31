@@ -1,47 +1,47 @@
 # Glossary
 
-In experiment 12, `router-cost` had a **95.8% pass rate** and **94.4% grading
-coverage**. Both are correct. The first counts tasks solved; the second counts
-responses that could be graded.
+In experiment 12, `router-cost` had a pass rate of 95.8% and a grading coverage of 94.4%. Both are
+correct, because they count different things. The pass rate counts tasks that were solved, and
+grading coverage counts replies that could be graded.
 
-## What is the denominator? { #denominators }
+## Pass rate and grading coverage { #denominators }
 
-An **arm** is one strategy tested on the same tasks under the same plan.
-A **cell** is one task, one arm and one repeat. Experiments 11–13 each planned
-24 tasks × 4 arms × 3 repeats = **288 cells**, or **72 per arm**. A retry adds
-another **attempt**, not another planned cell.
+An **arm** is one of the options compared in a run, and every arm gets the same tasks under the same
+plan. The pages about experiments 11–13 call each arm a route. A **cell** is one task on one arm in
+one repeat. Each of those experiments planned 24 tasks × 4 arms × 3 repeats = 288 cells, or 72 per
+arm. Retrying a request adds an attempt, but the number of planned cells stays the same.
 
 | Metric | Numerator / denominator | Example |
 | --- | --- | --- |
-| Offline pass rate (`coverage`) | Accepted tasks / tasks counted | 03, reduced policy: 67/100 = **67%** |
-| Measured pass rate (`pass_rate`) | Tasks passing a majority of repeats / tasks planned for the arm | 12, `router-cost`: 23/24 = **95.8%** |
-| Grading coverage | Cells with a pass or fail verdict / planned cells | 12, `router-cost`: 68/72 = **94.4%**; overall: 277/288 = **96.18%** |
-| Accepted among graded cells | Passing cells / graded cells | 12, overall: 274/277 = **98.917%** |
+| Offline pass rate (`coverage`) | Tasks that passed / tasks in the run | Experiment 03, reduced policy: 67/100 = 67% |
+| Measured pass rate (`pass_rate`) | Tasks that passed in a majority of repeats / tasks planned for the arm | Experiment 12, `router-cost`: 23/24 = 95.8% |
+| Grading coverage | Cells graded as pass or fail / planned cells | Experiment 12, `router-cost`: 68/72 = 94.4%. All arms: 277/288 = 96.18% |
+| Accepted among graded cells | Cells that passed / graded cells | Experiment 12, all arms: 274/277 = 98.917% |
 
-**Two passes and one timeout** still solve a task: two passes out of three
-are a majority. Grading coverage for that task is 2/3, and acceptance among
-graded cells is 2/2. A graded failure counts toward grading coverage; a missing
-verdict does not.
+A task that passes twice and times out once counts as solved, because two passes out of three are a
+majority. Its grading coverage is 2/3, since the timeout left nothing to grade. Both graded cells
+passed, so acceptance among graded cells is 2/2. An answer that is graded and fails counts toward
+grading coverage. A cell with no verdict doesn't.
 
-??? info "Which JSON field does a threshold check?"
+??? info "JSON fields for each rate"
     In the [experiment 12 data](/foundry-cost-aware-model-routing/assets/03d/published.json),
-    keys under `by_candidate` and `coverage_by_arm` are deployment names.
+    the keys under `by_candidate` and `coverage_by_arm` are deployment names.
 
-    | Field | Interpretation |
+    | Field | What it holds |
     | --- | --- |
     | `result.quality.by_candidate.<deployment>.pass_rate` | Task pass rate for the arm |
-    | `result.coverage_by_arm.<deployment>.coverage` | Grading coverage for the arm; the 90% floor applies to **each arm** |
-    | `result.grading.coverage` | Grading coverage across the run |
-    | `result.coverage.coverage` | Accepted among graded cells; `measure verify` checks this for `min_coverage` |
+    | `result.coverage_by_arm.<deployment>.coverage` | Grading coverage for the arm. Each arm has to reach 90% on its own. |
+    | `result.grading.coverage` | Grading coverage for the whole run |
+    | `result.coverage.coverage` | Accepted among graded cells. `measure verify` checks `min_coverage` against this field. |
 
-    In offline experiment YAML, `expect.min_coverage` checks the **task pass rate**
-    instead. It says nothing about grading completeness.
+    In offline experiment YAML, `expect.min_coverage` is checked against the task pass rate. It
+    doesn't tell you how many answers were graded.
 
-## Arm, deployment or backend? { #experiment-arm-labels }
+## Arm, deployment and backend { #experiment-arm-labels }
 
-The **arm** names the strategy. The **deployment** is what the client requests.
-The **backend** is the model that answers, identified by `response.model`.
-For example, in experiment 12 all 68 graded responses for `router-cost` came
+The arm is the option being compared, and the deployment is the name the client puts in the request.
+The backend is the model that answers, as reported in `response.model`. Other pages usually say "the
+model that answered". In experiment 12, for example, all 68 graded replies for `router-cost` came
 from `grok-4-1-fast-reasoning`.
 
 | Arm in 11–13 | Request | Deployment |
@@ -51,43 +51,45 @@ from `grok-4-1-fast-reasoning`.
 | `router-quality` | Model Router in Quality mode | `model-router-quality` |
 | `direct-premium` | Direct call, no router | `gpt-5.6-sol` |
 
-**Offline names are separate.** The baselines `cost`, `balanced` and `quality`
-pick the first, middle and last candidates in a [task's policy](experiment-atlas.md#candidates).
-With four candidates, `balanced` takes the third: `deep-reasoner` for a patch,
-not `balanced-pro`. The `all_premium` baseline takes the last candidate for
-each class, not `direct-premium`.
+The offline experiments use similar names with a different meaning. Their baselines `cost`,
+`balanced` and `quality` pick the first, middle and last candidate on the
+[list for the task type](experiment-atlas.md#candidates). When a list has four candidates, `balanced`
+takes the third. For a repository patch that is `deep-reasoner`, even though `balanced-pro` is also
+on the list. The `all_premium` baseline takes the last candidate for each task type and is unrelated
+to `direct-premium`.
 
-## Which cost is this? { #costs }
+## Cost terms { #costs }
 
-| Term | What counts |
+| Term | Meaning |
 | --- | --- |
-| Single call | Pick one candidate before seeing checks. The generic `single_call` strategy uses task value to pick a tier. |
-| Ordered checks | Try candidates in order and stop at the first pass. Earlier failed attempts still happened in the simulation. |
-| Fan-out | Evaluate all candidates for the task in parallel. `fanout.tax_ratio` divides their combined cost by the selected cost **on fan-out tasks only**. |
-| Selected cost vs all attempts | Offline `total_cost_usd` counts one choice per task. The [all-attempt sum](projection-results.md#accounting) includes every candidate evaluated, even on ordered routes. |
-| Cost per pass | Known priced cost for an arm / tasks passed by that arm, not the number of passing replies. |
-| Composite pricing | The [v2 rate card](measurement-protocol.md#61-v1-vs-v2) adds a router input-token charge to the serving backend's rates. A direct call has no router charge. |
-| Cost-complete | `cost_complete=true` means no recorded call cost was withheld. If a rate is missing, **fail-closed** means `cost_usd=null`, not zero. That arm cannot support a savings claim. |
+| Single call | One candidate is picked once, before any checks run. The offline `single_call` approach picks it from the task value, a score based on difficulty, size and type. |
+| Ordered checks | Candidates are tried in order until one passes. The ones that failed before it count as attempts too. |
+| Fan-out | All candidates for a task are checked in parallel. `fanout.tax_ratio` is the cost of all candidates divided by the cost of the selected ones, on fan-out tasks only. |
+| Selected cost and all attempts | The offline `total_cost_usd` counts one selected candidate per task. The [sum of all attempts](projection-results.md#accounting) counts every candidate that was checked, including the failed ones in ordered checks. |
+| Cost per pass | The cost we could calculate for an arm divided by the number of tasks it passed. It doesn't use the number of passing replies. |
+| Composite pricing | The [v2 rate card](measurement-protocol.md#61-v1-vs-v2) adds the router's markup for input tokens to the rates of the backend. A direct call has no router markup. |
+| Cost-complete | `cost_complete=true` means every recorded reply could be priced. When a rate is missing, the cost is recorded as `cost_usd=null` rather than zero, and we don't claim a saving for that arm. The code calls this fail-closed. |
 
-**Percentage points (pp)** measure a gap between rates: 24/24 and 23/24
-differ by 4.17 pp. **Savings** divide the cost difference by the comparator's
-cost before rounding. In [experiment 12](routing-measured-results.md), `router-cost`
-saved **95.2%** against `direct-premium` but **95.8%** against `router-quality`.
-Against `router-quality` it saved **94.7%** in [experiment 13](../lab-notebook/13-router-modes-rate-card-gap.md).
+A percentage point (pp) is the unit for the difference between two rates, so 24/24 and 23/24 are
+4.17 pp apart. A saving is the difference between two costs divided by the cost you are comparing
+with, calculated before rounding. In [experiment 12](routing-measured-results.md), `router-cost`
+cost 95.2% less than `direct-premium` and 95.8% less than `router-quality`. In
+[experiment 13](../lab-notebook/13-router-modes-rate-card-gap.md), it cost 94.7% less than
+`router-quality`.
 
-??? note "Evidence and configuration labels"
-    - **`measured=false` / `measured=true`:** 01–08 use synthetic data. An original
-      measured run records real calls and usage, not an invoice or a guarantee of
-      graded answers. `provenance` distinguishes `live` calls, `recorded` captures
-      and `test` clients. Playing a recording makes no new measurement.
-    - **`evidence_tier=directional`:** Results describe one small workload and
-      environment. The five tasks in 09–10 and the 24 in 11–13 do not establish
-      population-wide performance. `03D` is the file label for 11–13.
-    - **[Fleet](fleet.md):** The deployment catalog and assignments to arms.
-    - **[`plan_hash`](run-plan.md):** Fingerprint of the resolved execution plan,
-      including the workload and rates.
-    - **[Audit ledger](ledger.md):** An append-only, hash-linked record for checking
-      decisions and recalculating costs.
+??? note "Labels for evidence and settings"
+    - `measured=false` marks results from synthetic data, as in experiments 01–08. `measured=true`
+      marks a run that recorded real calls and their usage. The label doesn't mean that the costs
+      match an Azure invoice or that every answer was graded. `provenance` tells `live` calls,
+      `recorded` captures and `test` clients apart. Replaying a recording isn't a new measurement.
+    - `evidence_tier=directional` means the results come from a small set of tasks in one
+      environment. Experiments 09–10 used five tasks and 11–13 used 24, which is too few to say how
+      the models perform in general. `03D` in file names refers to experiments 11–13.
+    - A [fleet](fleet.md) is the list of deployments and the role each one has in a comparison.
+    - [`plan_hash`](run-plan.md) is a hash of the complete run plan, including the tasks and rates.
+    - An [audit ledger](ledger.md) adds each new record at the end and links it to the previous one
+      with a hash. We use it to check decisions and recalculate costs.
 
-Before quoting a result, check [what the evidence supports](../honesty.md):
-name the run, the comparator and the denominator.
+If you quote a result, give the experiment number, what the result was compared with and what the
+percentage counts. [How to read the results](../honesty.md) explains what each run can and can't
+tell you.

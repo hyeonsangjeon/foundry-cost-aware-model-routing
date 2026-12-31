@@ -1,34 +1,42 @@
-# 02 Why did the same model win three times?
+# 02 Following five routing decisions
 
-We replaced the 100 generated cases with five tasks whose checks we wrote by hand.
-`mini-fast` passed twice on the first try. `balanced-pro` got the other three tasks,
-but for different reasons: two needed retries and one was a tie.
+We cut the 100 tasks from experiment 01 down to five and wrote their check results by hand, to keep each
+decision short enough to follow. On two of the tasks `mini-fast` passed on the first try. The other three
+went to `balanced-pro`. On two of those, cheaper candidates had failed first, and the third was a tie.
 
-The model names are synthetic aliases. We read [fixed check results](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/routing-signals.sample.json) offline and made no live calls (`measured=false`). The task descriptions help identify the examples; no code was generated or graded.
+The model names are made up, and the router read [prepared check results](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/routing-signals.sample.json)
+instead of calling a model (`measured=false`). The task descriptions only help you tell the examples apart.
+No code was generated or graded.
 
-## Five decisions you can trace
+## What happened on each task
 
 | Task | What the checks showed | Selected model | Selected cost |
 | --- | --- | --- | ---: |
 | `t-0001` Write `slugify` | The first candidate passed every check. | `mini-fast` | $0.000487 |
-| `t-0003` Patch `parse_duration` | `swift-coder` failed compilation and tests. Three other models tied. | `balanced-pro` | $0.032793 |
-| `t-0004` Plan pagination for `GET /orders` | `swift-coder` failed tests. The next candidate passed. | `balanced-pro` | $0.014663 |
+| `t-0003` Patch `parse_duration` | `swift-coder` failed compilation and tests. The other three models tied. | `balanced-pro` | $0.032793 |
+| `t-0004` Plan pagination for `GET /orders` | `swift-coder` failed tests and the next candidate passed. | `balanced-pro` | $0.014663 |
 | `t-0005` Review retry delays | The first candidate passed every check. | `mini-fast` | $0.000215 |
-| `t-0006` Test `merge_intervals` | `mini-fast` and `swift-coder` both failed tests. The third candidate passed. | `balanced-pro` | $0.006880 |
+| `t-0006` Write tests for `merge_intervals` | `mini-fast` and `swift-coder` both failed tests and the third candidate passed. | `balanced-pro` | $0.006880 |
 
-Why compare all four candidates on `t-0003`? The patch met the [comparison threshold](../manual/concept.md) of 0.75.
-`balanced-pro`, `deep-reasoner` and `premium-max` all passed. Policy order broke the tie in favor of the
-least expensive of the three. On the other four tasks the router stopped at the first pass.
+On four of the tasks the router tried candidates in price order and stopped at the first one that passed.
+`t-0003` went differently. The router gives each task a value based on its difficulty, size and type, and
+compares all the candidates when that value reaches a [threshold](../manual/concept.md) of 0.75. This patch
+reached it, so all four candidates were checked. `balanced-pro`, `deep-reasoner` and `premium-max` all
+passed. The tie went to the one listed first in the policy, `balanced-pro`, which was also the cheapest of
+the three.
 
-!!! note "Five passes, two different totals"
-    The selected models cost **$0.055038**, **56.7%** below the $0.127136 for always choosing the most expensive candidate.
-    Pricing all 11 attempts instead gives **$0.206954**. The sample size, task mix and checks all changed
-    from [01](01-hero.md), so we can't attribute the larger percentage to any one of them.
+!!! note "Selected cost and the cost of all 11 attempts"
+    The five selected models cost $0.055038. That's 56.7% below the baseline of always using the most
+    expensive candidate, which comes to $0.127136. All 11 attempts together cost $0.206954, more than the
+    baseline. The saving on selected models is larger than in [experiment 01](01-hero.md), but the number of
+    tasks, the mix of tasks and the checks are all different, so we can't say which of them caused it.
 
-??? example "Which task made the biggest difference?"
-    ![Two first-try passes, two retries and one tie across the five tasks](/foundry-cost-aware-model-routing/assets/gif/curated.gif)
+??? example "Tasks with the largest cost differences"
+    ![Of the five tasks, two passed on the first try, two passed after retries and one was a tie](/foundry-cost-aware-model-routing/assets/gif/curated.gif)
 
-    The largest **ratio** came from `t-0005`: `deep-reasoner` at $0.005121 cost 23.8 times as much as `mini-fast`. The largest **dollar difference** came from `t-0003`: choosing `balanced-pro` instead of `premium-max` accounted for $0.049188 of the $0.072098 gap.
+    As a ratio, the largest difference was on `t-0005`, where `deep-reasoner` at $0.005121 cost 23.8 times as
+    much as `mini-fast`. In dollars it was on `t-0003`. Choosing `balanced-pro` instead of `premium-max` there
+    accounts for $0.049188 of the $0.072098 total difference.
 
 ## Reproduce offline
 
@@ -37,8 +45,11 @@ cost-router experiment run curated
 cost-router replay --json
 ```
 
-`experiments/curated.yaml` requires at least 3 tasks, a 100% pass rate and at least a 30% reduction in selected cost.
-In the second command, compare `attempts` with `chosen`. Look for `clean-first`, `escalated` and `tie-broken` in `reason`.
-Leave off `--synth`: it generates different results for the same task IDs.
+The first command checks the run against `experiments/curated.yaml`, which requires at least 3 tasks, a 100%
+pass rate and a selected cost at least 30% below the baseline. The second prints every decision. `attempts`
+lists the candidates that were checked and `chosen` is the one selected. `reason` says whether it passed on
+the first try (`clean-first`), passed after others failed (`escalated`) or won a tie (`tie-broken`). Don't
+add `--synth` here, because it generates different check results for the same task IDs.
 
-[Next: if a cheaper model often passes, can we remove the expensive ones altogether?](03-coverage-cliff.md)
+In the [next experiment](03-coverage-cliff.md) we took two expensive models out of the policy and ran the
+100 tasks again.

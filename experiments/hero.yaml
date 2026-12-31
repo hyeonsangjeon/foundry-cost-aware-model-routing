@@ -9,11 +9,12 @@
 # synthetic data (labels.measured = false), not a measured saving.
 
 name: hero
-title: "통과율 100%를 유지하며 비용을 줄이는 기본 실험"
+title: "저렴한 모델부터 시도하기"
 summary: >-
-  합성 워크로드 100건을 '통과하는 가장 싼 모델 먼저, 실패할 때만 상위 모델로'
-  라우팅합니다. 모든 태스크에 가장 비싼 모델을 쓰는 프리미엄 기준선과 비교하며,
-  결과는 실제 호출 비용이 아니라 고정된 합성 데이터와 예시 요율을 사용한 투영입니다.
+  합성 과제 100개를 저렴한 후보부터 시도하고, 검사를 통과하면 거기서 멈춥니다.
+  점수가 높은 과제는 후보를 모두 비교합니다. 고른 모델의 비용은 과제마다 가장
+  비싼 후보만 쓰는 방식과 비교합니다. 미리 만든 검사 결과와 예시 요율로
+  계산하며 실제 모델은 호출하지 않습니다.
 
 dataset:
   workload: samples/telemetry/mixed-coding-workload.sample.jsonl

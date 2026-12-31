@@ -1,99 +1,102 @@
-# 11 Why weren’t 288 attempts enough?
+# 11 The first comparison, which we voided
 
-For the first time we ran the same Python tests against three Model Router modes
-and a direct premium model. **The comparison was VOID.** Quality returned no code
-15 times. Separately, we couldn’t price a single reply from Cost mode. Either
-problem alone ruled out the planned four-way comparison.
+On August 6, 2026 we sent the same Python tasks through Model Router's Cost, Balanced and Quality
+modes and straight to `gpt-5.6-sol`. It was our first run with all four routes on the same tests,
+and we had to void the comparison. On Quality, 15 replies came back with no code in them, and on
+Cost we couldn't price a single reply. Either problem would have been enough on its own.
 
-## What we asked each deployment to do
+## What we sent to each deployment
 
-The first task, `span-gaps`, was to turn `[2, 5, 9]` into `[3, 4]` by computing
-consecutive gaps and reject lists that aren’t strictly increasing. We sent this and
+The first task, `span-gaps`, asks for a function that returns the gaps between consecutive
+numbers, so `[2, 5, 9]` becomes `[3, 4]`. The function also has to reject a list that isn't
+strictly increasing. We sent this one and
 [23 other Python tasks](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/tree/main/benchmarks/original-coding)
-three times to each deployment. Each comparison strategy, or **arm**, therefore
-had 72 planned attempts, called **cells**.
+to each deployment three times, so each of the four routes had 72 attempts.
 
-| Arm | Requested deployment | Backends seen in replies | Grading coverage | Task pass rate |
+| Route | Requested deployment | Models that answered | Grading coverage | Task pass rate |
 | --- | --- | --- | ---: | ---: |
 | `router-cost` | `model-router-cost` | `grok-4-1-fast-reasoning` only | 69/72 (95.8%) | 23/24 (95.8%) |
 | `router-balanced` | `model-router` | Grok, `gpt-5.4`, `gpt-5.5` | 68/72 (94.4%) | 23/24 (95.8%) |
 | `router-quality` | `model-router-quality` | `gpt-5`, `gpt-5.5` | **57/72 (79.2%)** | 19/24 (79.2%) |
 | `direct-premium` | `gpt-5.6-sol` | `gpt-5.6-sol` | 67/72 (93.1%) | 22/24 (91.7%) |
 
-The two **79.2%** figures happen to match. **Grading coverage** asks how many
-attempts returned something we could test. **Pass rate** asks how many tasks
-passed at least two of their three attempts. A missing answer can’t count as
-a pass, but one missed attempt needn’t lose the task.
+Grading coverage is the share of attempts that came back with something we could test. The pass
+rate counts tasks, and a task passes when at least two of its three attempts pass. A missing answer
+counts as a failed attempt, but the task can still pass on the other two. For Cost and Quality the
+two percentages happen to be the same.
 
-## First problem: the average hid Quality’s shortfall
+## Too few Quality answers could be graded
 
-We could grade **261 of 288 attempts (90.6%)**. The
-[rule we set before the run](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/prereg-03d-router-modes.md)
-required **90% for each arm**, not for the run as a whole. Quality fell short.
+The [rule we set before the run](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/prereg-03d-router-modes.md)
+was that every route needed at least 90% of its attempts graded. The run as a whole reached 90.6%
+(261 of 288 attempts), but Quality had only 57 of 72 (79.2%), so the comparison was void.
 
-Of the 27 attempts we couldn’t grade, seven timed out. The other **20 returned a
-response but no final code**. They used the entire 2,048-token output allowance
-on reasoning. In Quality mode that happened nine times on `gpt-5` and six times
-on `gpt-5.5`. It happened five times on direct calls to `gpt-5.6-sol`.
+Of the 27 attempts we couldn't grade, seven had timed out. The other 20 came back without any
+code, because the model had spent the whole 2,048-token output limit on reasoning. That happened
+15 times on Quality (nine with `gpt-5` and six with `gpt-5.5`) and five times on the direct calls
+to `gpt-5.6-sol`.
 
-That’s different from seeing a zero in a token counter. Grok sometimes reported
-as many as 5,400 reasoning tokens **and** returned code we could test. We checked
-the response body, just as [experiment 09](09-live-routing-proof.md) suggested.
+To tell whether a reply had code, we looked at its text, because token counts can be misleading. In
+[experiment 09](09-live-routing-proof.md), Grok replies logged zero output tokens and contained
+code anyway. In experiment 11, some Grok replies logged as many as 5,400 reasoning tokens and had
+code we could test.
 
-## Second problem: Grok was on the card, but one rate was blank
+## Grok's cached input had no rate
 
-We had worried about the five Claude models absent from our price list.
-None appeared. Instead, **all 69 Cost replies and 56 Balanced replies** named
-`grok-4-1-fast-reasoning`. Every one reported some cached input.
+Before the run we had worried about five Claude models that weren't on the rate card, but none of
+them answered. All 69 Cost replies and 56 of the 68 Balanced replies came from
+`grok-4-1-fast-reasoning`, and every one of those 125 reported some cached input.
 
-The [rate card used that day](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/1f0a334104d50dc74116a20071dffb3fa4b3d66a/samples/pricing/foundry-ext-router.yaml)
-already listed Grok at $0.20 per million input tokens and $0.50 per million
-output tokens. But `cached: null` meant it had **no price for cached input**.
-The calculator withheld those calls rather than silently treating them as free.
+The [rate card we used for experiment 11](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/1f0a334104d50dc74116a20071dffb3fa4b3d66a/samples/pricing/foundry-ext-router.yaml)
+had Grok at $0.20 per million input tokens and $0.50 per million output tokens, but its rate for
+cached input was blank (`cached: null`). Our calculator leaves the cost empty when it needs a rate
+that isn't there, so none of the 125 replies could be priced.
 
-| Arm | Unpriced cells | Priced amount (rounded) |
+| Route | Attempts we couldn't price | Calculated cost (rounded) |
 | --- | ---: | ---: |
-| `router-cost` | 69/72 (95.8%) | — (no priced replies) |
-| `router-balanced` | 56/72 (77.8%) | $0.259 (partial) |
+| `router-cost` | 69/72 (95.8%) | None (no reply could be priced) |
+| `router-balanced` | 56/72 (77.8%) | $0.259 (12 replies only) |
 | `router-quality` | 0/72 | $1.791 |
 | `direct-premium` | 0/72 | $1.417 |
 
-Even with perfect grading, **125/288 cells (43.4%)** missing a price would
-still block the comparison. The priced cells added up to **$3.467533** against
-a $20.00 budget, excluding those 125. That’s not an invoice or a basis for savings.
+That's 125 of 288 attempts (43.4%) that we couldn't price, which would have voided the comparison
+even if we had graded every answer. The costs we could calculate add up to $3.467533 against a
+$20.00 budget. That total leaves out the 125 calls and isn't an Azure invoice, so we don't work out
+a saving from it.
 
-## What we changed instead of the rules
+## What we changed for experiment 12
 
-We had predicted `Cost ≤ Balanced ≤ Quality ≤ direct premium` by cost, with
-Quality closest to direct premium on pass rate. Quality actually cost more
-than direct premium and passed fewer tasks. With 15 answers missing, that’s a
-reason to revisit the setup, not to rank the models.
+Before experiment 11 we had predicted that costs would rise in the order
+`Cost ≤ Balanced ≤ Quality ≤ direct premium` and that Quality would come closest to the direct
+calls on pass rate. Quality ended up costing more than the direct calls and passing fewer tasks.
+But 15 of its replies had no code, so instead of ranking the models on that result we went back
+over the settings.
 
-We kept the failed prediction and the 90% floor. For
-[experiment 12](12-router-modes-measured.md) we checked how to price cached Grok
-input and quadrupled the output allowance so there was room to return code.
+We left the wrong prediction on record and kept the 90% rule. For
+[experiment 12](12-router-modes-measured.md) we filled in a rate for Grok's cached input and
+quadrupled the output limit, so that a model could finish reasoning and have room left for the
+code.
 
-??? note "Run 03D: approval, limits and offline checks"
+??? note "Approval, settings and checks for experiment 11 (run 03D)"
 
-    - **Source:** [original preregistration](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/1f0a334104d50dc74116a20071dffb3fa4b3d66a/benchmarks/original-coding/prereg-03d-router-modes.md),
-      August 6, 2026 run `20260806T023822Z`, rate-card hash `54b21e48…c4c4b707`.
-      The v2 card included the router input markup ($0.14 per million input
-      tokens). The missing cached rate is a different issue from [experiment 10](10-measured-ledger.md).
-    - **Execution:** operator approval, then approval of the hashed plan before
-      paid calls using keyless Microsoft Entra ID. The deployment without a
-      `routing` block used Balanced by default. Requests ran sequentially by
-      task, then repeat, then arm, always in the same order. No seed went to
-      the API. Temperature was the unrecorded service default; `max_output_tokens`
-      was the only generation setting from the plan.
-    - **Checks:** 288/288 cells accounted for (`partial=false`), seven HTTP 408s,
-      no HTTP 429s. The deterministic grader ran tests, not another model.
-      Savings required a 60% task pass rate and a drop of at most 10 percentage
-      points versus direct premium. Missing prices mean `cost_usd=null`, not zero.
-      Cost and Balanced were cost-incomplete; `savings_claim_allowed=false`.
-    - **Scope:** `measured=true`, `evidence_tier=directional`. One tenant, one
-      region, 24 tasks. The sealed traces, manifest and raw answers stay local;
-      `output_sha256` identifies captured answers without publishing them.
-      With the snapshot, `cost-router measure replay --run <run-directory>`
-      reproduced the summary byte for byte (`cost_mismatches: []`). That checks
-      the record, not the validity of the comparison. See the
-      [measurement protocol](../manual/measurement-protocol.md).
+    - Run `20260806T023822Z` followed the [original preregistration](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/1f0a334104d50dc74116a20071dffb3fa4b3d66a/benchmarks/original-coding/prereg-03d-router-modes.md),
+      which calls each route an arm and each attempt a cell. It used the v2 rate card with hash
+      `54b21e48…c4c4b707`. That card includes the router's markup of $0.14 per million input tokens,
+      which was missing in [experiment 10](10-measured-ledger.md). The blank rate for cached input is
+      a separate problem.
+    - The operator approved the run, then the hash of its plan, before any paid call. Calls used
+      keyless Microsoft Entra ID and went one at a time in a fixed order: task, then repeat, then
+      route. The `model-router` deployment had no `routing` block, so it ran in the default mode,
+      Balanced. The only generation setting taken from the plan was `max_output_tokens`. The client
+      doesn't send a seed, and temperature stayed at the service default, which wasn't recorded.
+    - All 288 attempts are in the record (`partial=false`), with seven HTTP 408s and no HTTP 429s.
+      The grader runs a fixed set of tests and doesn't use a model. To claim a saving, a route had to
+      pass at least 60% of its tasks and stay within 10 percentage points of the direct calls' pass
+      rate. A reply we can't price is saved with `cost_usd=null`. That left Cost and Balanced with
+      incomplete costs, and the run is marked `savings_claim_allowed=false`.
+    - This was one run of 24 tasks in one tenant and one region (`measured=true`,
+      `evidence_tier=directional`). The saved traces, manifest and answers stay on the local machine,
+      and `output_sha256` identifies an answer without publishing its text. With those files,
+      `cost-router measure replay --run <run-directory>` reproduced the summary byte for byte
+      (`cost_mismatches: []`). That shows the record is intact, but the comparison stays void. The
+      [measurement protocol](../manual/measurement-protocol.md) describes the checks.

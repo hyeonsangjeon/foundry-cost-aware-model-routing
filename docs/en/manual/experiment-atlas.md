@@ -1,37 +1,41 @@
-# Policies by task
+# Candidates and settings by task type
 
-`mini-fast` ranks first for writing tests but isn't eligible for repository
-patches. The patch list starts with `swift-coder` and is the only one to include
-`premium-max`. These are **synthetic aliases**, not deployments (01–08, `measured=false`).
+Each type of task has its own list of candidate models. `mini-fast` comes first on the list for
+writing tests but isn't on the one for repository patches. The patch list starts with `swift-coder`
+and is the only one with `premium-max`. The names are placeholders used in offline experiments 01–08
+(`measured=false`), and none of them is a real deployment.
 
-## Which models are eligible? { #candidates }
+## Candidate order { #candidates }
 
-Read each row left to right. The [seed policy](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/src/policy/seed_policy.yaml)
-sets the order. **Bold** marks the model selected for that particular
-[curated example](../lab-notebook/02-curated.md), not a permanent assignment.
+The [default policy](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/src/policy/seed_policy.yaml)
+sets the order, and each row reads from left to right. **Bold** marks the model selected for the
+example task in that row, taken from the [five tasks in experiment 02](../lab-notebook/02-curated.md).
+Another task of the same type can end up with a different model.
 
-| Task class | Candidate order | Example |
+| Task type | Candidate order | Example |
 | --- | --- | --- |
 | `plan` | `swift-coder` → **`balanced-pro`** → `deep-reasoner` | `t-0004` Plan cursor pagination |
 | `generate` | **`mini-fast`** → `swift-coder` → `balanced-pro` | `t-0001` Write `slugify` |
-| `test` | `mini-fast` → `swift-coder` → **`balanced-pro`** | `t-0006` Test `merge_intervals` |
+| `test` | `mini-fast` → `swift-coder` → **`balanced-pro`** | `t-0006` Write tests for `merge_intervals` |
 | `validate` | **`mini-fast`** → `balanced-pro` → `deep-reasoner` | `t-0005` Review retry logic |
 | `repo_patch` | `swift-coder` → **`balanced-pro`** → `deep-reasoner` → `premium-max` | `t-0003` Fix `parse_duration` |
 
-The **premium-on-every-task baseline** picks the last candidate in each row.
-For tests that's `balanced-pro`; for planning it's `deep-reasoner`. No task uses all five.
+The premium baseline in the offline experiments always uses the last candidate in the row. For tests
+that is `balanced-pro`, and for planning it is `deep-reasoner`. No task type has all five models on
+its list.
 
-??? info "How to read the policy values"
-    Use the diagram as a key to the five names, not a route or a price list.
-    The table below gives the actual settings for each class.
+??? info "What the numbers in the policy file mean"
+    The diagram is a key to the five names. It isn't the path of a single task or a list of rates.
+    The settings that apply to each task type are in the table below it.
 
-    ![The five placeholder tiers, from lightweight mini-fast to premium-max](/foundry-cost-aware-model-routing/assets/models-ladder.svg)
+    ![The five placeholder models, from the lightweight mini-fast to premium-max](/foundry-cost-aware-model-routing/assets/models-ladder.svg)
 
-    Each pair below is `prior_pass` / `prior_usd_resolved`, in the same order as the table.
-    The first helps generate synthetic checks. The second ranks candidates by assumed
-    dollars per resolved task. Neither is a measured pass rate or the price of a call.
+    Each cell holds `prior_pass` / `prior_usd_resolved`, and the columns follow the candidate order
+    above. `prior_pass` is an assumed chance of passing, which we use to generate synthetic checks.
+    `prior_usd_resolved` is an assumed cost in dollars per solved task, and it decides the candidate
+    order. Neither one was measured, and the second isn't what a single call costs.
 
-    | Class | First | Second | Third | Fourth |
+    | Task type | First | Second | Third | Fourth |
     | --- | --- | --- | --- | --- |
     | `plan` | 0.55 / 0.40 | 0.72 / 1.10 | 0.86 / 2.80 | — |
     | `generate` | 0.74 / 0.12 | 0.80 / 0.35 | 0.88 / 1.05 | — |
@@ -39,22 +43,23 @@ For tests that's `balanced-pro`; for planning it's `deep-reasoner`. No task uses
     | `validate` | 0.71 / 0.14 | 0.85 / 0.95 | 0.90 / 2.50 | — |
     | `repo_patch` | 0.48 / 0.55 | 0.66 / 1.40 | 0.79 / 3.10 | 0.82 / 5.20 |
 
-## When does the router check every candidate? { #selection }
+## When all candidates are compared { #selection }
 
-Before looking at results, the budget rule checks two settings. If task value
-is at least `budget.compare_min_value` (default `0.75`) **and** the class has
-at least `budget.min_compare_candidates` (default `2`), it uses **compare**.
-Otherwise it checks candidates **in order**.
+The offline router decides how to check a task before it looks at any results. It gives each task a
+value from 0 to 1 based on difficulty, size and type. When the task value is at least
+`budget.compare_min_value` (default `0.75`) and the task type has at least
+`budget.min_compare_candidates` candidates (default `2`), it compares all of them. In every other
+case it checks them in order. You can change both numbers in an [experiment file](experiments.md).
 
-Compare the paths for `t-0003` in experiments 05 and 06. They use the same
-checks: the patch must apply, compile, pass tests and pass lint. In this file,
-`swift-coder` fails only the tests.
+Experiments 05 and 06 show the two paths on the same task, `t-0003`. Both read the same file of saved
+checks: the patch has to apply, compile, pass the tests and pass lint. In that file `swift-coder`
+fails only the tests.
 
 === "Compare all candidates"
 
-    With the default threshold, `ensemble.yaml` evaluates the whole row in parallel.
-    `compare_select()` picks the highest fraction of passing checks. Policy order
-    breaks the three-way tie.
+    `ensemble.yaml` in experiment 05 keeps the default threshold, so the whole row is checked in
+    parallel. `compare_select()` picks the candidate that passes the largest fraction of checks.
+    Three candidates tie here, and the one listed first in the policy wins.
 
     ```text
     t-0003 ┬─ swift-coder    3/4
@@ -65,73 +70,78 @@ checks: the patch must apply, compile, pass tests and pass lint. In this file,
 
 === "Check in order"
 
-    `adaptive.yaml` raises the threshold to `1.1`, above every task value.
-    `ordered_select()` moves on only after a failed check and stops at the first pass.
+    `adaptive.yaml` in experiment 06 raises the threshold to `1.1`, which is above every task value.
+    `ordered_select()` moves to the next candidate only after a failed check and stops at the first
+    pass.
 
     ```text
     t-0003 → swift-coder  3/4 → balanced-pro  4/4  ← stop
     ```
 
-In both modes the trace names a `chosen` model. If none passes, the best-scoring
-attempt still appears there, but its `accepted` flag is false. The offline total
-counts the chosen model's cost, not the sum of `attempts`.
+On both paths the trace names one model as `chosen`. If no candidate passes, that is the attempt
+with the best score, and its `accepted` flag is false. The offline total counts the cost of the
+chosen model and leaves out the other `attempts`.
 
-??? note "Where do the class and task value come from?"
-    `src/router/classify.py` uses `class` or `task_class` first. If absent, a diff
-    of at least 40 lines indicates `repo_patch`. Otherwise it checks keywords for
-    patching, tests, validation and planning, then defaults to `generate`.
+??? note "How the task type and task value are set"
+    `src/router/classify.py` uses `class` or `task_class` if the task has one. Without either, a
+    change of at least 40 lines counts as `repo_patch`. For smaller changes it looks for keywords
+    about patching, tests, validation and planning, in that order, and uses `generate` if it finds
+    none.
 
-    `src/router/budget.py` uses an explicit numeric `value` if supplied. Otherwise
-    it starts at 0.25 (easy), 0.55 (medium), 0.85 (hard) or 0.40 (unknown).
-    Add 0.05 for 100–399 changed lines or 0.15 for 400 or more, and 0.05 for an
-    explicit `repo_patch`. Values stay between 0 and 1. For `t-0003`, a medium
-    patch of 428 lines, that gives **0.55 + 0.15 + 0.05 = 0.75**.
+    `src/router/budget.py` uses a numeric `value` if the task has one. Otherwise it starts from the
+    difficulty: 0.25 for easy, 0.55 for medium, 0.85 for hard and 0.40 for unknown. It adds 0.05 for
+    100–399 changed lines or 0.15 for 400 or more, and another 0.05 if the task is labeled
+    `repo_patch`. The value always stays between 0 and 1. `t-0003` is a medium patch of 428 lines,
+    so it gets 0.55 + 0.15 + 0.05 = 0.75.
 
-### What if we choose just once? { #model-router-one-pick-vs-observe-and-escalate }
+### Picking once, before any checks { #model-router-one-pick-vs-observe-and-escalate }
 
-`single_call` is a separate comparison strategy, not a third budget setting.
-`single_call_pick()` in `src/router/baseline.py` multiplies task value by the
-number of candidates, rounds down and caps the zero-based index at the last slot.
-For `t-0003`, `0.75 × 4 = 3` selects `premium-max` before any checks. No retry follows.
+`single_call` is a separate approach that we use for comparison, and the two settings above don't
+affect it. `single_call_pick()` in `src/router/baseline.py` multiplies the task value by the number
+of candidates and rounds down. The result is a position in the list, counted from zero and never
+past the last candidate. For `t-0003`, `0.75 × 4 = 3` selects `premium-max` before any checks run,
+and no other candidate is tried.
 
-## Which file changes the route? { #configuration }
+## Experiment files and settings { #configuration }
 
-The [experiment YAML files](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/tree/main/experiments)
-share `samples/telemetry/mixed-coding-workload.sample.jsonl`. With `dataset.synth: true`,
-the generator creates checks for all 100 tasks and guarantees the last candidate
-passes. With `false`, only task IDs in `dataset.signals` participate.
+All of the [experiment YAML files](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/tree/main/experiments)
+read their tasks from `samples/telemetry/mixed-coding-workload.sample.jsonl`. With
+`dataset.synth: true`, checks are generated for all 100 tasks and the last candidate always passes.
+With `false`, a run covers only the task IDs in the file named by `dataset.signals`.
 
-| File in `experiments/` | Check source in `samples/responses/` or switch | Ordered / compare |
+| File in `experiments/` | Check file in `samples/responses/`, or setting | Checked in order / compared |
 | --- | --- | ---: |
 | `hero.yaml`, `single-call.yaml` | `synth: true` | 74 / 26 |
 | `curated.yaml` | `routing-signals.sample.json` | 4 / 1 |
 | `limits.yaml` | `hard-tasks-signals.sample.json` | 0 / 6 |
 | `ensemble.yaml` | `ensemble-fanout-signals.sample.json` | 0 / 6 |
-| `adaptive.yaml` | Same as `ensemble.yaml`, threshold `1.1` | 6 / 0 |
+| `adaptive.yaml` | Same file as `ensemble.yaml`, with threshold `1.1` | 6 / 0 |
 
-These counts describe the routed strategy, not the single pick. In `limits.yaml`,
-only the last candidate passes; all six tasks still use **compare**, not sequential retries.
+These counts are for tasks that went through the offline router, so they don't include the single
+pick in `single-call.yaml`. In `limits.yaml` only the last candidate passes. All six of its tasks are
+above the threshold, so every candidate is compared and nothing is retried in order.
 
-- **Policy:** The router uses `policy` if set, then `COST_ROUTER_POLICY`,
-  then the seed file.
-  The [reduced policy](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/experiments/policies/cost-cut.yaml)
+- For the policy, the router uses the file in `policy` if there is one, then `COST_ROUTER_POLICY`,
+  then the default policy. The [reduced policy](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/experiments/policies/cost-cut.yaml)
   removes `deep-reasoner` from planning, validation and patches, and `premium-max` from patches.
-  `policy regression --synth` generates shared checks from both policies together, so
-  deleting a fallback doesn't make the new last candidate pass automatically.
-- **Prices:** `pricing` defaults to `samples/pricing/illustrative.yaml`. The replay
-  recalculates cost from token counts and example rates, not the fixture's `cost_usd`.
-- **Run checks:** [`expect` settings](experiments.md) test outcomes without changing
-  the route. For example, `max_delta_pct: 0.0` rules out savings in `limits.yaml`;
-  `min_escalation_gain: 0.30` requires a gain of 30 percentage points in `single-call.yaml`.
+  `policy regression --synth` generates one set of checks from both policies together, so the model
+  that moves into last place in the reduced policy doesn't pass automatically.
+- For rates, `pricing` defaults to `samples/pricing/illustrative.yaml`. The replay works out each
+  cost from token counts and these example rates, and ignores the `cost_usd` values saved in the
+  check files.
+- The [`expect` settings](experiments.md) test the outcome of a run and have no effect on which
+  model is picked. In `limits.yaml`, `max_delta_pct: 0.0` fails the run if it shows any saving. In
+  `single-call.yaml`, `min_escalation_gain: 0.30` requires a pass rate at least 30 percentage points
+  above picking once.
 
-??? note "Where do actual model names come from?"
-    The aliases above have no one-to-one mapping to a deployed model. In
-    [experiment 09](../lab-notebook/09-live-routing-proof.md), one `model-router`
-    deployment returned `gpt-5.4-2026-03-05` three times and `grok-4-1-fast-reasoning`
-    twice in `response.model`. Those were observed selections (`measured=true`),
-    not a test of the seed policy. The historical costs omit the router input markup.
+??? note "How real model names are recorded"
+    None of the names above maps to a deployed model. When we call Foundry, the name of the model
+    that answered comes from `response.model`. In [experiment 09](../lab-notebook/09-live-routing-proof.md),
+    replies from one `model-router` deployment named `gpt-5.4-2026-03-05` three times and
+    `grok-4-1-fast-reasoning` twice (`measured=true`). That run didn't test the default policy, and
+    its recorded costs left out the router's markup for input tokens.
 
-    ![A single deployment authenticates through Entra and returns the selected backend in response.model](/foundry-cost-aware-model-routing/assets/azure-architecture.svg)
+    ![A request signs in through Entra and goes to one deployment, and response.model names the model that answered](/foundry-cost-aware-model-routing/assets/azure-architecture.svg)
 
 ## Inspect a decision
 
@@ -141,6 +151,7 @@ cost-router route-once --task-id t-0006
 cost-router route-once --task-id t-0003
 ```
 
-Compare `mode`, `attempts` and `chosen`. Both tasks select `balanced-pro`, but
-only the second checks every candidate in parallel. To see what changes if you
-force an ordered path, [compare four routes on the same patch](head-to-head.md).
+Compare `mode`, `attempts` and `chosen` in the output. Both tasks select `balanced-pro`, but the
+first gets there in order after two failures, and the second compares all its candidates in parallel.
+[Comparing four approaches on one task](head-to-head.md) shows what changes when the second task's
+candidates are tried in order too.

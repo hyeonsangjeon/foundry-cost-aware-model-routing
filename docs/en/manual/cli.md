@@ -1,6 +1,6 @@
 # Trace a model choice in the CLI
 
-Find out why the router tried a cheaper model but chose the next one. After [installing the CLI](install.md), run this from the repository root with the default policy. It reads sample check results, not a model API.
+Sometimes the router tries a cheaper model and ends up choosing the next one. This page follows one such task from the first attempt to the final choice. After [installing the CLI](install.md), run the command below from the repository root. It uses sample check results and the default policy, which lists the candidate models for each task type, and it makes no model calls.
 
 ```bash
 cost-router route-once --task-id t-0004
@@ -8,58 +8,58 @@ cost-router route-once --task-id t-0004
 
 ## Read the attempts in order
 
-The JSON lists three `candidates` but only two `attempts`:
+The JSON lists three `candidates` but only two `attempts`, because the router stopped once the second one passed:
 
-| Candidate | Check result | Decision |
+| Candidate | Check result | What the router does |
 | --- | --- | --- |
-| `swift-coder` | `tests_pass: false` | Try the next candidate. |
-| `balanced-pro` | All four checks pass | Accept and stop. |
-| `deep-reasoner` | Not attempted | Already have a passing result. |
+| `swift-coder` | `tests_pass: false` | Tries the next candidate |
+| `balanced-pro` | All four checks pass | Accepts it and stops |
+| `deep-reasoner` | Not attempted | Nothing, because the candidate before it passed |
 
-In `ordered` mode, a failure to apply the change, compile, pass tests or pass lint is enough to try the next model. These are **simulated checks**. The CLI does not compile code or run tests here.
+The four checks are whether the change applies, whether it compiles, and whether it passes the tests and lint. This trace is in `ordered` mode, where failing any one of them sends the router to the next model. The results here are simulated, so the CLI doesn't compile code or run tests.
 
-`chosen` is `balanced-pro` and `reason` is `escalated`. Its `cost_usd` of `0.014663` is the selected model's estimate, not the sum of attempts. Check `accepted` on the chosen attempt too: `no-clean-candidate` means none passed, even if a model is named.
+`chosen` is `balanced-pro`, and `reason` is `escalated` because the first candidate failed. The `cost_usd` of `0.014663` is the projected cost of the chosen model alone and leaves out the failed attempt. `chosen` can name a model even when nothing passed, so check `accepted` on that attempt too. A `reason` of `no-clean-candidate` means that no candidate passed.
 
-## Compare one problem four ways
+## Compare four approaches on one task
 
 ```bash
 cost-router compare --task t-0003
 ```
 
-The task is to parse `1h30m` as 5,400 seconds. `swift-coder` alone fails. Trying it first, then `balanced-pro`, gives the lowest **passing** estimate ($0.03). `premium-max` alone passes sooner in the simulation. Trying all four candidates in parallel costs $0.18 in the same example.
+The task is to turn `1h30m` into 5,400 seconds. `swift-coder` fails on its own. The cheapest approach that passes is to try `swift-coder` and then `balanced-pro`, at a projected $0.03. `premium-max` on its own also passes and finishes sooner in the simulation. Calling all four candidates in parallel passes too, but costs $0.18.
 
-The sequential strategy prices only the selected model; the parallel strategy sums every candidate. Latency is estimated from token counts, not timed. [Compare all four strategies](head-to-head.md).
+The sequential approach counts only the cost of the selected model, while the parallel one adds up every candidate. Latency is estimated from token counts. [Comparing four approaches on one task](head-to-head.md) goes through the numbers.
 
-**Next:** run `cost-router replay` for five decisions, or [inspect them in the dashboard](dashboard.md).
+To see more decisions, run `cost-router replay`, which prints five of them, or [open the dashboard](dashboard.md).
 
 ## Command reference
 
-Use `cost-router --help` or append `--help` to a command. All examples below work without paid calls.
+`cost-router --help` lists the commands, and adding `--help` to a command shows its options. All the examples below run without paid calls.
 
-| Command | What to check |
+| Command | What it does |
 | --- | --- |
-| `cost-router replay --json` | The five sample traces and their summary. |
-| `cost-router replay --synth` | Generated check results for all 100 tasks. |
-| `cost-router evals --synth` | Pass rate (`coverage`), cost and counts by class, mode and reason. |
-| `cost-router hero --json` | Summary, representative task and pass criteria. `hero` exits nonzero if a criterion fails. |
-| `cost-router compare --json` | One task, four strategies. Defaults to `t-0003`; try `--task t-0001`. |
-| `cost-router experiment list` | Names available to `experiment run`, such as `curated`. |
-| `cost-router experiment run ./experiments/hero.yaml` | Run by [YAML file](experiments.md) instead of by name. |
-| `cost-router serve` | Local dashboard. `cost-router hero --serve` also prints a link that starts the simulation. |
-| `cost-router proxy --smoke` | Test the [OpenAI-compatible proxy](openai-proxy.md) with simulated responses. |
+| `cost-router replay --json` | Prints the five sample traces as JSON. The summary appears only in the text output. |
+| `cost-router replay --synth` | Generates check results for all 100 tasks and prints every decision. |
+| `cost-router evals --synth` | Prints the pass rate (`coverage`), the cost, and counts by task type, mode and reason. |
+| `cost-router hero --json` | Prints the summary, one highlighted task and the pass criteria. `hero` exits with a nonzero code if a criterion fails. |
+| `cost-router compare --json` | Compares four approaches on one task. The default is `t-0003`. Use `--task t-0001` for a different one. |
+| `cost-router experiment list` | Lists the names you can give to `experiment run`, such as `curated`. |
+| `cost-router experiment run ./experiments/hero.yaml` | Runs an experiment from its [YAML file](experiments.md) instead of by name. |
+| `cost-router serve` | Starts the local dashboard. `cost-router hero --serve` also prints a link that starts the simulation. |
+| `cost-router proxy --smoke` | Tests the [OpenAI-compatible proxy](openai-proxy.md) with simulated replies. |
 
-??? question "Why does the same task sometimes choose a different model?"
+??? question "When the same task gets a different model"
     ```bash
     cost-router route-once --task-id t-0003
     cost-router route-once --task-id t-0003 --synth
     ```
 
-    Both traces use `mode: compare`, **not** the four-strategy `compare` command. The policy scores every candidate by the fraction of checks passed. Ties go to the first in policy order.
+    Both traces show `mode: compare`. That is a selection mode, unrelated to the `compare` command above. In this mode the router scores every candidate by the share of checks it passed. If scores are tied, the candidate listed first in the policy wins.
 
-    The supplied results select `balanced-pro`. With `--synth`, its simulated tests fail and `deep-reasoner` wins. The input changed, not the deployment. Both traces have `labels.measured=false`.
+    With the supplied check results, the router selects `balanced-pro`. With `--synth`, the generated results have `balanced-pro` failing its tests, so `deep-reasoner` wins. The two runs differ only in their input, and neither one uses a deployment. Both traces have `labels.measured=false`.
 
 ??? example "Change the inputs or compare policies"
-    `replay`, `route-once`, `evals`, `policy simulate` and `policy regression` accept `--workload` (JSONL), `--signals` (check results in JSON), `--pricing` (YAML) and `--synth` (generate checks instead of reading `--signals`). Omit them for the bundled samples and illustrative rates.
+    `replay`, `route-once`, `evals`, `policy simulate` and `policy regression` take `--workload` for the tasks (JSONL), `--signals` for the check results (JSON) and `--pricing` for the rates (YAML). With `--synth`, they generate the checks instead of reading `--signals`. If you leave these out, the commands use the bundled samples and illustrative rates.
 
     ```bash
     cost-router policy show
@@ -69,18 +69,18 @@ Use `cost-router --help` or append `--help` to a command. All examples below wor
     cost-router policy regression --candidate samples/policy/candidate.example.yaml --synth
     ```
 
-    `--policy` takes precedence over `COST_ROUTER_POLICY`, then the bundled policy. `diff` and `regression` take `--base` and `--candidate` instead. On shared synthetic checks, this candidate cuts projected cost but lowers the pass rate from 100% to 93%.
+    The policy comes from `--policy` if you pass one, then from `COST_ROUTER_POLICY` if it's set, and otherwise from the bundled file. `diff` and `regression` take `--base` and `--candidate` instead. When both policies are scored on the same generated checks, this candidate policy lowers the projected cost, but the pass rate drops from 100% to 93%.
 
-??? example "Save decisions and verify them later"
+??? example "Save decisions and verify them"
     ```bash
     cost-router replay --synth --ledger reports/routing.jsonl
     cost-router ledger replay --ledger reports/routing.jsonl
     cost-router ledger measured-replay --ledger samples/ledger/arena-measured.ledger.jsonl
     ```
 
-    `--ledger` also works on `hero`, `experiment run curated` and `route-once`. The first verification compares the stored decisions byte for byte. The last checks a separate [record of earlier Azure calls](ledger.md), not new usage.
+    The first command saves the decisions, and the second replays them and compares the results byte for byte. The last one verifies a separate [record of past Azure calls](ledger.md) without making new ones. You can also use `--ledger` with `hero`, `experiment run curated` and `route-once`.
 
-??? example "Inspect stored Azure usage and preview deployment choices"
+??? example "Read saved Azure usage and preview model roles"
     ```bash
     cost-router foundry status --json
     cost-router foundry live --json
@@ -88,9 +88,9 @@ Use `cost-router --help` or append `--help` to a command. All examples below wor
     cost-router models show --fleet samples/fleet/foundry-5series.fleet.yaml
     ```
 
-    `status` masks secrets. Despite its name, `foundry live` **without** `--live` reads a recording (`provenance=recorded`, `measured=false`). `model_counts` shows `gpt-5.4` three times and `grok-4-1-fast-reasoning` twice. Answers weren't graded. The historical cost omits the router's input markup. `--store runs.jsonl` saves the summary, not a new measurement.
+    `status` shows your Azure settings with the secrets masked. Despite its name, `foundry live` calls Azure only if you add `--live`. Without it, the command reads saved results (`provenance=recorded`, `measured=false`). In those results, `model_counts` shows `gpt-5.4` three times and `grok-4-1-fast-reasoning` twice. The answers weren't graded, and the saved cost leaves out the router's input markup. `--store runs.jsonl` writes this summary to a file and doesn't measure anything new.
 
-    `cost-router models select` opens a menu. Or set roles directly and preview the [deployment assignments](fleet.md):
+    `cost-router models select` opens a menu where you choose a model for each role. You can also set the roles with flags and preview the [assignments](fleet.md):
 
     ```bash
     cost-router models select --fleet samples/fleet/foundry-5series.fleet.yaml \
@@ -98,4 +98,4 @@ Use `cost-router --help` or append `--help` to a command. All examples below wor
     cost-router foundry arena --fleet .foundry-fleet.local.yaml
     ```
 
-    `select` writes `.foundry-fleet.local.yaml`. Use `--fleet` or `FOUNDRY_FLEET_PATH` to read it. The preview exits with code `2` by design. Adding `--live` to `foundry live` or `foundry arena` can incur charges. For a new Azure comparison, [preview and approve a run plan](run-plan.md) instead.
+    `select` writes `.foundry-fleet.local.yaml`. Other commands read that file only when you point to it with `--fleet` or `FOUNDRY_FLEET_PATH`. The second command is only a preview and exits with code `2`, which is expected. Adding `--live` to `foundry live` or `foundry arena` calls Azure and can cost money. For a new comparison on Azure, [preview and approve a run plan](run-plan.md) instead.

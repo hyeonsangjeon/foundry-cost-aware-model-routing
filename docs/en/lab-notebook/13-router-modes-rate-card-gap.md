@@ -1,125 +1,125 @@
-# 13 All 24 tasks passed, but 12 prices were missing
+# 13 Running the comparison again with a longer timeout
 
-We doubled the read timeout from 90 to 180 seconds. Timeouts fell from
-**eleven to one**. What we hadn’t expected was a new name in the replies:
-`gpt-5.6-terra` answered **12 Balanced requests**, and our approved rate card
-had no entry for it.
+In [experiment 12](12-router-modes-measured.md), 11 of the 288 attempts timed out. For
+experiment 13 we raised the read timeout from 90 to 180 seconds and sent the same tasks again.
+Timeouts dropped to one, and all four routes passed all 24 tasks. But 12 of the Balanced replies
+came from `gpt-5.6-terra`, which wasn't in our rate card, so we couldn't work out what they cost.
 
-## One timeout, no lost task
+## Pass rate and cost
 
-On `align-frames`, the task was to join two streams at matching timestamps.
-The first request to `model-router-cost` timed out after 180.0968 seconds.
-The next two replies came from `grok-4-1-fast-reasoning` and passed. Two
-passes in three tries were enough.
+We sent 24 Python tasks through four routes, three times each, for 288 attempts in all. A task
+counts as passed when at least two of its three attempts pass the checks.
 
-We repeated [experiment 12’s workload](12-router-modes-measured.md): 24 Python
-tasks, three attempts per task and strategy. **Task pass rate was 24/24 (100%)
-for each strategy.** Grading coverage counts attempts instead: 287/288 (99.65%).
+The one timeout was on `align-frames`, a task that joins two streams at matching timestamps.
+The first request to `model-router-cost` timed out after 180.0968 seconds. The other two
+attempts got answers from `grok-4-1-fast-reasoning`, and both passed. That's why the task pass
+rate is still 24/24 (100%) on every route. Grading coverage counts attempts, so it is
+287/288 (99.65%).
 
-| Strategy | Requested deployment | Backends in replies | Grading coverage | Priced amount |
+| Route | Requested deployment | Models that answered | Grading coverage | Calculated cost |
 | --- | --- | --- | ---: | ---: |
 | `router-cost` | `model-router-cost` | `grok-4-1-fast-reasoning` 71 | 71/72 (98.6%) | $0.075117 |
-| `router-balanced` | `model-router` | `gpt-5.6-sol` 60, **`gpt-5.6-terra` 12** | 72/72 (100%) | **$1.327674 partial** |
+| `router-balanced` | `model-router` | `gpt-5.6-sol` 60, `gpt-5.6-terra` 12 | 72/72 (100%) | $1.327674 (60 replies only) |
 | `router-quality` | `model-router-quality` | `gpt-5.6-sol` 72 | 72/72 (100%) | $1.405974 |
 | `direct-premium` | `gpt-5.6-sol` | `gpt-5.6-sol` 72 | 72/72 (100%) | $1.387830 |
 
-All 72 Balanced answers were graded, but only 60 could be priced. **12/72
-(16.7%) were unpriced**, not free. That makes Balanced **cost-incomplete**:
-no savings claim or cost-per-pass comparison for this arm. No other arm had an
-unpriced reply. The **$4.196595** sum against a $20.00 budget excludes those
-12 calls and is not an Azure invoice.
+All 72 Balanced answers were graded, but only 60 could be priced. Because the cost of
+**the other 12 (16.7%) is unknown**, we don't give a saving or a cost per passed task for
+Balanced. The four-route total of $4.196595, against a budget of $20.00, leaves those 12 calls
+out too. Costs here are recorded usage multiplied by our rates. We haven't checked them against
+an Azure invoice.
 
-## Same deployment, different models
+## The models behind Balanced changed
 
-Eight days earlier, 57 of 69 replies from the **same** Balanced deployment
-came from Grok. The other 12 were `gpt-5.4` and `gpt-5.5`. This time **not one**
-came from Grok. Every reply came from the GPT-5.6 family.
+On August 6, in experiment 12, Grok wrote 57 of the 69 Balanced replies and `gpt-5.4` and
+`gpt-5.5` wrote the other 12. Eight days later, in experiment 13, we sent 72 requests to the same
+deployment and every reply came from the GPT-5.6 family. None came from Grok.
 
-The prompts, requested deployments, fixed dispatch order and rate card were
-unchanged. The plan even listed the same `random_seed`, but the client never
-sent it to the API. A longer wait changes which answers can arrive in time.
-It doesn’t tell us why Foundry returned a different mix of models.
+Both runs used the same prompts, deployments, call order and rate card. The plans also list the
+same `random_seed`, although the client doesn't send it to the API. Waiting longer lets slower
+answers arrive, but it doesn't explain why Foundry chose other models, and the logs don't say.
 
-That’s why a mode name isn’t a price. Experiment 12’s Balanced total was
-$0.305492. In this run, **the 60 replies we could price alone** came to
-$1.327674. We can’t turn those figures into a change in total cost.
+The mode name alone wasn't much help in predicting cost, either. Balanced cost $0.305492 in
+experiment 12. In experiment 13, just the 60 replies we could price came to $1.327674. Since
+12 replies are missing from that figure, we can't say how much the total changed.
 
-## The missing price was in our file
+## The model missing from the rate card
 
-At first we thought Azure didn’t list `terra` for purchase. Its retail meters
-had actually been effective since **July 1, 2026**, 44 days before the run.
-We’d listed the router candidates and the premium deployment we used directly.
-That covered `gpt-5.6-sol`, but not its siblings `gpt-5.6-terra` and `gpt-5.6-luna`.
-We hadn’t deployed `terra` ourselves, yet the router could return it.
+At first we thought Azure didn't sell `terra`. When we looked again, its public rates had been in
+effect since July 1, 2026, 44 days before the run. The gap was ours. We had built the rate card
+from the router's candidate list and the premium model we call directly, so it had `gpt-5.6-sol`
+but not `gpt-5.6-terra` or `gpt-5.6-luna` from the same family. The router can answer with a model
+you haven't deployed yourself.
 
-We kept the [approved card](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/foundry-ext-router.yaml)
-unchanged for replay. A [new card dated August 15](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/foundry-ext-router-2026-08-15.yaml)
-adds seven entries. All **61 retail meters** behind the original 23 entries
-still matched. What changed was the list of models, not their rates.
+The [August 5 card](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/foundry-ext-router.yaml)
+used in experiment 13 is unchanged, because we need it to replay the results. We made a separate
+[August 15 card](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/foundry-ext-router-2026-08-15.yaml)
+and added the missing models as seven entries. We also rechecked the 61 retail meters behind the
+original 23 entries, and all of them matched.
 
-| When can we catch a gap? | What we now check |
+We now look for missing rates at two points.
+
+| When | How |
 | --- | --- |
-| Before a run | A [test](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/tests/test_deployed_set_coverage.py) checks the [saved deployment list](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/tenant-deployments-2026-08-15.yaml) against the card. |
-| After a reply | If a backend outside that list has no rate, `composite_cost` withholds the amount (`cost_usd=null`). Only this second check could have caught `terra`. |
+| Before a run | A [test](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/tests/test_deployed_set_coverage.py) compares the [saved deployment list](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/tenant-deployments-2026-08-15.yaml) with the rate card. |
+| After a reply | If the model that answered has no rate, `composite_cost` leaves the cost empty (`cost_usd=null`). A model we never deployed, like `terra`, only shows up at this point. |
 
-??? note "Five more omissions and one deliberate exception"
+??? note "What the new card adds and what it leaves out"
 
-    The card listed DeepSeek V3.1 and V3.2. Our account actually ran
-    `DeepSeek-V4-Pro`. Checking exact names also turned up `Kimi-K2.6`,
-    `Mistral-Large-3`, `Cohere-command-a-plus-05-2026` and `Phi-4-reasoning`.
-    These five weren’t the backends in the missing 12 calls.
+    Checking the account's deployments by exact model name turned up five more gaps. The card
+    listed DeepSeek V3.1 and V3.2, but the deployed model was `DeepSeek-V4-Pro`. `Kimi-K2.6`,
+    `Mistral-Large-3`, `Cohere-command-a-plus-05-2026` and `Phi-4-reasoning` were missing as well.
+    None of these answered the 12 requests we couldn't price.
 
-    We deliberately left `text-embedding-3-large` unpriced. The region had
-    no GlobalStandard meter for it, and embeddings have no output tokens to
-    fit a card requiring both input and output. The deployment list documents
-    this exception. See [#104](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/pull/104)
-    for the new card and [#105](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/pull/105)
-    for the deployment check. The check runs offline with
+    We left `text-embedding-3-large` out on purpose. The region has no GlobalStandard meter for
+    it, and an embedding model has no output tokens, while each entry in the card needs both an
+    input and an output rate. The deployment list records the reason.
+
+    [#104](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/pull/104) added the
+    card and [#105](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/pull/105)
+    added the deployment check. You can run the check offline with
     `python -m pytest -q tests/test_deployed_set_coverage.py`.
 
-??? note "Which numbers belong to this run?"
+??? note "What we predicted and what happened"
 
     The [preregistration](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/prereg-03d3-router-modes.md)
-    predicted zero unpriced calls. That was wrong. The priced subtotals followed
-    the predicted order (Cost, Balanced, direct premium, Quality), but cannot
-    establish a full ranking. Balanced has `cost_complete=false` and
-    `savings_claim_allowed=false`.
+    predicted that every call could be priced, and 12 could not. The costs we could calculate came
+    out in the predicted order: Cost, Balanced, direct premium, then Quality. With part of the
+    Balanced cost missing, we don't treat that as a final ranking. The run summary marks Balanced
+    with `cost_complete=false` and `savings_claim_allowed=false`.
 
-    Applying the later card to the 12 calls would add $0.0356982 (+2.69%),
-    giving $1.3633722. This is a **what-if outside the approved plan**, not
-    the run’s Balanced total. No sealed result was replaced.
+    At the August 15 rates, the 12 calls would cost $0.0356982 (2.69%), bringing Balanced to
+    $1.3633722. Those rates weren't part of the experiment 13 plan, so treat this as a reference
+    figure. The saved results don't include it.
 
-    The summary’s `savings_pct` of 94.7% compares Cost with Quality among
-    this run’s **complete** arms. It doesn’t include Balanced or update
-    experiment 12’s figures: 95.2% for Cost versus direct premium and 95.8%
-    for Cost versus Quality. See [the comparison definitions](../manual/glossary.md).
+    The summary's `savings_pct` of 94.7% compares Cost with Quality, among the routes whose cost
+    is complete. In experiment 12, 95.2% compares Cost with direct premium and 95.8% compares Cost
+    with Quality. Match [what is being compared](../manual/glossary.md) before putting these
+    numbers side by side.
 
-??? note "Run 03D-3: effective timeouts and verification"
+??? note "Timeout settings and checks for experiment 13 (run 03D-3)"
 
-    - The [timeout proposal](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/fix-c-timeout-proposal.md)
-      changed the operator’s local settings: read 90 → 180 seconds, overall
-      120 → 240. [#101](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/pull/101)
-      passed the configured read timeout to the client. The overall value was
-      recorded, **not enforced as an end-to-end deadline**. The repository
-      defaults remain 90/120. Experiment 12’s settings matched the old client
-      defaults, so its figures stand.
-    - The change required new approval. Preregistration commit `454c8159`
-      preceded the August 14, 2026 run `20260814T141510Z`;
-      `plan_hash sha256:33821119…6b0b50` matched the manifest. Keyless Entra
-      calls ran in task → repeat → arm order. `max_output_tokens=8192` was the
-      only generation setting from the plan. Temperature stayed at the
-      unrecorded service default.
-    - **287/288 attempts graded (99.65%)**, up from 96.18%, one HTTP 408 and
-      no HTTP 429s. No arm fell below 90% grading coverage and no budget or
-      retry cutoff invalidated the run. The 4.17 percentage point pass-rate
-      gap in experiment 12 closed, consistent with its timeouts. Different
-      backends mean this wasn’t a controlled test of latency alone.
-    - `measured=true`, `evidence_tier=directional`: one tenant, one region,
-      one run. With the local sealed traces and rate snapshot,
-      `cost-router measure replay --run <run-directory>` reproduced the
-      summary byte for byte. The run retains `output_sha256` for verification;
-      raw answers aren’t public.
+    - Following the [timeout proposal](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/fix-c-timeout-proposal.md),
+      we changed the operator's local settings from 90 to 180 seconds for reads and from 120 to
+      240 seconds overall. [#101](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/pull/101)
+      made the client apply the read timeout from the settings. The overall value is only recorded
+      and never stops a call. The repository defaults are still 90 and 120. Experiment 12 ran with
+      settings equal to the client's original defaults, so its results aren't affected.
+    - The changed plan needed a new approval. Preregistration commit `454c8159` predates the
+      August 14, 2026 run `20260814T141510Z`, and `plan_hash sha256:33821119…6b0b50` matches the
+      run manifest. Calls used keyless Microsoft Entra ID and went in task, repeat, route order.
+      The only generation setting taken from the plan was `max_output_tokens=8192`. Temperature
+      stayed at the service default, which wasn't recorded.
+    - Overall grading coverage rose from 96.18% in experiment 12 to 99.65% (287/288), with one
+      HTTP 408 and no HTTP 429s. No route fell below 90%, and no budget or retry limit voided the
+      run. The 4.17 percentage point gap in pass rate from experiment 12 is gone, which fits the
+      explanation that timeouts caused it. The models changed too, so this run doesn't isolate the
+      effect of waiting longer.
+    - This is one run in one tenant and one region (`measured=true`, `evidence_tier=directional`).
+      With the saved traces and rate card on the local machine,
+      `cost-router measure replay --run <run-directory>` reproduces the summary byte for byte. The
+      answers themselves aren't public. The run keeps `output_sha256` so they can be verified.
 
-The change in Balanced raised another question: [when we repeated a prompt,
-did the backend and its recorded cache tokens stay the same?](../manual/prompt-cache-observed.md)
-We read the existing traces after the run, without paying for new calls.
+Looking at the Balanced replies also made us wonder whether the model and the recorded cache tokens
+change when the same prompt is sent again. We reread the saved logs without making new calls and wrote
+up the results in [What the logs show about prompt caching](../manual/prompt-cache-observed.md).

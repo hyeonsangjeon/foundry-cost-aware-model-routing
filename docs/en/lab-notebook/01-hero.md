@@ -1,16 +1,19 @@
-# 01 Does every task need the most expensive model?
+# 01 Trying the cheapest model first
 
-Instead of always using the most expensive model, we kept the cheapest result that passed every check.
-Both strategies passed **100 out of 100 coding tasks**. A cheaper model was enough for 49 of them,
-so the cost of the selected results fell **25.5%, from $2.23 to $1.66**.
+We ran 100 coding tasks two ways. The baseline always used the most expensive model listed for that type
+of task. Our router kept the cheapest answer that passed every check, and on most tasks it got there by
+starting with the cheapest candidate and moving up when one failed. All 100 tasks passed both ways. A
+cheaper model was enough for 49 of them, so the selected models cost 25.5% less, $1.66 instead of $2.23.
 
-The five model names are synthetic aliases. We used generated checks and example prices offline, with no live calls (`measured=false`).
+This is an offline simulation, and no model was called (`measured=false`). The five model names are made
+up, the check results are generated and the token rates are examples.
 
-## Which model did the work?
+## Selected models by task type
 
-The [routing policy](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/src/policy/seed_policy.yaml) gives each type of work its own candidates. The counts show how often the router selected each model. The premium baseline always takes the model in the last column.
+Each type of task has its own list of candidates in the [routing policy](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/src/policy/seed_policy.yaml).
+The table counts how often the router selected each one. The baseline always uses the model in the last column.
 
-| Task type | Cheaper selections, in price order | Most expensive selection |
+| Task type | Cheaper models selected, in price order | Most expensive model selected |
 | --- | --- | --- |
 | Write code (`generate`) | `mini-fast` 10, `swift-coder` 7 | `balanced-pro` 13 |
 | Write tests (`test`) | `mini-fast` 5, `swift-coder` 4 | `balanced-pro` 11 |
@@ -18,32 +21,41 @@ The [routing policy](https://github.com/hyeonsangjeon/foundry-cost-aware-model-r
 | Plan (`plan`) | `swift-coder` 1, `balanced-pro` 2 | `deep-reasoner` 12 |
 | Patch a repo (`repo_patch`) | `swift-coder` 2, `balanced-pro` 2, `deep-reasoner` 6 | `premium-max` 7 |
 
-On `t-0078`, `mini-fast` passed the review checks on the first try. Its projected cost was $0.000293.
-The baseline's `deep-reasoner` cost $0.007059, **24.1 times as much**. This was the largest ratio in the run.
+The largest cost ratio was on the review task `t-0078`. `mini-fast` passed on the first try at a projected
+cost of $0.000293. The baseline used `deep-reasoner` at $0.007059, which is 24.1 times as much.
 
-On `t-0084`, neither `swift-coder` nor `balanced-pro` compiled. `deep-reasoner` failed tests and lint. Only `premium-max` passed, so both strategies ended up with the same model.
+On the repository patch `t-0084`, both approaches ended up with the same model. `swift-coder` and
+`balanced-pro` failed the compile check, `deep-reasoner` failed tests and lint, and only `premium-max` passed.
 
-!!! note "What the 25.5% reduction leaves out"
-    The CLI adds up **one selection per task**. [Counting every attempt](../manual/projection-results.md#accounting),
-    including failures and discarded alternatives, gives **254 attempts costing $3.36**, more than the premium baseline.
-    The $0.57 difference in selected costs isn't a reduction in a real bill. The generated checks also guarantee a pass for the last candidate.
+!!! note "Attempts the 25.5% doesn't count"
+    The CLI adds up only the cost of the model selected for each task. The router also tried candidates that
+    failed or weren't chosen. If you [count every attempt](../manual/projection-results.md#accounting), there
+    are 254 of them and they cost $3.36, which is more than the baseline. So the $0.57 difference isn't money
+    saved on a real bill. The generated checks also let the most expensive candidate pass every time, so both
+    approaches were bound to reach 100%.
 
 ??? info "How the 100 decisions break down"
-    ![Selections by model, from mini-fast through premium-max: 19, 14, 34, 26 and 7](/foundry-cost-aware-model-routing/assets/gif/hero.gif)
+    ![Tasks per selected model: mini-fast 19, swift-coder 14, balanced-pro 34, deep-reasoner 26 and premium-max 7](/foundry-cost-aware-model-routing/assets/gif/hero.gif)
 
-    The bars show selections under routing. The premium baseline actually splits across `balanced-pro` (50), `deep-reasoner` (33) and `premium-max` (17).
+    The bars count the router's selections. The baseline didn't use a single model either, because the most
+    expensive candidate depends on the task type. It used `balanced-pro` on 50 tasks, `deep-reasoner` on 33
+    and `premium-max` on 17.
 
-    On **74** tasks the router checked candidates in order: 19 passed immediately and 55 after one or more retries.
-    On **26** it compared all candidates: 18 had a clear winner and 8 needed a tie broken by policy order.
+    On 74 tasks the router tried candidates in price order. The first one passed on 19 of them, and the other
+    55 took at least one retry. On the remaining 26 tasks it compared all the candidates. One model scored
+    highest in 18 of those comparisons, and the other 8 were ties that went to the model listed first in the
+    policy.
 
-    | Strategy | Pass rate | Selected cost |
+    | Approach | Pass rate | Selected cost |
     | --- | ---: | ---: |
     | Cheapest candidate only | 22% | $0.19 |
     | Middle candidate only | 38% | $1.32 |
     | Most expensive candidate only | 100% | $2.23 |
-    | Select by check results | 100% | $1.66 |
+    | Router, selecting by check results | 100% | $1.66 |
 
-    The 32 high-risk tasks accounted for $1.23, compared with $0.37 for 42 moderate-risk tasks and $0.06 for 26 low-risk tasks. Grouping the same tasks by difficulty gives $0.63 for 22 hard, $0.86 for 41 medium and $0.17 for 37 easy tasks.
+    Of the $1.66, the 32 high-risk tasks account for $1.23, the 42 moderate-risk tasks for $0.37 and the 26
+    low-risk tasks for $0.06. Split by difficulty, it's $0.63 for 22 hard tasks, $0.86 for 41 medium ones and
+    $0.17 for 37 easy ones.
 
 ## Reproduce offline
 
@@ -52,8 +64,10 @@ cost-router hero
 cost-router route-once --synth --task-id t-0078
 ```
 
-`experiments/hero.yaml` requires at least 100 tasks, a 100% pass rate (`coverage`) and at least a 20% reduction in selected cost.
-The first command exits nonzero if a check fails. The second shows one decision.
-Use the [audit ledger](../manual/ledger.md) to verify all of them later.
+The first command repeats the experiment and checks it against `experiments/hero.yaml`, which requires at
+least 100 tasks, a 100% pass rate (`coverage`) and a selected cost at least 20% below the baseline. It exits
+with a nonzero code if any of these fails. The second command shows how a single task was decided. If you
+want to verify all the decisions afterwards, record them in an [audit ledger](../manual/ledger.md).
 
-[Next: follow five decisions from the first check to the final choice.](02-curated.md)
+The next note, [Following five routing decisions](02-curated.md), goes through five tasks from the first
+check to the final choice.

@@ -1,54 +1,58 @@
-# 09 One deployment, two models
+# 09 Our first five Model Router requests
 
-We replaced [experiment 08’s simulated router](08-arena.md) with one Azure AI Foundry
-Model Router deployment. Five coding prompts came back with **three GPT-5.4 replies
-and two from Grok**. We hadn’t deployed Grok on this account.
+[Experiment 08](08-arena.md) was the last of the simulations. For experiment 09, on July 20, 2026, we sent
+five coding prompts to a real Model Router deployment in Azure AI Foundry. GPT-5.4 answered three of them
+and Grok answered two, although we hadn't deployed Grok on this account.
 
-## Who wrote the code?
+We recorded which model answered, how many tokens it used and how long it took. We didn't grade the
+answers, so we can't say which model was more accurate.
 
-The request’s `model` field names the deployment **we called**. The reply’s
-`response.model` names the backend **that answered**. Here’s one timed run of the
+## Which model answered each request
+
+In the request, `model` is the name of the deployment we call. In the reply, `response.model` is the
+name of the model that answered. The table is from one timed run of the
 [five prompts](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/telemetry/curated-arena-live.sample.jsonl).
 
 | Task | Requested deployment | Model in the reply | Elapsed |
 | --- | --- | --- | ---: |
-| `t-0001` Turn “Hello, World!” into `hello-world` | `model-router` | `grok-4-1-fast-reasoning` | 11.11 s |
-| `t-0003` Teach `parse_duration` to read `1h30m` | `model-router` | `gpt-5.4-2026-03-05` | 6.72 s |
+| `t-0001` Turn "Hello, World!" into `hello-world` | `model-router` | `grok-4-1-fast-reasoning` | 11.11 s |
+| `t-0003` Make `parse_duration` accept `1h30m` | `model-router` | `gpt-5.4-2026-03-05` | 6.72 s |
 | `t-0004` Plan cursor pagination for `GET /orders` | `model-router` | `gpt-5.4-2026-03-05` | 12.19 s |
 | `t-0005` Review an HTTP retry change | `model-router` | `gpt-5.4-2026-03-05` | 7.10 s |
 | `t-0006` Write tests for `merge_intervals` | `model-router` | `grok-4-1-fast-reasoning` | 10.84 s |
 
-Grok returned a `slugify` function using `re` and a set of `unittest` cases. GPT-5.4
-handled the patch, design and review. The same tasks went to the same models in two
-independent runs, but the token counts and times varied.
+Grok wrote a `slugify` function using `re` and a set of `unittest` cases. GPT-5.4 handled the patch, the
+plan and the review. In another run of the same prompts, each task went to the same model as in the
+table, but the token counts and times were different.
 
-That’s more than [the offline experiments](index.md#method) could tell us: the app
-sent **one request per task**, and the possible replies weren’t limited to our direct
-deployments. It doesn’t tell us why Foundry chose either model. We didn’t run the
-answers through a grader, so we can’t say which one was more accurate.
+We sent one request per task to a single deployment, and the answer could come from a model we hadn't
+deployed ourselves. The [offline experiments](index.md#method) use placeholder models, so they couldn't
+show that. The replies don't say why Foundry chose one model over the other.
 
 <figure markdown="span">
-  ![One keyless call to model-router returns either GPT-5.4 or Grok in response.model.](/foundry-cost-aware-model-routing/assets/azure-architecture.svg)
-  <figcaption>We had deployed GPT-5.4, mini and nano for direct calls. We didn’t ask those three to compete on these five requests.</figcaption>
+  ![A keyless call to model-router returns either GPT-5.4 or Grok in response.model.](/foundry-cost-aware-model-routing/assets/azure-architecture.svg)
+  <figcaption>We had deployed GPT-5.4, mini and nano for direct calls. These five requests all went to the router instead.</figcaption>
 </figure>
 
-## Zero output tokens, but a Python function
+## Zero output tokens and a missing router charge
 
-Both Grok replies finished with `finish_reason=stop` and contained text. Our
-[adapter](../manual/foundry-live.md) reports reasoning separately and sets `output`
-to `max(completion_tokens - reasoning_tokens, 0)`. A zero in **that counter** isn’t
-proof of an empty answer. We’d need the answer itself to grade it.
+Both Grok replies finished with `finish_reason=stop` and contained code, but our records show 0 output
+tokens for them. The zero comes from how our [adapter](../manual/foundry-live.md) counts. It reports
+reasoning tokens separately and sets `output` to `max(completion_tokens - reasoning_tokens, 0)`, so
+`output` can be 0 for a reply that has text in it. To know whether an answer is there, you have to read
+the reply.
 
-The old pricing calculation also left out the **router input markup**. The token
-counts are useful; the amounts aren’t usable for a cost or savings comparison.
+The token counts are based on the usage reported in each reply. The costs we calculated from them are
+incomplete, because our rates didn't include the markup that Model Router charges on input tokens. We
+keep those amounts as a record and don't use them to compare cost or savings.
 
-??? note "Token counts and the incomplete historical prices"
+??? note "Token counts and the costs we calculated"
 
-    These are the timed run’s original figures. The [illustrative v1 rates](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/illustrative.yaml)
-    cover only the backend tokens. We keep the amounts as historical values
-    without adding them up. They’re not an Azure invoice.
+    These figures are from the timed run above. We used the [example v1 rates](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/illustrative.yaml),
+    which cover only the tokens of the model that answered. The amounts aren't an Azure invoice, and we
+    don't add them up.
 
-    | Task | Class | Input | Output | Reasoning | Incomplete amount |
+    | Task | Class | Input | Output | Reasoning | Cost without the markup |
     | --- | --- | ---: | ---: | ---: | ---: |
     | `t-0001` | `generate` | 54 | 0 | 1,078 | $0.004326 |
     | `t-0003` | `repo_patch` | 72 | 541 | 10 | $0.002276 |
@@ -56,44 +60,49 @@ counts are useful; the amounts aren’t usable for a cost or savings comparison.
     | `t-0005` | `validate` | 53 | 543 | 76 | $0.002529 |
     | `t-0006` | `test` | 59 | 0 | 1,293 | $0.005187 |
 
-    There’s no markup rate pinned for this capture window. The
+    We didn't save a markup rate for the day of the run, and we didn't estimate one afterwards. A
     [pricing annotation](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/annotations/legacy-router-pricing.annotation.json)
-    preserves the originals and rules out cost comparisons, including the one in
-    the old sample’s `_note`. The later `composite-rate-card-v2` accounts for both
-    charges. Direct calls don’t incur the router markup.
+    keeps the original amounts as they were and rules out using them in cost comparisons. It also says not
+    to quote the cost comparison in the `_note` of the four-way run linked at the end of this page.
+    `composite-rate-card-v2`, the pricing method we adopted after this run, includes both the markup and
+    the charge for the model that answered. Calling a model directly has no router markup.
 
-??? note "Connection and evidence"
+??? note "How we connected and how the run is labeled"
 
-    This was our first live measurement: `measured=true`, `provenance=live`,
-    `selection=azure-model-router`, `spend_source=provider-usage`. Model, usage and
-    wall-clock latency were observed; `coverage_measured=false` means **ungraded**.
-    Five tasks on one tenant give only directional evidence (`evidence_tier=directional`).
+    This was the first live run in this repository. It is labeled `measured=true`, `provenance=live`,
+    `selection=azure-model-router` and `spend_source=provider-usage`, because the model names, token
+    usage and elapsed times came from real calls. `coverage_measured=false` marks the answers as
+    ungraded. The run covers only five tasks on one tenant, so treat the result as directional
+    (`evidence_tier=directional`).
 
-    We called `model-router` version `2025-11-18` with Microsoft Entra ID, not an API
-    key. Local authentication was disabled (`disableLocalAuth=true`). The identity
-    signed in with `az login` had the Cognitive Services OpenAI User role and used
-    the `https://cognitiveservices.azure.com/.default` scope.
+    We called `model-router` version `2025-11-18`. The account had API keys turned off
+    (`disableLocalAuth=true`), so we signed in through Microsoft Entra ID. The identity we used with
+    `az login` had the Cognitive Services OpenAI User role, and the token scope was
+    `https://cognitiveservices.azure.com/.default`.
 
-    The GPT-5.4 response IDs began with `chatcmpl-` and the Grok IDs were UUIDs.
-    We used `response.model`, not the ID format, to identify the backend.
-    See the [Foundry setup](../manual/foundry-setup.md) and
-    [development log in Korean](/foundry-cost-aware-model-routing/ko/lab-notebook/devlog/).
+    The response IDs came in different formats. GPT-5.4 IDs began with `chatcmpl-` and Grok IDs were
+    UUIDs, but we went by `response.model` to tell which model had answered. The
+    [Foundry setup guide](../manual/foundry-setup.md) explains the configuration, and our
+    [development log](/foundry-cost-aware-model-routing/ko/lab-notebook/devlog/), which is in Korean, has
+    notes on this run.
 
-## Check the model split offline { #how-to-reproduce }
+## Check the model counts offline { #how-to-reproduce }
 
-From a checkout with the CLI installed, replay the
+With the CLI installed in a checkout of the repository, you can replay a
 [saved usage sample](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/model-router-usage.sample.json).
-Despite its name, `foundry live` makes no Azure calls without `--live`.
+The command is called `foundry live`, but it doesn't call Azure unless you add `--live`.
 
 ```bash
 cost-router foundry live --recorded samples/responses/model-router-usage.sample.json \
   --workload samples/telemetry/curated-arena-live.sample.jsonl --json
 ```
 
-Look for `model_counts`: `gpt-5.4` 3, `grok-4-1-fast-reasoning` 2. The saved sample
-drops the date suffix and comes from a **separate capture**, so don’t expect the
-token counts above. Its replay says `provenance=recorded`, `measured=false`;
-`router_cost_disclosure` explains why the dollar figure can’t be used.
+In the output, `model_counts` shows 3 replies from `gpt-5.4` and 2 from `grok-4-1-fast-reasoning`, the
+same split as in the table above. The sample comes from a separate run, so its token counts are
+different, and its model names leave out the date suffix. Because the command reads a saved file, the
+output is labeled `provenance=recorded` and `measured=false`. The `router_cost_disclosure` field explains
+why the dollar amount is incomplete.
 
-We also ran [all four strategies on these prompts](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/foundry-arena-measured.json).
-[Experiment 10](10-measured-ledger.md) checks that capture offline, one call at a time.
+On the same day we also ran these prompts [four different ways](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/foundry-arena-measured.json)
+and saved every call. In [experiment 10](10-measured-ledger.md) we checked that saved run offline, one
+call at a time.

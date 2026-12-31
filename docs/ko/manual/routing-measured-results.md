@@ -1,81 +1,89 @@
 ---
 hide: [toc]
-description: 실험 12에서 요청한 배포와 실제 응답 모델, 비용, 통과한 과제, 채점 커버리지와 시간 초과를 경로별로 비교합니다.
+description: 실험 12에서 코딩 과제 24개를 네 경로로 보낸 결과입니다. 경로마다 요청한 배포와 답한 모델, 비용, 통과한 과제, 채점 커버리지, 시간 초과를 비교했습니다.
 ---
 
-# 같은 24문제를 네 경로로 보낸 결과 {#_1}
+# 과제 24개를 네 경로로 보낸 결과 {#_1}
 
-**Cost는 $0.06에 23문제, GPT 직접 호출은 $1.34에 24문제를 통과했습니다.**
-한 문제 차이는 시간 초과 때문에 생겼습니다. 2026년 8월 6일, 한 Azure AI Foundry 환경에서
-실험 12를 실행한 뒤 사용량으로 계산한 금액입니다. 다음 실행의 가격을 보장하지 않습니다.
+2026년 8월 6일 실험 12에서 코딩 과제 24개를 Model Router의 세 모드(Cost, Balanced, Quality)와
+GPT 직접 호출로 보내 비교했습니다. Cost는 $0.06에 과제 23개를, 직접 호출은 $1.34에 24개를
+통과했습니다. 과제 하나 차이는 시간 초과 때문에 생겼습니다. 비용은 사용량에 요율을 곱해 계산했고,
+Azure 청구서와 대조하지는 않았습니다. 한 Azure AI Foundry 환경에서 한 번 실행한 결과라서, 다시
+실행하면 답하는 모델도 비용도 달라질 수 있습니다.
 
-한 문제를 세 번씩, **경로마다 72번** 시도했습니다. 요청한 배포와 응답에 적힌 모델을 비교해 보세요.
-시간을 넘긴 요청은 어떤 모델이 처리했는지 알 수 없습니다.
+과제 하나를 세 번씩 보내서 경로마다 72번 시도했습니다. 표에는 요청한 배포와 실제로 답한 모델이 함께
+나옵니다. 시간이 초과된 요청은 응답이 없어서 어떤 모델이 맡았는지 알 수 없습니다.
 
 <!-- route-table -->
 
 [실측 대시보드 열기 :material-arrow-right:](/foundry-cost-aware-model-routing/ko/demo/?view=measured){ .md-button .md-button--primary }
 [공개 데이터 내려받기](/foundry-cost-aware-model-routing/assets/03d/published.json){ .md-button download="published.json" }
 
-## 모드에 따라 무엇이 달라졌나 {#1-arm-cost-per-pass}
+## 경로마다 답한 모델과 비용 {#1-arm-cost-per-pass}
 
-세 가지 Model Router 배포는 각각 요청마다 모델 하나를 골랐습니다. 직접 호출은 그 단계를
-건너뛰었습니다. 채점에서 떨어졌다고 더 강한 모델에 다시 맡긴 실험은 아닙니다.
+Model Router 배포 세 개는 요청마다 모델을 하나씩 골랐고, 직접 호출에는 이 단계가 없었습니다.
+검사를 통과하지 못한 답을 더 강한 모델에 다시 맡기지는 않았습니다.
 
-- **Cost**에서 모델을 확인한 응답 68건은 모두 `grok-4-1-fast-reasoning`이었습니다.
-  반올림 전 금액으로 계산하면 **직접 호출보다 비용이 95.2% 낮았습니다.** 다음에도 같은 모델을 고른다는 뜻은 아닙니다.
-- **Balanced**는 Grok과 GPT 두 종류를 섞어 썼습니다. [실험 13](../lab-notebook/13-router-modes-rate-card-gap.md)에서는 같은 배포에 요청했는데도 모델 구성이 달라졌고 12건은 가격을 매길 수 없었습니다.
-- **Quality**에서는 GPT 계열만 답했습니다. 직접 호출보다 비용이 높았지만 더 많은 문제를 풀지는 못했습니다. 라우터를 거치면 모델 요금 외에 라우터 입력 요금이 붙습니다.
+- Cost에서는 응답 68건을 모두 `grok-4-1-fast-reasoning`이 보냈습니다. 비용은 직접 호출보다 95.2%
+  낮았는데, 반올림하기 전의 값으로 계산한 비율입니다.
+- Balanced에서는 Grok과 GPT 모델 두 종류가 나눠 답했습니다. [실험 13](../lab-notebook/13-router-modes-rate-card-gap.md)에서는 같은 배포로 보냈는데도 답한 모델이 달라졌고, 12건은 요율이 없어 비용을 계산하지 못했습니다.
+- Quality에서는 GPT 계열만 답했습니다. 비용은 직접 호출보다 높았는데 통과한 과제는 하나 적었습니다. 라우터를 거친 요청에는 답한 모델의 요금에 라우터의 입력 토큰 추가 요금이 붙습니다.
 
 === "비용"
 
-    ![Cost $0.06, Balanced $0.31, 직접 호출 $1.34, Quality $1.56. 한 문제를 통과하는 데 든 비용도 Cost가 가장 낮았습니다.](/foundry-cost-aware-model-routing/assets/03d/arm-cost-comparison.svg)
+    ![Cost $0.06, Balanced $0.31, 직접 호출 $1.34, Quality $1.56. 통과한 과제당 비용도 Cost가 가장 낮았습니다.](/foundry-cost-aware-model-routing/assets/03d/arm-cost-comparison.svg)
 
 === "응답 모델"
 
-    ![Cost는 Grok, Balanced는 Grok과 GPT, Quality는 GPT-5와 GPT-5.5, 직접 호출은 GPT-5.6-sol이 답했습니다.](/foundry-cost-aware-model-routing/assets/03d/backend-distribution.svg)
+    ![Cost에서는 Grok, Balanced에서는 Grok과 GPT, Quality에서는 GPT-5와 GPT-5.5, 직접 호출에서는 GPT-5.6-sol이 답했습니다.](/foundry-cost-aware-model-routing/assets/03d/backend-distribution.svg)
 
 === "비용과 통과율"
 
-    ![라우터 세 모드는 모두 24문제 중 23개, 직접 호출은 24개를 통과했습니다. 세로축은 차이를 확대해서 보여 줍니다.](/foundry-cost-aware-model-routing/assets/03d/cost-vs-quality-scatter.svg)
+    ![라우터의 세 모드는 과제 24개 중 23개, 직접 호출은 24개를 통과했습니다. 차이가 보이도록 세로축을 확대했습니다.](/foundry-cost-aware-model-routing/assets/03d/cost-vs-quality-scatter.svg)
 
-## 23/24와 68/72는 왜 다를까? {#4-11}
+## 통과율과 채점 커버리지의 차이 {#4-11}
 
-**과제 통과율**은 세 번 중 두 번 이상 성공한 문제를 셉니다. **채점 커버리지**는 채점할 수 있는
-답이 도착한 횟수를 셉니다. Cost에서는 `toll-schedule` 세 번, `weekday-label` 한 번이
-시간을 넘겼습니다. 답 네 건을 못 받았지만 통과하지 못한 문제는 하나입니다.
-**4.17퍼센트포인트** 차이만으로는 도착한 코드의 품질이 더 낮았다고 할 수 없습니다.
+Cost의 통과율은 23/24이고 채점 커버리지는 68/72입니다. 통과율은 세 번 중 두 번 이상 검사를 통과한
+과제를 세고, 채점 커버리지는 채점할 답이 도착한 시도를 셉니다. Cost에서는 `toll-schedule` 세 번과
+`weekday-label` 한 번이 시간 초과로 끝나 답 네 건을 받지 못했습니다. 그런데 `weekday-label`은 나머지
+두 번을 통과했기 때문에, 놓친 과제는 `toll-schedule` 하나입니다. 직접 호출과의 통과율 차이는
+4.17퍼센트포인트인데, 이것만 보고 도착한 코드의 품질이 낮았다고 할 수는 없습니다.
 
-전체 288번 중 **277번**을 채점했습니다(96.18%). 그중 검사를 통과한 답은 **274/277**입니다.
-공개 파일의 `result.coverage`는 이 세 번째 비율입니다. [용어집에서 분모 비교하기](glossary.md).
+네 경로를 합치면 288번 중 277번(96.18%)을 채점했고, 채점한 답 중 274건이 검사를 통과했습니다.
+공개 파일의 `result.coverage`에는 이 274/277이 들어 있습니다. 세 비율의 분모가 어떻게 다른지는
+[용어집](glossary.md)에 정리했습니다.
 
-??? info "응답 시간과 문제당 비용, 시간 초과 11건"
+??? info "응답 시간과 통과한 과제당 비용, 시간 초과 11건"
 
-    | 비교 전략 | 응답 시간 중앙값 | 통과한 문제당 비용 | 시간 초과 |
+    | 경로 | 응답 시간 중앙값 | 통과한 과제당 비용 | 시간 초과 |
     | --- | ---: | ---: | ---: |
     | `router-cost` | 16.2초 | $0.0028 | 4 |
     | `router-balanced` | 12.4초 | $0.0133 | 3 |
     | `router-quality` | 12.0초 | $0.0678 | 4 |
     | `direct-premium` | 4.2초 | $0.0559 | 0 |
 
-    시간 초과(HTTP 408)는 모두 라우터에서 나왔습니다. `toll-schedule` 7건,
-    `dedupe-stable` 3건, `weekday-label` 1건입니다. 응답 읽기 한도는 90초였습니다.
-    전체 한도 120초는 계획에만 기록했고 실제로 적용하지는 않았습니다. HTTP 429는 없었습니다.
-    [제한 시간을 바꾼 근거](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/fix-c-timeout-proposal.md).
+    클라이언트는 응답을 읽을 때 90초까지만 기다렸습니다. 이 제한에 걸린 11건(HTTP 408)은 모두
+    라우터를 거친 요청이고, 과제별로는 `toll-schedule` 7건, `dedupe-stable` 3건, `weekday-label`
+    1건입니다. 계획에는 전체 제한 120초도 적었지만 기록만 하고 적용하지는 않았습니다. 요청
+    제한(HTTP 429)은 없었습니다. 실험 13에서 읽기 제한을 늘린 근거는
+    [시간 제한 변경 제안서](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/fix-c-timeout-proposal.md)에 있습니다.
 
-??? info "출처와 공개 기준, 비용 계산법"
+??? info "사전등록한 기준과 비용 계산, 공개 범위"
 
-    [실행 전에 정한 계획](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/prereg-03d2-router-modes.md)에 따라
-    네 경로 모두 채점 커버리지 90% 이상, 과제 통과율 60% 이상, 직접 호출 대비 통과율 하락
-    10퍼센트포인트 이내의 기준을 지켰습니다. **예산 $20 중 산정한 비용은 $3.27**입니다.
-    빠진 요율은 없습니다. 사용량에 `composite-rate-card-v2`를 적용한 값이지 청구서와 대조한 금액은 아닙니다.
+    실행 전에 [사전등록 문서](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/prereg-03d2-router-modes.md)에
+    기준을 적어 뒀습니다. 경로마다 채점 커버리지는 90% 이상, 과제 통과율은 60% 이상이어야 하고, 통과율이
+    직접 호출보다 10퍼센트포인트 넘게 낮아서는 안 됩니다. 네 경로 모두 이 기준을 충족했습니다. 요율이 빠진
+    모델은 없었고, `composite-rate-card-v2`의 요율로 계산한 비용의 합계는 $3.27로 예산 $20 안에
+    들었습니다.
 
-    `measured=true`, `evidence_tier=directional`, `partial=false`입니다. 보관한 기록을
-    재생해 같은 요약을 바이트 단위로 확인했습니다. 공개 자료에는 집계와 시간 초과 내역만
-    담고 원본 프롬프트와 답변, 비공개 단가는 싣지 않았습니다. 위 표와 그래프 세 개는 이 자료에서 만들었습니다.
+    계획한 288번의 결과를 모두 기록한 실측이지만(`measured=true`, `partial=false`), 한 환경에서 과제
+    24개만 실행해서 경향만 볼 수 있습니다(`evidence_tier=directional`). 저장한 기록을 재생하니 원래 요약과
+    바이트까지 일치했습니다. 공개 파일에는 집계와 시간 초과 내역만 담고 원본 프롬프트와 답변, 요율은
+    싣지 않았습니다. 이 페이지의 경로별 표와 차트 세 개는 공개 파일로 만들었습니다.
 
-    공개 파일의 `savings_pct` **95.8%**는 직접 호출이 아니라 **Quality**와 Cost를
-    비교한 값입니다. [절감률을 인용할 때의 기준](../honesty.md)을 확인하세요.
+    공개 파일의 `savings_pct` 95.8%는 Cost를 Quality와 비교한 절감률입니다. 위에 적은 95.2%는 직접
+    호출과 비교한 값입니다. 라우터 세 모드의 통과율(23/24)도 95.8%지만 절감률과는 관계가 없습니다.
+    절감률을 인용할 때 함께 적을 내용은 [결과를 읽는 기준](../honesty.md)에 정리했습니다.
 
-[무효였던 첫 실험에서 무엇을 고쳤는지](../lab-notebook/12-router-modes-measured.md),
-[캐시 토큰에서 무엇을 발견했는지](prompt-cache-observed.md)도 읽어 보세요.
+실험 11이 무효가 된 뒤 무엇을 고쳤는지는 [실험 12의 기록](../lab-notebook/12-router-modes-measured.md)에,
+저장한 응답에서 캐시된 토큰을 따로 살펴본 결과는 [프롬프트 캐시 분석](prompt-cache-observed.md)에 있습니다.

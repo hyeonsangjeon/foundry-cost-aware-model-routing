@@ -55,11 +55,10 @@ RUNS: dict[str, str] = {
 }
 VOID = {"11"}  # experiment 11 is VOID; every reader-facing label must say so
 
-# Deployment -> public arm label + Model Router mode name.
-ARMS: dict[str, tuple[str, str, str]] = {
-    # deployment: (arm label, English mode, Korean mode)
-    "model-router-cost": ("router-cost", "Cost mode", "Cost 모드"),
-    "model-router": ("router-balanced", "Balanced mode", "Balanced 모드"),
+# Deployment -> public arm label + the route name a reader sees (same in both languages).
+ARMS: dict[str, tuple[str, str]] = {
+    "model-router-cost": ("router-cost", "Cost"),
+    "model-router": ("router-balanced", "Balanced"),
 }
 COST_ARM = "model-router-cost"
 BALANCED_ARM = "model-router"
@@ -156,7 +155,6 @@ def pct(part: dict[str, int]) -> float:
 BG = "#ffffff"
 INK = "#1f2933"
 SUB = "#52606d"
-MUTE = "#7b8794"
 AXIS = "#9aa5b1"
 GRID = "#e1e6ec"
 FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
@@ -225,86 +223,92 @@ def _join(parts: list[str]) -> str:
 # --------------------------------------------------------------------------- #
 COPY: dict[str, dict[str, str]] = {
     "en": {
-        "a_title": "Cache ratio by repeat — Cost mode, three sealed measured runs",
+        "a_title": "Share of input recorded as cached, by repeat on the Cost route",
         "a_sub": (
-            "sum(cached) / sum(input) as the API reported it, over HTTP 200 rows · "
-            "router-cost, whose rows are 100% Grok in all three runs"
+            "All cached tokens in the replies, divided by all input tokens. "
+            "Only Grok answered on this route."
         ),
         "a_warn": (
-            "Repeat 1 is not a cold baseline: the first paid call of every run already "
-            "recorded cached = 149 / input = 155 (§3-5)."
+            "In all three experiments, 149 of the 155 input tokens in the very first "
+            "request were already recorded as cached."
         ),
+        "a_warn2": "So these bars don't show an empty cache filling up.",
         "a_rep": "Repeat {n}",
-        "a_svgtitle": "Cache ratio recorded by repeat, three sealed measured runs, Cost mode",
-        "a_svgdesc": (
-            "Grouped bar chart, one group per run, one bar per repeat, on a vertical axis "
-            "running from 0 to 100 percent. Experiment 11 (VOID) reads 83.64, 95.67, "
-            "100.00. Experiment 12 reads 89.61, 100.00, 100.00. Experiment 13 reads 90.79, "
-            "100.00, 100.00. All three runs step up in the same shape and none falls back. "
-            "Repeat 1 is not a cold baseline."
+        "a_desc": (
+            "Grouped bar chart with one group per experiment and one bar per repeat. The "
+            "vertical axis runs from 0 to 100 percent. Experiment 11 (VOID) recorded 83.64, "
+            "95.67 and 100.00 percent. Experiment 12 recorded 89.61, 100.00 and 100.00 "
+            "percent. Experiment 13 recorded 90.79, 100.00 and 100.00 percent. The share "
+            "never fell from one repeat to the next, and the first request of every run "
+            "already had cached tokens."
         ),
-        "b_title": (
-            "Backend held fixed — Balanced mode recorded the higher cache ratio, "
-            "not the lower"
-        ),
+        "b_title": "Share of input recorded as cached, Grok replies only",
         "b_sub": (
-            "Grok rows only · sum(cached) / sum(input) as the API reported it · "
-            "gpt-family rows are excluded by construction (§3-3)"
+            "All cached tokens in the replies, divided by all input tokens. "
+            "Replies from GPT models are left out."
         ),
         "b_note": (
-            "Experiment 13 has no bar for Balanced mode: that arm recorded no Grok rows "
-            "at all (§3-3)."
+            "Experiment 13 isn't shown, because Grok didn't answer any Balanced request "
+            "in that run."
         ),
-        "b_svgtitle": "Cost mode versus Balanced mode on the Grok slice only",
-        "b_svgdesc": (
-            "Grouped bar chart from 0 to 100 percent. Experiment 11 (VOID): Cost mode "
-            "93.11 percent, Balanced mode 99.41 percent. Experiment 12: Cost mode 96.47 "
-            "percent, Balanced mode 99.10 percent. In both runs Balanced mode, the arm "
-            "that spread its requests across backends, recorded the higher ratio once the "
-            "backend is held fixed. Experiment 13 recorded no Grok rows in Balanced mode."
+        "b_desc": (
+            "Grouped bar chart from 0 to 100 percent, using only the requests that Grok "
+            "answered. In experiment 11 (VOID) Cost recorded 93.11 percent and Balanced "
+            "99.41 percent. In experiment 12 Cost recorded 96.47 percent and Balanced 99.10 "
+            "percent. Balanced was higher in both. Experiment 13 isn't shown, because Grok "
+            "didn't answer any Balanced request."
         ),
+        "runs": "Each experiment is one run, all in the same environment.",
+        "replies": "{n} replies",
         "void": "(VOID)",
         "exp": "Experiment",
     },
     "ko": {
-        "a_title": "회차별 캐시 비율 — Cost 모드, 봉인된 실측 세 실행",
+        "a_title": "Cost 경로의 회차별 캐시 비율",
         "a_sub": (
-            "API가 보고한 sum(cached) / sum(input) · HTTP 200 행 기준 · "
-            "세 실행 모두 행이 100% Grok인 router-cost"
+            "캐시된 것으로 적힌 토큰을 모두 더해 전체 입력 토큰으로 나눈 값입니다. "
+            "이 경로에서는 Grok만 답했습니다."
         ),
         "a_warn": (
-            "1회차는 콜드 기준선이 아닙니다. 세 실행 모두 그 실행의 최초 유료 호출이 이미 "
-            "cached = 149 / input = 155로 기록됐습니다(§3-5)."
+            "세 실험 모두 첫 요청부터 입력 155토큰 중 149개가 캐시된 것으로 적혀 있었습니다."
         ),
+        "a_warn2": "그래서 빈 캐시가 채워지는 과정을 잰 결과로 볼 수는 없습니다.",
         "a_rep": "{n}회차",
-        "a_svgtitle": "봉인된 실측 세 실행의 회차별 캐시 기록 비율, Cost 모드",
-        "a_svgdesc": (
-            "실행마다 한 묶음, 회차마다 한 막대인 묶음 막대 그래프이고 세로축은 0에서 "
-            "100퍼센트입니다. 실험 11(무효)은 83.64, 95.67, 100.00입니다. 실험 12는 89.61, "
-            "100.00, 100.00입니다. 실험 13은 90.79, 100.00, 100.00입니다. 세 실행이 같은 모양으로 "
-            "올라가고 되돌아 내려간 실행은 없습니다. 1회차는 콜드 기준선이 아닙니다."
+        "a_desc": (
+            "실험마다 막대를 한 묶음씩, 회차마다 하나씩 그린 그래프입니다. 세로축은 0부터 "
+            "100퍼센트까지입니다. 1회차부터 차례로 실험 11(무효)은 83.64, 95.67, 100.00퍼센트, "
+            "실험 12는 89.61, 100.00, 100.00퍼센트, 실험 13은 90.79, 100.00, 100.00퍼센트입니다. "
+            "앞 회차보다 비율이 낮아진 실험은 없습니다. 세 실험 모두 첫 요청부터 캐시된 토큰이 "
+            "있었습니다."
         ),
-        "b_title": "백엔드를 고정하면 Balanced 모드가 오히려 더 높은 캐시 비율로 기록됐습니다",
+        "b_title": "Grok 응답만 비교한 캐시 비율",
         "b_sub": (
-            "Grok 행만 · API가 보고한 sum(cached) / sum(input) · gpt 계열 행은 "
-            "정의상 들어오지 않습니다(§3-3)"
+            "캐시된 것으로 적힌 토큰을 모두 더해 전체 입력 토큰으로 나눈 값입니다. "
+            "GPT 계열 응답은 뺐습니다."
         ),
         "b_note": (
-            "실험 13에 Balanced 모드 막대가 없는 것은 그 arm에 Grok 행이 하나도 "
-            "없었기 때문입니다(§3-3)."
+            "실험 13은 Balanced 경로에서 Grok이 한 번도 답하지 않아 그래프에 넣지 않았습니다."
         ),
-        "b_svgtitle": "Grok 슬라이스만 놓고 본 Cost 모드와 Balanced 모드",
-        "b_svgdesc": (
-            "0에서 100퍼센트까지의 묶음 막대 그래프입니다. 실험 11(무효)은 Cost 모드 93.11퍼센트, "
-            "Balanced 모드 99.41퍼센트입니다. 실험 12는 Cost 모드 96.47퍼센트, Balanced 모드 "
-            "99.10퍼센트입니다. 백엔드를 고정하면 두 실행 모두에서 요청을 여러 백엔드로 나눠 보낸 "
-            "Balanced 모드가 더 높게 기록됐습니다. 실험 13의 Balanced 모드에는 Grok 행이 "
-            "없었습니다."
+        "b_desc": (
+            "Grok 응답만 모아 0부터 100퍼센트까지 막대로 비교합니다. 실험 11(무효)에서는 Cost가 "
+            "93.11퍼센트, Balanced가 99.41퍼센트였습니다. 실험 12에서는 Cost가 96.47퍼센트, "
+            "Balanced가 99.10퍼센트였습니다. 두 실험 모두 Balanced가 더 높았습니다. 실험 13은 "
+            "Balanced 경로에서 Grok이 한 번도 답하지 않아 넣지 않았습니다."
         ),
+        "runs": "실험마다 같은 환경에서 한 번씩 실행했습니다.",
+        "replies": "응답 {n}건",
         "void": "(무효)",
         "exp": "실험",
     },
 }
+
+
+def _heading(c: dict[str, str], title: str, sub: str) -> list[str]:
+    return [
+        _txt(24, 34, title, size=17, fill=INK, weight=700),
+        _txt(24, 56, sub, size=12),
+        _txt(24, 73, c["runs"], size=12),
+    ]
 
 
 # --------------------------------------------------------------------------- #
@@ -318,12 +322,10 @@ def render_repeat_progression(bundle: dict, locale: str) -> str:
     reach 100.00 at repeat 3, so three lines would land on one another there.
     """
     c = COPY[locale]
-    w, h = 760, 420
+    w, h = 760, 424
     left, right, top, bot = 76, 700, 104, 306
     exps = sorted(bundle["repeat_progression"])
-    out = [_svg_open(w, h, c["a_svgtitle"], c["a_svgdesc"])]
-    out.append(_txt(24, 34, c["a_title"], size=16, fill=INK, weight=700))
-    out.append(_txt(24, 56, c["a_sub"], size=11, fill=MUTE))
+    out = [_svg_open(w, h, c["a_title"], c["a_desc"]), *_heading(c, c["a_title"], c["a_sub"])]
 
     def py(value: float) -> float:
         return bot - (bot - top) * value / 100.0
@@ -333,7 +335,7 @@ def render_repeat_progression(bundle: dict, locale: str) -> str:
         y = py(tick)
         out.append(_line(left, y, right, y, stroke=GRID if tick else AXIS,
                          dash="4 4" if tick else None))
-        out.append(_txt(left - 12, y + 4, f"{tick}%", size=11, fill=MUTE, anchor="end"))
+        out.append(_txt(left - 12, y + 4, f"{tick}%", size=12, anchor="end"))
     out.append(_line(left, top - 18, left, bot, width="1.4"))
 
     span = (right - left) / len(exps)
@@ -351,15 +353,19 @@ def render_repeat_progression(bundle: dict, locale: str) -> str:
             )
             if rep == "2":
                 out += _hatch(x, y, bar_w, bot)
-            out.append(_txt(x + bar_w / 2, y - 9, f"{value:.2f}", size=11,
+            out.append(_txt(x + bar_w / 2, y - 6, f"{value:.2f}%", size=11,
                             fill=INK, weight=700, anchor="middle"))
-            out.append(_txt(x + bar_w / 2, bot + 18, c["a_rep"].format(n=rep), size=10,
-                            fill=SUB, anchor="middle"))
+            out.append(_txt(x + bar_w / 2, bot + 18, c["a_rep"].format(n=rep), size=11,
+                            anchor="middle"))
         label = f"{c['exp']} {exp}" + (f" {c['void']}" if exp in VOID else "")
-        out.append(_txt(base + (span - inset * 2) / 2, bot + 42, label, size=12,
-                        fill=INK, weight=600, anchor="middle"))
+        centre = base + (span - inset * 2) / 2
+        replies = bundle["grok_slice"][exp][COST_ARM]["rows"]
+        out.append(_txt(centre, bot + 40, label, size=13, fill=INK, weight=600, anchor="middle"))
+        out.append(_txt(centre, bot + 56, c["replies"].format(n=replies), size=12,
+                        anchor="middle"))
 
-    out.append(_txt(24, h - 34, c["a_warn"], size=11, fill=SUB))
+    out.append(_txt(24, h - 32, c["a_warn"], size=12))
+    out.append(_txt(24, h - 14, c["a_warn2"], size=12))
     out.append("</svg>\n")
     return _join(out)
 
@@ -372,9 +378,7 @@ def render_backend_fixed(bundle: dict, locale: str) -> str:
     w, h = 760, 420
     left, right, top, bot = 76, 700, 112, 300
     groups = [e for e in sorted(bundle["grok_slice"]) if BALANCED_ARM in bundle["grok_slice"][e]]
-    out = [_svg_open(w, h, c["b_svgtitle"], c["b_svgdesc"])]
-    out.append(_txt(24, 34, c["b_title"], size=15, fill=INK, weight=700))
-    out.append(_txt(24, 56, c["b_sub"], size=11, fill=MUTE))
+    out = [_svg_open(w, h, c["b_title"], c["b_desc"]), *_heading(c, c["b_title"], c["b_sub"])]
 
     def py(value: float) -> float:
         return bot - (bot - top) * value / 100.0
@@ -383,7 +387,7 @@ def render_backend_fixed(bundle: dict, locale: str) -> str:
         y = py(tick)
         out.append(_line(left, y, right, y, stroke=GRID if tick else AXIS,
                          dash="4 4" if tick else None))
-        out.append(_txt(left - 12, y + 4, f"{tick}%", size=11, fill=MUTE, anchor="end"))
+        out.append(_txt(left - 12, y + 4, f"{tick}%", size=12, anchor="end"))
     out.append(_line(left, top - 18, left, bot, width="1.4"))
 
     span = (right - left) / len(groups)
@@ -401,17 +405,17 @@ def render_backend_fixed(bundle: dict, locale: str) -> str:
             )
             if bi:  # hatch the Balanced bar so the pair differs without colour
                 out += _hatch(x, y, bar_w, bot)
-            out.append(_txt(x + bar_w / 2, y - 10, f"{value:.2f}%", size=13,
+            out.append(_txt(x + bar_w / 2, y - 8, f"{value:.2f}%", size=13,
                             fill=INK, weight=700, anchor="middle"))
-            mode = ARMS[arm][1] if locale == "en" else ARMS[arm][2]
-            out.append(_txt(x + bar_w / 2, bot + 20, mode, size=11, fill=INK,
+            replies = bundle["grok_slice"][exp][arm]["rows"]
+            out.append(_txt(x + bar_w / 2, bot + 19, ARMS[arm][1], size=13, fill=INK,
                             weight=600, anchor="middle"))
-            out.append(_txt(x + bar_w / 2, bot + 35, ARMS[arm][0], size=10, fill=MUTE,
+            out.append(_txt(x + bar_w / 2, bot + 35, c["replies"].format(n=replies), size=12,
                             anchor="middle"))
         label = f"{c['exp']} {exp}" + (f" {c['void']}" if exp in VOID else "")
-        out.append(_txt(centre, bot + 60, label, size=12, fill=INK, weight=600, anchor="middle"))
+        out.append(_txt(centre, bot + 61, label, size=13, fill=INK, weight=600, anchor="middle"))
 
-    out.append(_txt(24, h - 34, c["b_note"], size=11, fill=SUB))
+    out.append(_txt(24, h - 20, c["b_note"], size=12))
     out.append("</svg>\n")
     return _join(out)
 
