@@ -389,7 +389,7 @@ SPECS = {
         "reproduce": "cost-router experiment run curated", "draw": draw_curated,
     },
     "ensemble": {
-        "title_a": "05", "title_b": "What it costs to call every candidate",
+        "title_a": "05", "title_b": "Calling every candidate",
         "subtitle": "Six synthetic tasks, selected answers compared with all attempts",
         "score": ("$0.133", "$0.497", GREEN, AMBER), "score_note": "3.74x the selected cost",
         "reproduce": "cost-router experiment run ensemble", "draw": draw_ensemble,
@@ -401,7 +401,7 @@ SPECS = {
         "reproduce": "cost-router experiment run adaptive", "draw": draw_adaptive,
     },
     "limits": {
-        "title_a": "04", "title_b": "Six tasks where routing saved nothing",
+        "title_a": "04", "title_b": "Routing six hard tasks",
         "subtitle": "Six synthetic tasks that only the most expensive candidate passes",
         "score": ("$0.237", "$0.237", RED, RED), "score_note": "0.0% saved, 100% passed",
         "reproduce": "cost-router experiment run limits", "draw": draw_limits,

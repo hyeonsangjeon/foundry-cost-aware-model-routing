@@ -3,7 +3,8 @@
 On July 20, 2026, the day of [experiment 09](09-live-routing-proof.md), we also sent the same five prompts
 four different ways and saved every call. For experiment 10 we put that four-way run into a ledger, one
 row per task, and checked it without calling Azure again. All five rows passed. The command that checks
-them also warns against using the router's cost, because it leaves out one of the charges.
+them also warns against using the router's cost, because it leaves out the markup that Model Router
+charges on input tokens.
 
 ## What one ledger row contains
 
@@ -48,7 +49,7 @@ gives the recorded cost. Take the `premium` call in the table above, which went 
 ledger records 62 input and 68 output tokens for it, at $1.25 and $10 per million.
 `(62 × 1.25 + 68 × 10) / 1,000,000` comes to $0.000758 at six decimal places, which matches the ledger.
 
-## The charge missing from the rate card
+## Router markup missing from the rate card {#the-charge-missing-from-the-rate-card}
 
 The [rate card](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/pricing/foundry-5series.yaml)
 we used for the four-way run has list prices for the models that answered, but no rate for the markup

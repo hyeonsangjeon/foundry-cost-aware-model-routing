@@ -500,6 +500,7 @@ DASHBOARD_TEMPLATE = """<!DOCTYPE html>
   .mlabels { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 16px; font-size: 14px; font-weight: 600; }
   .mhead { margin: 6px 0 16px; }
   .mdominated { border-left: 3px solid var(--amber); background: #fdf8ee; border-radius: 6px; padding: 10px 14px; font-size: 14px; }
+  .mdominated strong { display: block; margin-bottom: 2px; }
   .armcols, .marm {
     display: grid; grid-template-columns: 1.65fr 2fr .8fr 1fr .9fr 1fr;
     align-items: center; gap: 12px; margin: 0; padding: 14px 10px;

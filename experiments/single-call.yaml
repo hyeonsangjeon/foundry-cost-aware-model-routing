@@ -16,7 +16,7 @@
 # number is labels.measured = false.
 
 name: single-call
-title: "한 번만 고르기와 검사하고 고르기"
+title: "한 번만 고르기와 검사 후 고르기 비교하기"
 summary: >-
   모델을 미리 하나만 고르는 방식과, 답을 검사해서 통과한 후보를 고르는 방식을
   합성 과제 100개로 비교합니다. 통과율은 각각 52%와 100%입니다. 실제 제품을

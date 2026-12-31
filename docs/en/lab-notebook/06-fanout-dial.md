@@ -28,14 +28,14 @@ Both rules pick the same model on every task. In a full comparison the router ke
 candidate that passes, and in price order that is also the first one to pass. On `t-0024` it took three
 attempts to get there, because the first two candidates failed.
 
-!!! note "What the seven failed attempts cost"
+!!! note "Cost of the seven failed attempts"
     All six tasks passed, and the selected models cost $0.132801, the same as in experiment 05. That
     is 47.0% less than the $0.250728 for using the most expensive candidate every time. The extra cost
     of comparing candidates went from $0.364011 to $0, because no task had a full comparison. The $0
     doesn't include the seven attempts that failed before another model passed. They cost $0.054893,
     which brings the total for all 13 attempts to $0.187694.
 
-??? info "How many tasks get a full comparison at each threshold"
+??? info "Full comparisons at each threshold"
     The table uses the four thresholds from the [demo](/foundry-cost-aware-model-routing/demo/?run=1). Its
     cost columns and ratio count only the tasks where every candidate was compared (`compare` mode).
 

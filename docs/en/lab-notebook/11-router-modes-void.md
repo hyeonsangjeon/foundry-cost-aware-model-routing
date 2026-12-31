@@ -1,11 +1,11 @@
-# 11 The first comparison, which we voided
+# 11 Comparing four routes for the first time {#11-the-first-comparison-which-we-voided}
 
 On August 6, 2026 we sent the same Python tasks through Model Router's Cost, Balanced and Quality
 modes and straight to `gpt-5.6-sol`. It was our first run with all four routes on the same tests,
 and we had to void the comparison. On Quality, 15 replies came back with no code in them, and on
 Cost we couldn't price a single reply. Either problem would have been enough on its own.
 
-## What we sent to each deployment
+## Tasks and results for each deployment {#what-we-sent-to-each-deployment}
 
 The first task, `span-gaps`, asks for a function that returns the gaps between consecutive
 numbers, so `[2, 5, 9]` becomes `[3, 4]`. The function also has to reject a list that isn't
@@ -25,7 +25,7 @@ rate counts tasks, and a task passes when at least two of its three attempts pas
 counts as a failed attempt, but the task can still pass on the other two. For Cost and Quality the
 two percentages happen to be the same.
 
-## Too few Quality answers could be graded
+## Checking grading coverage on Quality {#too-few-quality-answers-could-be-graded}
 
 The [rule we set before the run](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/prereg-03d-router-modes.md)
 was that every route needed at least 90% of its attempts graded. The run as a whole reached 90.6%
@@ -41,7 +41,7 @@ To tell whether a reply had code, we looked at its text, because token counts ca
 code anyway. In experiment 11, some Grok replies logged as many as 5,400 reasoning tokens and had
 code we could test.
 
-## Grok's cached input had no rate
+## Missing rate for Grok's cached input {#groks-cached-input-had-no-rate}
 
 Before the run we had worried about five Claude models that weren't on the rate card, but none of
 them answered. All 69 Cost replies and 56 of the 68 Balanced replies came from
@@ -64,7 +64,7 @@ even if we had graded every answer. The costs we could calculate add up to $3.46
 $20.00 budget. That total leaves out the 125 calls and isn't an Azure invoice, so we don't work out
 a saving from it.
 
-## What we changed for experiment 12
+## Our predictions and the changes for experiment 12 {#what-we-changed-for-experiment-12}
 
 Before experiment 11 we had predicted that costs would rise in the order
 `Cost ≤ Balanced ≤ Quality ≤ direct premium` and that Quality would come closest to the direct

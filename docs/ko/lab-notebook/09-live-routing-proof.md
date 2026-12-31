@@ -1,4 +1,4 @@
-# 09 Model Router에 처음 보낸 다섯 요청
+# 09 Model Router에 요청 다섯 개 보내기 {#09-model-router}
 
 [실험 08](08-arena.md)까지는 모두 오프라인 모의 실험이었습니다. 2026년 7월 20일 실험 09에서는 처음으로 Azure AI Foundry의
 Model Router에 코딩 과제 다섯 개를 보냈습니다. 세 개에는 GPT-5.4가, 두 개에는 Grok이 답했습니다.

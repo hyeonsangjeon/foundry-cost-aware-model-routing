@@ -1,4 +1,4 @@
-# 09 Our first five Model Router requests
+# 09 Sending five requests to Model Router {#09-our-first-five-model-router-requests}
 
 [Experiment 08](08-arena.md) was the last of the simulations. For experiment 09, on July 20, 2026, we sent
 five coding prompts to a real Model Router deployment in Azure AI Foundry. GPT-5.4 answered three of them
@@ -7,7 +7,7 @@ and Grok answered two, although we hadn't deployed Grok on this account.
 We recorded which model answered, how many tokens it used and how long it took. We didn't grade the
 answers, so we can't say which model was more accurate.
 
-## Which model answered each request
+## Model named in each reply {#which-model-answered-each-request}
 
 In the request, `model` is the name of the deployment we call. In the reply, `response.model` is the
 name of the model that answered. The table is from one timed run of the

@@ -286,13 +286,13 @@ three paid comparisons, 11 to 13, have their own table further down.
 | --- | --- | --- | --- |
 | 01 | [Trying the cheapest model first](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/01-hero/) | Route 100 synthetic coding tasks, cheapest candidate first | 100% pass rate at 25.5% lower cost |
 | 02 | [Following five routing decisions](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/02-curated/) | Route five tasks that are easy to follow by eye | 100% pass rate at 56.7% lower cost |
-| 03 | [Dropping two expensive models lost 33 tasks](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/03-coverage-cliff/) | Remove the two most expensive models to save more | Cost falls, but the pass rate drops from 100% to 67% |
-| 04 | [Six tasks where routing saved nothing](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/04-no-free-lunch/) | Route tasks that only the most expensive candidate passes | 100% pass rate, 0% saved |
-| 05 | [What it costs to call every candidate](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/05-ensemble-fanout/) | Call every candidate for six tasks and keep one answer each | 100% pass rate. The selected answers cost 47% less than always using the most expensive candidate, but all the calls together cost 3.74 times as much as the selected answers |
+| 03 | [Dropping the two most expensive models](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/03-coverage-cliff/) | Remove the two most expensive models to save more | Cost falls, but the pass rate drops from 100% to 67% |
+| 04 | [Routing six hard tasks](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/04-no-free-lunch/) | Route tasks that only the most expensive candidate passes | 100% pass rate, 0% saved |
+| 05 | [Calling every candidate](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/05-ensemble-fanout/) | Call every candidate for six tasks and keep one answer each | 100% pass rate. The selected answers cost 47% less than always using the most expensive candidate, but all the calls together cost 3.74 times as much as the selected answers |
 | 06 | [Stopping at the first pass](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/06-fanout-dial/) | Try the candidates one by one on the same six tasks | Same six choices as 05 in 13 attempts instead of 20. Counting every attempt, the cost fell from $0.50 to $0.19 |
 | 07 | [Picking once versus checking first](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/07-model-router/) | Pick a model up front, or check the answers before choosing | On 100 synthetic tasks, picking once passed 52% and checking first passed 100%. This isn't a product measurement |
-| 08 | [The cheapest passing approach took the longest](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/08-arena/) | Handle one patch in four ways and compare cost and wait | Trying candidates in order gives the cheapest passing answer and the longest wait. Both cost and latency are projections |
-| 09 | [Our first five Model Router requests](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/09-live-routing-proof/) *(measured)* | Send five prompts to a real Foundry Model Router deployment | One `model-router` deployment sent 3 requests to `gpt-5.4` and 2 to `grok-4-1-fast-reasoning`. This was the repo's first `measured = true` run, with an Entra sign-in and no API key |
+| 08 | [Comparing cost and wait time](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/08-arena/) | Handle one patch in four ways and compare cost and wait | Trying candidates in order gives the cheapest passing answer and the longest wait. Both cost and latency are projections |
+| 09 | [Sending five requests to Model Router](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/09-live-routing-proof/) *(measured)* | Send five prompts to a real Foundry Model Router deployment | One `model-router` deployment sent 3 requests to `gpt-5.4` and 2 to `grok-4-1-fast-reasoning`. This was the repo's first `measured = true` run, with an Entra sign-in and no API key |
 | 10 | [Verifying the saved calls](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/10-measured-ledger/) *(measured)* | Check a saved run of the same five prompts, sent four ways on the day of 09 | All five records in the hash-chained ledger are intact. `measured-replay` recalculates the cost of each call from its saved token usage and rates, and fails if a record was edited. The router's costs in it are incomplete, and a versioned note makes every report say so. Offline runs have their own ledger |
 
 Experiments 11, 12 and 13 are three paid runs of the same comparison. Each of them sent the 24
@@ -302,8 +302,8 @@ three times per route (n=3).
 
 | # | Run | Outcome |
 | --- | --- | --- |
-| 11 | [The first comparison, which we voided](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/11-router-modes-void/) *(measured)* | Void, but we keep it published. Only 79.2% (57/72) of the Quality attempts could be graded, below the 90% floor. Separately, 43.4% of all attempts couldn't be priced, which left two routes with incomplete costs. Either problem was enough to void the run |
-| 12 | [Cost and pass rate on four routes](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/12-router-modes-measured/) *(measured)* | This run is publishable. It passed every check we had set, and the costs came out as `cost < balanced < premium < quality`. The 95.2% saving published on the site comes from here |
+| 11 | [Comparing four routes for the first time](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/11-router-modes-void/) *(measured)* | Void, but we keep it published. Only 79.2% (57/72) of the Quality attempts could be graded, below the 90% floor. Separately, 43.4% of all attempts couldn't be priced, which left two routes with incomplete costs. Either problem was enough to void the run |
+| 12 | [Comparing cost and pass rate on four routes](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/12-router-modes-measured/) *(measured)* | This run is publishable. It passed every check we had set, and the costs came out as `cost < balanced < premium < quality`. The 95.2% saving published on the site comes from here |
 | 13 | [Running the comparison again with a longer timeout](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/13-router-modes-rate-card-gap/) *(measured)* | We raised the read timeout, and timeouts fell from 11 to 1. The models that answered changed too. Twelve Balanced replies came from `gpt-5.6-terra`, which wasn't in our rate card, so we make no cost claim for Balanced |
 
 Routing costs less in experiments 01 and 02. Experiments 03–07 test how that can fail or end
@@ -319,7 +319,7 @@ being dropped, as experiment 11 was.
 [All 13 experiments](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/)
 ([전체 실험 13개](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/lab-notebook/))
 lets you filter the notes, and
-[Why we ran the same 24 tasks three times](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/story-arc/)
+[Running the same comparison three times](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/story-arc/)
 ([한국어](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/lab-notebook/story-arc/))
 explains what changed between experiments 11, 12 and 13.
 
@@ -367,7 +367,7 @@ cost-router experiment run hero --json
 
 In experiment 04 only the most expensive candidate passes each of six hard tasks. Routing keeps
 the full pass rate there but saves 0%, and CI fails if a change ever reports a saving
-([04 Six tasks where routing saved nothing](docs/en/lab-notebook/04-no-free-lunch.md)):
+([04 Routing six hard tasks](docs/en/lab-notebook/04-no-free-lunch.md)):
 
 ```bash
 cost-router experiment run limits    # coverage 100.0% · saved 0.0%
@@ -375,7 +375,7 @@ cost-router experiment run limits    # coverage 100.0% · saved 0.0%
 
 Removing the expensive models from the policy looks cheaper, but the pass rate drops from
 100% to 67%
-([03 Dropping two expensive models lost 33 tasks](docs/en/lab-notebook/03-coverage-cliff.md)):
+([03 Dropping the two most expensive models](docs/en/lab-notebook/03-coverage-cliff.md)):
 
 ```bash
 cost-router policy regression --candidate experiments/policies/cost-cut.yaml --synth
@@ -384,7 +384,7 @@ cost-router policy regression --candidate experiments/policies/cost-cut.yaml --s
 On high-value tasks the router calls every candidate (compare mode), but the projected cost
 counts only the answer it selected. `src/router/metrics.py` also adds up all the candidate
 calls and records the difference for the dashboard and its run history
-([05 What it costs to call every candidate](docs/en/lab-notebook/05-ensemble-fanout.md)):
+([05 Calling every candidate](docs/en/lab-notebook/05-ensemble-fanout.md)):
 
 ```bash
 cost-router experiment run ensemble          # 100% coverage, −47%, but all calls cost 3.74× the selected ones

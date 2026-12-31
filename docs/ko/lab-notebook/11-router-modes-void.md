@@ -1,4 +1,4 @@
-# 11 무효로 처리한 첫 비교
+# 11 네 경로를 처음으로 비교하기 {#11}
 
 Model Router의 세 모드인 Cost, Balanced, Quality를 `gpt-5.6-sol` 직접 호출과 처음으로 비교한
 실험입니다. 2026년 8월 6일에 같은 파이썬 과제를 네 경로로 보냈고, 결과는 **무효(VOID)**로
@@ -25,7 +25,7 @@ Model Router의 세 모드인 Cost, Balanced, Quality를 `gpt-5.6-sol` 직접 �
 치지 않지만, 한 번을 놓쳐도 나머지 두 번을 통과하면 과제는 통과입니다. Cost와 Quality 행에서
 두 비율이 똑같이 나온 것은 우연입니다.
 
-## Quality의 답 15건에는 코드가 없었습니다
+## Quality의 채점 커버리지 확인하기 {#quality-15}
 
 실행하기 전에 [사전등록 문서](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/benchmarks/original-coding/prereg-03d-router-modes.md)에
 경로마다 채점 커버리지가 90% 이상이어야 한다고 적어 뒀습니다. 네 경로를 합치면 288번 중
@@ -41,10 +41,9 @@ Model Router의 세 모드인 Cost, Balanced, Quality를 `gpt-5.6-sol` 직접 �
 있었기 때문입니다. 실험 11에서도 Grok은 추론 토큰을 5,400개까지 쓰고도 채점할 수 있는 코드를
 돌려줬습니다.
 
-## Grok의 캐시 입력 요율이 비어 있었습니다
+## 요율표에서 빠진 캐시 입력 요율 확인하기 {#grok}
 
-요율표에 Claude 모델 다섯 종이 없어서 실행 전에는 Claude가 답할까 봐 걱정했습니다. 그런데 Claude가
-답한 요청은 한 건도 없었고, 비용을 계산하지 못한 답은 모두 Grok에서 나왔습니다. Cost의 답 69건
+요율표에는 Claude 모델 다섯 종의 요율도 없었지만, Claude가 답한 요청은 한 건도 없었습니다. 비용을 계산하지 못한 답은 모두 Grok에서 나왔습니다. Cost의 답 69건
 전부와 Balanced의 답 56건을 `grok-4-1-fast-reasoning`이 보냈고, 이 125건에는 모두 캐시된 입력
 토큰이 있었습니다.
 
@@ -64,7 +63,7 @@ Grok의 요율이 100만 토큰당 입력 $0.20, 출력 $0.50으로 적혀 있�
 없었습니다. 이 125건을 뺀 비용의 합계는 $3.467533이고 예산은 $20.00이었습니다. 사용량에 요율을 곱한
 값이라 Azure 청구액은 아니고, 빠진 응답이 있어서 절감률을 계산하는 데도 쓸 수 없습니다.
 
-## 틀린 예상과 실험 12에서 바꾼 설정
+## 실행 전 예상과 실험 12에서 바꾼 설정 {#12}
 
 실행 전에는 비용이 `Cost ≤ Balanced ≤ Quality ≤ 프리미엄 직접 호출` 순서이고, 통과율은 Quality가
 직접 호출에 가장 가까울 거라고 예상했습니다. 실제로는 Quality의 비용이 직접 호출보다 높았고 통과한

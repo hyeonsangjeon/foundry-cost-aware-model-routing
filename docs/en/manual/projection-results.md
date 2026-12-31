@@ -33,7 +33,7 @@ Experiment 08 tried [four approaches](head-to-head.md) on a single task, and thr
 With only one task, that can't be read as a 75% pass rate. The times in that comparison are
 illustrative.
 
-## Why the totals differ { #accounting }
+## Differences between the totals { #accounting }
 
 - In 01 and 03, premium means the last candidate for each task type. The reduced policy in 03 has no
   `deep-reasoner` or `premium-max`, so its own premium baseline is lower, at $1.19. Its 38.9% saving

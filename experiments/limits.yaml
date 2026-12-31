@@ -16,7 +16,7 @@
 # synthetic data (labels.measured = false), not a measured saving.
 
 name: limits
-title: "비용이 전혀 줄지 않은 여섯 과제"
+title: "어려운 과제 여섯 개에 라우터 사용하기"
 summary: >-
   과제마다 가장 비싼 후보만 통과하도록 검사 결과를 정했습니다. 라우터가 후보를
   모두 검사해도 매번 그 후보를 고르기 때문에 통과율은 100%, 절감률은 0%입니다.

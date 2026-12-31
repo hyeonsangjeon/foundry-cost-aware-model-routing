@@ -38,7 +38,7 @@ notebook have no `experiments/*.yaml` file. They use other commands, such as
 `cost-router hero --serve` runs the default experiment and then starts the offline dashboard,
 where you can follow the routing decisions.
 
-## Tasks where routing saves nothing
+## Routing six hard tasks
 
 `limits.yaml` has six hard tasks where only the most expensive candidate passes every offline
 check. The router compares all the candidates and selects that one each time, so the pass rate
@@ -53,10 +53,10 @@ cost-router experiment run limits
 
 If your own tasks look like these, don't expect routing to save money. You would still get a
 check on every answer, and you can keep a record of each decision.
-[04 Six tasks where routing saved nothing](../docs/en/lab-notebook/04-no-free-lunch.md) goes
+[04 Routing six hard tasks](../docs/en/lab-notebook/04-no-free-lunch.md) goes
 through the tasks one by one.
 
-## What it costs to call every candidate
+## Calling every candidate
 
 `ensemble.yaml` has six high-value tasks that more than one model can pass. The budget gate
 puts all six in compare mode, so the router checks every candidate and keeps the cheapest one
@@ -84,7 +84,7 @@ over the network.
 Work out what the extra calls would cost before you call every candidate by default. On these
 six tasks all the calls together cost 3.74× as much as the selected ones, and trying the
 candidates one at a time reached the same pass rate.
-[05 What it costs to call every candidate](../docs/en/lab-notebook/05-ensemble-fanout.md) lists
+[05 Calling every candidate](../docs/en/lab-notebook/05-ensemble-fanout.md) lists
 the costs for each task.
 
 ## The threshold for comparing every candidate
@@ -129,7 +129,7 @@ cost-router policy regression --candidate experiments/policies/cost-cut.yaml --s
 
 Dropping an expensive model always looks cheaper, so compare costs only between policies with
 the same pass rate.
-[03 Dropping two expensive models lost 33 tasks](../docs/en/lab-notebook/03-coverage-cliff.md)
+[03 Dropping the two most expensive models](../docs/en/lab-notebook/03-coverage-cliff.md)
 shows which types of task failed.
 
 ## Picking once versus checking first

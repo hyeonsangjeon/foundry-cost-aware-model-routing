@@ -95,4 +95,4 @@ explains how the three ratios differ.
 
 The [note on experiment 12](../lab-notebook/12-router-modes-measured.md) covers what we changed
 after voiding experiment 11. For the cached tokens in the same logs, see
-[What the logs show about prompt caching](prompt-cache-observed.md).
+[Checking prompt caching in the saved logs](prompt-cache-observed.md).

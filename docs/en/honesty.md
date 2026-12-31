@@ -61,7 +61,7 @@ of 90% for every route. Experiment 13 met its thresholds, but 12 Balanced replie
 `gpt-5.6-terra`, which had no rate, and that left the route `cost-incomplete`. Adding that rate to a newer
 rate card doesn't change the record of the run.
 
-## Before you publish your own result
+## Publishing your own result {#before-you-publish-your-own-result}
 
 Say which facts come from the vendor's specifications (Tier 1) and which are your project's assumptions,
 such as the candidate order or a threshold (Tier 2). Keep credentials, your tenant's rates and raw

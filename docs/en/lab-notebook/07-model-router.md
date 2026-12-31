@@ -24,13 +24,13 @@ The single pick missed 48 tasks in total. Checking before accepting passed 45 of
 retries and the other 3 on the first try. The two approaches differ in which model they start with as
 well as in whether they can retry.
 
-!!! note "What the extra 48 percentage points cost"
+!!! note "Cost of the extra 48 percentage points"
     The single picks cost $1.59. The results selected after checking cost $1.66, which is 4.5% more, but
     that leaves out the attempts that failed or weren't selected. All 254 attempts together cost $3.36.
     The 100% also depends on the sample data, in which the last candidate for each task type always
     passes. A real model gives no such guarantee.
 
-??? info "Which models were selected on the 100 tasks"
+??? info "Models selected on the 100 tasks"
     `single_call` puts the `N` candidates in price order, counts from zero and takes the one at position
     `min(floor(value × N), N − 1)`, where `value` is the task value. `mix` tried candidates in order on
     74 tasks and compared all of them on the other 26.

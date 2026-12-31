@@ -8,11 +8,11 @@ hide: [navigation, toc]
 
 <div class="lab-kicker"><span class="lab-measured">Azure AI Foundry</span> / Experiment 12</div>
 
-# Three models answered<br>**from one deployment** {#foundry-cost-aware-model-routing}
+# Using three models<br>**with one deployment** {#foundry-cost-aware-model-routing}
 
-We sent 24 coding tasks through four routes, three times each. Every Balanced request
-went to the same deployment, but some answers came from Grok and others from GPT.
-Switch routes to see which models answered and what they cost.
+Model Router picks one model for each request. In experiment 12 we sent 24 coding tasks
+through four routes, three times each. On the Balanced route, one deployment used Grok,
+GPT-5.4 and GPT-5.5. Switch routes to compare the models and what they cost.
 
 [Experiment board :material-arrow-right:](lab-notebook/index.md){ .md-button .md-button--primary }
 [:material-play-outline: Offline demo](/foundry-cost-aware-model-routing/demo/?run=1){ .md-button }
@@ -34,7 +34,7 @@ Switch routes to see which models answered and what they cost.
 
 <div class="lab-kicker">Offline simulation / Experiment 02</div>
 
-## When the first answer fails a check
+## Trying the next model until one passes {#when-the-first-answer-fails-a-check}
 
 This task asks for unit tests. The next candidate gets a turn only when the previous
 answer fails a check. The model names and check results are sample data.
@@ -57,9 +57,9 @@ answer fails a check. The model names and check results are sample data.
 
 -   :material-notebook-outline: **Lab notes**
 
-    [Why we ran the same 24 tasks three times](lab-notebook/story-arc.md)
+    [Running the same comparison three times](lab-notebook/story-arc.md)
 
-    The first run was void. After that came timeouts and a missing rate.
+    We changed the rate card, the output limit and the timeout between runs.
 
 -   :material-console: **Get started**
 
@@ -75,9 +75,9 @@ answer fails a check. The model names and check results are sample data.
 
 </div>
 
-??? question "Can I measure my own Foundry deployment?"
+??? info "Measuring your own Foundry deployment"
 
-    Yes, on your own machine. This site only shows saved results.
+    You run the measurement on your own machine. This site only shows saved results.
     [Set up Foundry](manual/foundry-setup.md), [review the run plan and budget](manual/run-plan.md),
     then approve the paid calls. The [local dashboard](manual/dashboard.md) saves each run
     in `results/cockpit/<run-id>`.

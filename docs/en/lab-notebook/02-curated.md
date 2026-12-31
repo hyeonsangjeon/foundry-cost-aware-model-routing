@@ -8,7 +8,7 @@ The model names are made up, and the router read [prepared check results](https:
 instead of calling a model (`measured=false`). The task descriptions only help you tell the examples apart.
 No code was generated or graded.
 
-## What happened on each task
+## Checks and selected models by task {#what-happened-on-each-task}
 
 | Task | What the checks showed | Selected model | Selected cost |
 | --- | --- | --- | ---: |

@@ -1,4 +1,4 @@
-# What the logs show about prompt caching { #prompt-cache-observed-in-the-sealed-runs }
+# Checking prompt caching in the saved logs { #prompt-cache-observed-in-the-sealed-runs }
 
 In each of experiments 11, 12 and 13 we sent 24 coding tasks through four routes, three times each.
 We went back to the saved logs to see whether the same model answered each repeat and how much of
@@ -62,9 +62,9 @@ applies to every `0.00%` in the tables below.
     `content`, `model`, `output_sha256`, `pass`, `repeat_idx` and `task_id`, but it leaves out the
     original `usage` object, so it can't settle the question either.
 
-## 3. What we found in the three runs { #3-what-the-traces-show }
+## 3. Results from the three runs { #3-what-the-traces-show }
 
-### 3-1. The model stayed the same between repeats { #3-1-the-backend-did-not-change-between-repeats }
+### 3-1. Comparing the model across repeats { #3-1-the-backend-did-not-change-between-repeats }
 
 We compared the model named in the replies (`pricing.resolved_model`) across the repeats of each
 task. A group in this table is one task in one router mode in one run. We left out the direct
@@ -134,7 +134,7 @@ input tokens but no recorded cached tokens.
     The rest of the Balanced replies in experiment 11 came from `gpt-5.4` (13.24%) and `gpt-5.5`
     (4.41%). Both models were recorded at 0.00%.
 
-### 3-4. Different models behind Balanced in experiment 13 { #3-4-experiment-12-13-where-the-balanced-composition-turned-over }
+### 3-4. Comparing Balanced in experiments 12 and 13 { #3-4-experiment-12-13-where-the-balanced-composition-turned-over }
 
 Experiment 13 ran on August 14, eight days after experiment 12. We sent the Balanced requests to
 the same deployment, but a different set of models answered.

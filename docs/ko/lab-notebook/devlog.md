@@ -10,7 +10,7 @@ description: 2026년 7월에 비용과 통과율 그래프를 그리고, Azure�
 
 | 찾는 내용 | 일지 항목 |
 | --- | --- |
-| 같은 배포에서 Grok과 GPT가 답한 첫 호출 | [Model Router에 처음 보낸 다섯 요청](#2026-07-22-foundry-model-router-measured-true) |
+| 같은 배포에서 Grok과 GPT가 답한 첫 호출 | [Model Router에 요청 다섯 개 보내기](#2026-07-22-foundry-model-router-measured-true) |
 | Azure를 다시 호출하지 않고 기록을 검증한 방법 | [저장한 호출 기록 다섯 건 검증](#2026-07-27-10) |
 | 모델을 처음 비교한 그래프 | [비용과 통과율 그래프 추가](#2026-07-15-2-pr-8) |
 
@@ -18,7 +18,7 @@ description: 2026년 7월에 비용과 통과율 그래프를 그리고, Azure�
 닷새 늦게 적혀 있습니다. 실제로 Azure를 처음 호출한 날은 7월 20일이고, 저장한 호출 기록을 검증한 날은
 7월 22일입니다.
 
-[Model Router에 처음 보낸 다섯 요청](#2026-07-22-foundry-model-router-measured-true) 아래에 있는 항목의
+[Model Router에 요청 다섯 개 보내기](#2026-07-22-foundry-model-router-measured-true) 아래에 있는 항목의
 숫자는 모두 **Azure를 호출하지 않고 계산한 값**입니다. 이 항목과 그 위의 항목에는 실제로 측정한 사용량도
 나옵니다. 저장한 응답을 재생한 결과와 예시 요율로 계산한 비용도 섞여 있어서 항목마다 어느 쪽인지
 적었습니다. 항목별로 바꾼 파일과 테스트 결과는
@@ -83,7 +83,7 @@ $0.127136에 100%를 통과했습니다. 둘 다 오프라인으로 계산한 �
 재생해서 나온 비용은 $0.020334였고, 라우터의 입력 토큰 추가 요금은 빠져 있었습니다. 답을 채점할 근거도
 없어서, 0%로 나오던 통과율은 채점하지 않았다는 뜻의 `coverage=null`로 바꿨습니다.
 
-### 7월 22일 / Model Router에 처음 보낸 다섯 요청 {#2026-07-22-foundry-model-router-measured-true}
+### 7월 22일 / Model Router에 요청 다섯 개 보내기 {#2026-07-22-foundry-model-router-measured-true}
 
 `model-router` 배포 하나로 프롬프트 다섯 개를 보냈습니다. 응답의 `model`을 읽어 보니 `gpt-5.4`가 세 건,
 `grok-4-1-fast-reasoning`이 두 건에 답했습니다. 한 번 더 실행했을 때도 과제마다 답한 모델은 같았습니다.
@@ -212,4 +212,4 @@ GitHub Actions에서 Node 20 지원이 끝난다는 경고가 나와 버전을 �
 있고, 현재 그래프는 [오프라인 데모](/foundry-cost-aware-model-routing/ko/demo/?run=1)에서 볼 수 있습니다.
 
 7월 일지는 여기까지입니다. 8월에는 파이썬 과제 24개로 Model Router의 세 모드와 직접 호출을 비교했고, 그
-과정은 [같은 과제 24개를 세 번 실행한 이유](story-arc.md)에 적었습니다.
+과정은 [같은 과제 24개로 세 번 비교하기](story-arc.md)에 적었습니다.
