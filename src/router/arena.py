@@ -229,8 +229,8 @@ def _cheapest(
         latency_ms=project_latency_ms(0, tokens),
         passed=passed,
         detail=(
-            f"One call to the cheapest tier ({model})."
-            + ("" if passed else " It does not pass the checks on this task.")
+            f"Calls only the cheapest candidate, {model}."
+            + ("" if passed else " It fails the checks on this task.")
         ),
     )
 
@@ -252,10 +252,7 @@ def _premium(
         cost_usd=pricing.cost_usd(model, tokens),
         latency_ms=project_latency_ms(index, tokens),
         passed=passed,
-        detail=(
-            f"One call to the most expensive tier ({model}), with no attempt at a "
-            "cheaper candidate first."
-        ),
+        detail=f"Goes straight to the most expensive candidate, {model}.",
     )
 
 
@@ -272,16 +269,15 @@ def _ensemble(
     passed = any(_passed(task_signals, model) for model in models)
     return ApproachResult(
         approach="ensemble",
-        label="Every candidate (fan-out)",
+        label="All candidates in parallel",
         models=models,
         chosen_model=None,
         cost_usd=cost,
         latency_ms=latency,
         passed=passed,
         detail=(
-            f"Calls all {len(models)} candidates and keeps the best answer. It reaches the "
-            "highest task pass rate but pays for every candidate, including the ones it "
-            "discards \u2014 the extra candidate-call cost."
+            f"Calls all {len(models)} candidates at the same time. The task passes if any "
+            "of them passes, and the cost includes every call."
         ),
     )
 
@@ -304,23 +300,20 @@ def _router(
     escalated = len(attempted) > 1
     return ApproachResult(
         approach="router",
-        label="Cheapest-first, escalate on failure",
+        label="Try in order",
         models=tuple(attempted),
         chosen_model=chosen,
         cost_usd=cost,
         latency_ms=latency,
         passed=result.accepted,
         detail=(
-            f"Tries the cheapest candidate first and escalates only after a failed "
-            f"check: {steps}. "
-            + (
-                f"{chosen} passed, and only that call is billed."
-                if escalated and result.accepted
-                else (
-                    f"The cheapest tier {chosen} passed on the first try."
-                    if result.accepted
-                    else "No candidate passed."
-                )
+            f"Tries the candidates in price order ({steps}), but none of them passes."
+            if not result.accepted
+            else (
+                f"Tries the candidates in price order ({steps}) and stops when {chosen} "
+                "passes. The cost shown counts only that call."
+                if escalated
+                else f"Tries the cheapest candidate, {chosen}, which passes on the first try."
             )
         ),
     )
@@ -408,9 +401,9 @@ def _teaches(arena: Mapping[str, Any]) -> str:
     by = {a["approach"]: a for a in arena["approaches"]}
     cheapest, router = by.get("cheapest"), by.get("router")
     if cheapest and router and not cheapest["passed"] and router["passed"]:
-        return "cheapest fails · escalation recovers"
+        return "the cheapest model fails, a later one passes"
     if cheapest and cheapest["passed"]:
-        return "easy · cheapest already passes"
+        return "the cheapest model passes"
     return "mixed"
 
 

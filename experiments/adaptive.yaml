@@ -20,13 +20,12 @@
 # synthetic data (labels.measured = false), not a measured saving.
 
 name: adaptive
-title: "팬아웃 임계값 — 추가 후보 호출 없이 절감률 유지"
+title: "통과하면 바로 멈추기"
 summary: >-
-  실험 05와 같은 워크로드, 신호, 정책, 요율을 사용합니다. compare_min_value를
-  모든 태스크 가치보다 높게 설정해 팬아웃을 끕니다. 이 결정론적 오프라인
-  투영에서는 통과율 100%와 프리미엄 기준선 대비 약 47% 절감이 유지되고,
-  추가 후보 호출 비용은 약 $0.00이 됩니다. 실제 시스템의 best-of-N 품질 향상은
-  이 실험에서 측정하지 않았습니다.
+  실험 05와 같은 과제, 검사 결과, 정책, 요율을 쓰고 compare_min_value만 모든
+  과제 점수보다 높게 올렸습니다. 그래서 후보를 모두 비교하지 않고 저렴한
+  후보부터 차례로 시도하다 통과하면 멈춥니다. 통과율 100%와 약 47%의 절감률은
+  실험 05와 같습니다. 여러 답을 비교하면 품질이 좋아지는지는 측정하지 않았습니다.
 
 dataset:
   workload: samples/telemetry/mixed-coding-workload.sample.jsonl

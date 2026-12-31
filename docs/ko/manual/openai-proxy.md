@@ -1,35 +1,35 @@
 # 채팅 요청을 로컬 모델로 보내기
 
-OpenAI Chat Completions 클라이언트를 프록시에 연결하고 응답 헤더에서 어떤 모델이 답했는지 확인하세요. 먼저 모의 응답으로 점검합니다. 실제 로컬 모델을 쓸 때는 클라우드 후보가 없는 **`local-offline-only`** 설정을 사용하세요.
+OpenAI Chat Completions 클라이언트를 이 프록시에 연결하면 요청이 로컬 모델로 먼저 갑니다. 어떤 모델이 답했는지는 응답 헤더에 나옵니다. 처음에는 모의 응답으로 동작을 점검하고, 그다음 로컬 모델을 연결합니다. 실제 로컬 모델을 쓸 때는 클라우드 후보가 없는 **`local-offline-only`** 설정을 고릅니다.
 
 ## 모델과 키 없이 점검하기
 
-[CLI 설치](install.md)를 마친 뒤 실행하세요.
+[CLI를 설치](install.md)했다면 바로 실행할 수 있습니다.
 
 ```bash
 cost-router proxy --smoke
 ```
 
-`proxy smoke PASS`와 `measured=false`를 확인하세요. 이 명령은 내 컴퓨터에서 임시 서버를 띄워 다음 세 가지 상황을 점검하고 요청 기록을 검증한 뒤 서버를 종료합니다.
+문제가 없으면 `proxy smoke PASS`와 `measured=false`가 나옵니다. 이 명령은 내 컴퓨터에 임시 서버를 띄워 다음 세 가지 동작을 점검하고, 요청 기록까지 검증한 뒤 서버를 종료합니다.
 
-1. 첫 모델의 응답이 검사를 통과합니다.
-2. 첫 응답의 JSON 형식이 잘못돼 다음 모델이 답합니다.
-3. 예산이 부족해 다음 시도를 HTTP `429`로 차단합니다. 모의 클라우드 호출 횟수는 늘지 않습니다.
+1. 첫 모델의 응답이 검사를 통과하면 그 응답을 돌려줍니다.
+2. 첫 응답의 JSON 형식이 잘못되면 다음 모델이 답합니다.
+3. 예산이 모자라면 다음 모델을 호출하기 전에 HTTP `429`로 막습니다. 모의 클라우드 서버의 호출 횟수가 늘지 않았는지도 함께 봅니다.
 
-`cost-router proxy --smoke --json`으로 실행하면 성공한 요청마다 `selected_model`이 나옵니다. 기본 설정에서는 `qwen2.5-coder:7b`와 `gpt-4.1-mini`가 표시됩니다. 두 답변 모두 모의 응답입니다. `python scripts/smoke_proxy.py`는 기본 제공 설정 세 가지를 모두 점검합니다.
+`cost-router proxy --smoke --json`으로 실행하면 성공한 요청마다 `selected_model`이 나옵니다. 기본 설정에서는 `qwen2.5-coder:7b`와 `gpt-4.1-mini`로 표시되지만 둘 다 모의 응답입니다. 기본으로 제공하는 설정 세 가지를 모두 점검하려면 `python scripts/smoke_proxy.py`를 실행합니다.
 
 ## Ollama 연결하기
 
-이제 `http://127.0.0.1:11434/v1`에서 Ollama를 실행해 두세요. `ollama list`로 `qwen2.5-coder:7b`와 `qwen2.5-coder:14b`가 모두 있는지 확인하세요. 두 모델의 주소 모두 내 컴퓨터를 가리키도록 유지하세요.
+`http://127.0.0.1:11434/v1`에서 Ollama가 실행 중이어야 하고, `ollama list`에 `qwen2.5-coder:7b`와 `qwen2.5-coder:14b`가 모두 있어야 합니다. 두 모델의 서버 주소를 환경 변수로 바꿨다면 모두 내 컴퓨터를 가리켜야 프롬프트가 밖으로 나가지 않습니다.
 
-첫 번째 터미널에서 프록시를 실행하고 요청 기록을 남깁니다.
+첫 번째 터미널에서 프록시를 띄웁니다. 요청 기록은 `--ledger`로 지정한 파일에 남습니다.
 
 ```bash
 cost-router proxy --preset local-offline-only --port 8787 \
   --ledger proxy-ledger.jsonl
 ```
 
-다른 터미널에서 `model: auto`로 요청을 보내면 설정에 지정한 순서대로 모델을 시도합니다.
+프록시 주소가 출력되면 다른 터미널에서 `model: auto`로 요청을 보냅니다. 프록시는 설정에 적힌 순서대로 모델을 시도합니다.
 
 === "curl"
 
@@ -46,7 +46,7 @@ cost-router proxy --preset local-offline-only --port 8787 \
 
 === "Python"
 
-    클라이언트 환경에 `python -m pip install openai`로 OpenAI SDK를 설치하세요. 아래 키는 SDK의 필수 입력란을 채우기 위한 임시 문자열입니다. 프록시의 시도 횟수만 확인할 수 있도록 클라이언트 재시도는 꺼 둡니다.
+    클라이언트 환경에 `python -m pip install openai`로 OpenAI SDK를 설치합니다. 아래 코드의 키는 SDK에 반드시 넣어야 하는 값이라 적어 둔 임시 문자열입니다. 클라이언트도 재시도를 하면 프록시가 몇 번 시도했는지 알기 어려워서 클라이언트 재시도는 꺼 뒀습니다.
 
     ```python
     from openai import OpenAI
@@ -77,39 +77,39 @@ X-Cost-Router-Escalated: false
 X-Cost-Router-Measured: true
 ```
 
-두 번째 모델이 답하면 `qwen2.5-coder:14b`, `local-strong`, 시도 횟수 `2`가 표시됩니다. **`Measured: true`는 로컬을 포함해 실제 서버를 쓰는 모드라는 뜻**입니다. 유료 API를 호출했다는 뜻은 아닙니다. 여기서는 로컬 모델의 토큰 단가를 0으로 두며 장비 비용은 계산하지 않습니다.
+두 번째 모델이 답하면 모델은 `qwen2.5-coder:14b`, 단계는 `local-strong`, 시도 횟수는 `2`로 나옵니다. `Measured: true`는 모의 응답 대신 실제 서버로 요청을 보냈다는 표시입니다. 로컬 서버도 여기에 들어가므로 유료 API를 썼다는 뜻은 아닙니다. 로컬 모델의 요율은 0으로 두고 계산하며, 장비에 드는 비용은 넣지 않습니다.
 
-## 언제 다음 모델을 시도하나요?
+## 다음 모델로 넘어가는 조건
 
-`auto`에서는 연결 실패, 시간 초과, 2xx가 아닌 상태 코드, 잘못된 응답 형식, 도구 호출 없이 비어 있는 답변 중 하나라도 발생하면 다음 모델로 넘어갑니다. `response_format`을 `json_object` 또는 `json_schema`로 지정하면 JSON 문법 오류도 재시도 사유입니다. 스키마 일치 여부나 정답까지 검사하지는 않으므로 `{"answer":5}`도 통과할 수 있습니다.
+`auto`로 보낸 요청은 연결에 실패하거나 시간이 초과되면 다음 모델로 넘어갑니다. 상태 코드가 2xx가 아닐 때, 응답 형식이 잘못됐을 때, 도구 호출도 없이 답이 비어 있을 때도 마찬가지입니다. `response_format`을 `json_object`나 `json_schema`로 지정하면 답이 JSON 문법에 맞는지도 검사합니다. 스키마를 지켰는지, 답이 맞는지는 보지 않습니다. 그래서 위 예제의 답이 `{"answer":5}`로 와도 통과할 수 있습니다.
 
-| 응답 | 대처 방법 |
+| 응답 | 뜻과 대처 방법 |
 | --- | --- |
-| `400 unsupported_stream` | `stream`을 생략하거나 `false`로 지정하세요. 프록시는 응답 전체를 받아 검사합니다. |
-| `415 unsupported_media_type` | `Content-Type: application/json` 헤더를 보내세요. |
-| `429 budget_gate_blocked` | `/v1/budget`을 확인하세요. 차단된 요청은 보내지 않았지만 이전 시도에는 비용이 들었을 수 있습니다. |
-| `503 all_tiers_failed` | 모델 이름, 서버 주소, 실패 사유를 확인하세요. 검사를 통과한 응답이 없습니다. |
+| `400 unsupported_stream` | 프록시는 응답 전체를 받아서 검사하므로 스트리밍을 지원하지 않습니다. `stream`을 빼거나 `false`로 지정합니다. |
+| `415 unsupported_media_type` | 요청에 `Content-Type: application/json` 헤더를 붙입니다. |
+| `429 budget_gate_blocked` | 예산 한도에 걸려 호출을 보내지 않았습니다. 남은 예산은 `/v1/budget`에서 볼 수 있습니다. 그 전에 시도한 모델에는 비용이 들었을 수 있습니다. |
+| `503 all_tiers_failed` | 검사를 통과한 응답이 없습니다. 모델 이름과 서버 주소, 실패 사유를 확인합니다. |
 
-**다음 단계:** `Ctrl+C`로 프록시를 종료하고 `--ledger`로 남긴 [요청 기록](ledger.md)을 검증하세요.
+프록시는 `Ctrl+C`로 종료합니다. `--ledger`로 남긴 [요청 기록](ledger.md)은 다음 명령으로 검증합니다.
 
 ```bash
 cost-router ledger proxy-verify --ledger proxy-ledger.jsonl
 ```
 
-`status: PASS`는 각 기록의 해시가 일치하고 `previous_hash`가 앞 기록의 `record_hash`와 이어지며, 저장된 토큰 수와 요율로 비용을 다시 계산한 값이 일치한다는 뜻입니다. 청구서와 대조한 결과는 아닙니다.
+이 명령은 각 기록의 해시가 맞는지, `previous_hash`가 앞 기록의 `record_hash`와 이어지는지, 저장된 토큰 수와 요율로 비용을 다시 계산해도 같은 값이 나오는지 검사합니다. 모두 맞으면 `status: PASS`가 나옵니다. 실제 청구서와 대조하지는 않습니다.
 
 ## 추가 설정
 
-??? warning "프롬프트 외부 전송과 비용 발생을 허용할 때만 클라우드 사용"
-    `cost-router proxy --list-presets`로 설정별 모델을 확인하세요. 프록시 환경에 `OPENAI_API_KEY`가 있으면 기본 설정인 `ollama-to-frontier`와 Apple Silicon용 `mlx-to-frontier`는 **클라우드로 프롬프트를 보낼 수 있습니다**. 키가 없으면 두 클라우드 모델을 모두 건너뜁니다.
+??? warning "프롬프트가 외부로 나가고 요금이 나와도 괜찮을 때만 클라우드 설정 쓰기"
+    설정마다 어떤 모델을 쓰는지는 `cost-router proxy --list-presets`로 볼 수 있습니다. 프록시를 띄우는 환경에 `OPENAI_API_KEY`가 있으면 기본 설정인 `ollama-to-frontier`와 Apple Silicon용 `mlx-to-frontier`는 **클라우드로 프롬프트를 보낼 수 있습니다**. 키가 없으면 클라우드 모델 두 개를 모두 건너뜁니다.
 
     | 설정 | 첫 모델 | 다음 모델 순서 |
     | --- | --- | --- |
     | `local-offline-only` | Ollama 7B | Ollama 14B만 사용 |
-    | `ollama-to-frontier` | `qwen2.5-coder:7b` | `gpt-4.1-mini` 다음 `gpt-5.4` |
-    | `mlx-to-frontier` | `mlx-community/Qwen2.5-Coder-7B-Instruct-4bit` | `gpt-4.1-mini` 다음 `gpt-5.4` |
+    | `ollama-to-frontier` | `qwen2.5-coder:7b` | `gpt-4.1-mini`, 그다음 `gpt-5.4` |
+    | `mlx-to-frontier` | `mlx-community/Qwen2.5-Coder-7B-Instruct-4bit` | `gpt-4.1-mini`, 그다음 `gpt-5.4` |
 
-    로컬 전용 서버를 종료한 뒤 아래 명령 중 **하나만** 실행하세요.
+    로컬 전용으로 띄운 서버를 종료한 뒤 아래 두 명령 중 하나만 실행합니다.
 
     ```bash
     cost-router proxy --preset ollama-to-frontier --budget-usd 5 --max-request-usd 0.50
@@ -119,7 +119,7 @@ cost-router ledger proxy-verify --ledger proxy-ledger.jsonl
     cost-router proxy --preset mlx-to-frontier --budget-usd 5 --max-request-usd 0.50
     ```
 
-    프록시는 유료 모델을 호출하기 전에 예상 비용이 프록시 실행 중의 누적 한도와 요청당 한도 안에 드는지 확인합니다. 어느 한도라도 넘으면 해당 호출을 보내지 않고 `429`(`budget_exceeded`)를 반환합니다. 프록시가 자체적으로 적용하는 한도이지 서비스 제공자의 청구 한도가 아닙니다.
+    프록시는 유료 모델을 호출하기 전에 예상 비용을 두 한도와 비교합니다. 하나는 프록시가 떠 있는 동안 쓴 비용을 모두 더한 누적 한도이고, 다른 하나는 요청 하나에 쓸 수 있는 한도입니다. 어느 쪽이든 넘으면 호출을 보내지 않고 `429`를 돌려줍니다. 오류 코드는 위 표의 `budget_gate_blocked`이고 오류 유형은 `budget_exceeded`입니다. 프록시가 자체적으로 적용하는 한도라서 서비스 제공자의 청구 한도와는 별개입니다.
 
 ??? example "서버 상태와 모델 목록, 지출 확인"
     ```bash
@@ -128,12 +128,12 @@ cost-router ledger proxy-verify --ledger proxy-ledger.jsonl
     curl -s http://127.0.0.1:8787/v1/budget
     ```
 
-    첫 번째 명령은 버전과 설정 이름, 예산을 보여 줍니다. 두 번째는 별칭과 단계별 모델 목록을 보여 줄 뿐 연결 여부는 확인하지 않습니다. 세 번째는 사용액과 예약액, 남은 예산, 처리 건수를 보여 줍니다.
+    첫 번째 명령은 버전과 설정 이름, 예산을 보여 줍니다. 두 번째 명령은 별칭과 단계별 모델 이름을 보여 주는데, 모델 서버에 실제로 연결되는지는 확인하지 않습니다. 세 번째 명령에는 쓴 금액과 예약된 금액, 남은 예산, 처리 건수가 나옵니다.
 
-    `X-Cost-Router-Attempts`에는 건너뛴 단계가 포함되지 않습니다. `X-Cost-Router-Estimated-Cost-Usd`는 탈락한 응답까지 포함해 보고된 사용량으로 계산합니다. `X-Cost-Router-Remaining-Budget-Usd`에는 남은 예산 또는 `unlimited`가 표시됩니다. `X-Cost-Router-Ledger-Hash`는 `--ledger`로 기록을 남겼을 때만 표시됩니다.
+    응답 헤더 중 `X-Cost-Router-Attempts`는 시도한 횟수이고 건너뛴 단계는 세지 않습니다. `X-Cost-Router-Estimated-Cost-Usd`는 보고된 사용량으로 계산한 비용이며 검사에서 탈락한 응답의 비용도 들어갑니다. `X-Cost-Router-Remaining-Budget-Usd`에는 남은 예산이 나오고, 한도를 정하지 않았으면 `unlimited`가 나옵니다. `X-Cost-Router-Ledger-Hash`는 `--ledger`로 기록을 남길 때만 붙습니다.
 
 ??? info "주소와 모델 변경, 클라이언트 인증"
-    아래 접두사에 `_BASE_URL` 또는 `_MODEL`을 붙여 환경 변수를 지정하세요. 예를 들어 `COST_ROUTER_OLLAMA_MODEL`은 `ollama-to-frontier`의 첫 모델을 바꿉니다. `local-offline-only`에는 적용되지 않습니다.
+    모델이나 서버 주소는 환경 변수로 바꿉니다. 아래 접두사 뒤에 `_BASE_URL`이나 `_MODEL`을 붙이면 변수 이름이 됩니다. 예를 들어 `COST_ROUTER_OLLAMA_MODEL`은 `ollama-to-frontier`의 첫 모델을 바꾸고, `local-offline-only`에는 적용되지 않습니다.
 
     | 접두사 | 기본 주소 |
     | --- | --- |
@@ -142,6 +142,6 @@ cost-router ledger proxy-verify --ledger proxy-ledger.jsonl
     | `COST_ROUTER_MLX` | `http://127.0.0.1:8080/v1` |
     | `COST_ROUTER_TIER2`, `COST_ROUTER_FRONTIER` | `https://api.openai.com/v1` |
 
-    자격 증명은 설정 YAML이 아닌 환경 변수에 두세요. 프록시는 기본적으로 `127.0.0.1`에서만 연결을 받고 로컬 전용 모드에서 `Host`와 `Origin`을 확인합니다. 모델 서버의 리디렉션은 따르지 않습니다.
+    자격 증명은 설정 YAML에 적지 말고 환경 변수에 둬야 합니다. 프록시는 기본적으로 `127.0.0.1`에서만 연결을 받고, 이때는 요청의 `Host`와 `Origin`도 확인합니다. 모델 서버가 다른 주소로 리디렉션해도 따라가지 않습니다.
 
-    로컬 외부에서 접속하려면 `--allow-remote-host`와 `--auth-token-env COST_ROUTER_PROXY_TOKEN`을 모두 지정하고 해당 환경 변수에 토큰을 설정해야 합니다. 인증을 켰다면 `/v1/` 요청에 `Authorization: Bearer <token>`을 보내거나 SDK의 `api_key`에 프록시 토큰을 넣으세요. 여기에 클라우드 키를 쓰지 마세요.
+    다른 컴퓨터에서 접속하게 하려면 `--host`로 연결을 받을 주소를 지정하고, `--allow-remote-host`와 `--auth-token-env COST_ROUTER_PROXY_TOKEN`도 함께 붙여야 합니다. 토큰은 그 환경 변수에 미리 넣어 둡니다. 인증을 켠 뒤에는 `/v1/` 요청에 `Authorization: Bearer <token>` 헤더를 붙입니다. SDK를 쓴다면 `api_key`에 프록시 토큰을 넣으면 됩니다. 여기에 클라우드 키를 넣으면 안 됩니다.

@@ -1,6 +1,6 @@
 {% autoescape true %}
 <fieldset class="route-picker">
-  <legend>{{ '호출 방식을 선택하세요' if ko else 'Choose a route' }}</legend>
+  <legend>{{ '경로를 고르세요' if ko else 'Choose a route' }}</legend>
   {% for route in routes %}
     {% set direct = route.label == 'direct-premium' %}
     {% set counts = coverage[route.deployment] %}
@@ -14,7 +14,7 @@
           <code>{{ route.deployment }}</code>
         </div>
         <div class="route-targets">
-          <span>{{ '응답 모델과 횟수' if ko else 'Models and replies' }}</span>
+          <span>{{ '답한 모델과 횟수' if ko else 'Models that answered' }}</span>
           <ul>
             {% for model, replies in route.backends.items() %}
               <li><code>{{ model }}</code><b>{{ replies }}</b></li>
@@ -24,8 +24,8 @@
       </div>
       <dl class="route-stats">
         <div>
-          <dt>{{ '사용량 비용' if ko else 'Usage cost' }}</dt>
-          <dd>{{ format_usd(route.total_usd) if route.cost_complete else ('산정 불가' if ko else 'Incomplete') }}</dd>
+          <dt>{{ '비용' if ko else 'Cost' }}</dt>
+          <dd>{{ format_usd(route.total_usd) if route.cost_complete else ('계산 불가' if ko else 'Incomplete') }}</dd>
         </div>
         <div>
           <dt>{{ '통과한 과제' if ko else 'Tasks passed' }}</dt>

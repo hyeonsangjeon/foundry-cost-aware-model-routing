@@ -1,12 +1,12 @@
 # 오프라인 실험 시작하기
 
-예제 과제 100개를 매번 가장 비싼 모델에 맡길 때와 라우터가 모델을 고를 때의 비용을 비교해 보세요. [브라우저에서 바로 보기](/foundry-cost-aware-model-routing/ko/demo/?run=1)를 열거나 아래 명령으로 같은 결과를 확인할 수 있습니다. 두 방법 모두 실제 모델을 호출하지 않습니다.
+예제 과제 100개의 예상 비용을 두 방식으로 비교합니다. 하나는 과제마다 후보 중 가장 비싼 모델을 쓰고, 다른 하나는 라우터에 선택을 맡깁니다. [브라우저에서 바로 봐도](/foundry-cost-aware-model-routing/ko/demo/?run=1) 되고, 아래 순서대로 CLI를 설치해 내 컴퓨터에서 실행해도 됩니다. 어느 쪽이든 결과는 같고 실제 모델은 호출하지 않습니다.
 
-직접 프롬프트를 보내려면 [로컬 모델 연결하기](openai-proxy.md) 또는 [유료 실험을 위한 Azure Foundry 설정](foundry-setup.md)으로 이동하세요.
+직접 쓴 프롬프트를 모델에 보내려면 [로컬 모델을 연결](openai-proxy.md)하거나, [Azure Foundry를 설정](foundry-setup.md)하고 유료 실험을 준비하면 됩니다.
 
-## CLI 설치하기
+## CLI 설치
 
-Linux나 macOS의 터미널에서 Git과 **Python 3.11 또는 3.12**를 준비하세요. Windows에서는 WSL을 쓰세요. 저장소와 패키지를 내려받을 때만 인터넷에 연결하면 됩니다. 실험에는 API 키도, 모델 파일도 필요 없습니다.
+Git과 **Python 3.11 또는 3.12**가 필요합니다. Linux와 macOS에서는 터미널에서, Windows에서는 WSL에서 명령을 실행합니다. 인터넷은 저장소와 패키지를 내려받을 때만 쓰고, 실험에는 API 키도 모델 파일도 필요 없습니다.
 
 ```bash
 git clone https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing
@@ -21,7 +21,7 @@ cd foundry-cost-aware-model-routing
     python -m pip install -e .
     ```
 
-    Python 3.11을 쓰면 첫 줄의 `python3.12`를 `python3.11`로 바꾸세요.
+    Python 3.11을 쓴다면 첫 줄의 `python3.12`를 `python3.11`로 바꿉니다.
 
 === "uv"
 
@@ -31,16 +31,16 @@ cd foundry-cost-aware-model-routing
     uv pip install -e .
     ```
 
-## 예제 실행하기
+## 예제 실행
 
-가상 환경을 활성화한 채 저장소 최상위 폴더에서 실행하세요.
+가상 환경을 활성화한 상태로 저장소 최상위 폴더에서 실행합니다.
 
 ```bash
 cost-router --version
 cost-router hero
 ```
 
-출력 끝부분에서 다음 네 줄을 확인하세요.
+출력 끝부분에 다음 네 줄이 나오면 제대로 실행된 것입니다.
 
 ```text
 reproducibility  PASS
@@ -49,34 +49,36 @@ reproducibility  PASS
   PASS  tasks: 100 ≥ 100
 ```
 
-모의 검사에서 과제 100개가 모두 통과했습니다. 예상 비용은 **$2.23에서 $1.66으로** 줄었습니다. 여기서는 모든 시도가 아니라 과제별로 최종 선택한 모델의 비용만 합산합니다. `measured=false`는 Azure 청구액이 아닌 추정치라는 뜻입니다.
+과제 100개가 모두 모의 검사를 통과했다는 뜻입니다. 예상 비용은 과제마다 가장 비싼 후보를 쓰면 $2.23이고, 라우터가 고르면 $1.66입니다. 과제마다 고른 모델의 비용만 더한 값이라, 실패했거나 고르지 않은 시도의 비용은 빠져 있습니다. 출력에 붙는 `measured=false`는 추정한 비용이라는 표시이고, Azure에서 청구되는 금액은 없습니다.
 
-예를 들어 `t-0078`에서는 첫 후보인 `mini-fast`가 모든 검사를 통과했습니다(`clean-first`). 가장 비싼 모델을 썼다면 `deep-reasoner`를 골랐을 겁니다. 두 이름 모두 가상의 모델을 가리킵니다. 다음 명령으로 선택 과정을 확인하세요.
+다음 명령을 실행하면 과제 하나의 선택 과정만 JSON으로 나옵니다.
 
 ```bash
 cost-router route-once --task-id t-0078 --synth
 ```
 
-**다음 단계:** [검사에 실패해 다음 모델을 고른 사례](cli.md)를 살펴보거나 [실험 통과 기준을 바꿔 보세요](experiments.md).
+`t-0078`에서는 첫 후보인 `mini-fast`가 모든 검사를 통과해 그대로 선택됩니다(`clean-first`). 가장 비싼 후보를 쓰는 방식에서는 이 과제를 `deep-reasoner`가 맡습니다. 둘 다 예제용으로 만든 가상 모델입니다.
 
-??? question "명령을 찾지 못하거나 설치 또는 검사에 실패하면?"
-    새 터미널을 열었다면 저장소 폴더로 돌아가 위의 가상 환경 활성화 명령을 다시 실행하세요. `python --version`으로 버전도 확인하세요. 3.11과 3.12만 설치를 지원합니다. 설치한 CLI는 `python -m router hero`로도 실행할 수 있습니다.
+첫 후보가 검사에 실패해서 다음 모델로 넘어가는 과제는 [CLI로 모델 선택 과정 확인하기](cli.md)에서 따라가 봅니다. 통과 기준을 바꿔서 실행하는 방법은 [YAML로 모델 선택 규칙 시험하기](experiments.md)에 있습니다.
 
-    `FAIL`이 나오고 종료 코드가 0이 아니면 실험이 기준에 미달한 것입니다. 기준을 바꾸기 전에 `experiments/hero.yaml`의 입력값과 `cost-router hero --json`의 결과를 확인하세요.
+??? question "명령을 찾지 못하거나 설치나 검사에 실패할 때"
+    새 터미널을 열면 가상 환경이 꺼져 있으므로 저장소 폴더로 돌아가 위의 활성화 명령을 다시 실행해야 합니다. 설치가 안 될 때는 `python --version`으로 버전부터 봅니다. 3.11과 3.12에서만 설치됩니다. 설치는 됐는데 명령만 찾지 못한다면 `python -m router hero`로 실행해도 됩니다.
+
+    `FAIL`이 나오고 종료 코드가 0이 아니면 결과가 통과 기준에 못 미친 것입니다. 기준을 고치기 전에 `experiments/hero.yaml`의 입력값과 `cost-router hero --json`의 결과를 먼저 확인합니다.
 
 ??? example "다른 예제와 개발용 검사"
-    `cost-router experiment list`로 예제를 찾아보세요. `cost-router replay`는 과제 5개, `cost-router replay --synth`는 100개 전체의 선택 과정을 보여 줍니다.
+    `cost-router experiment list`를 실행하면 다른 예제의 이름이 나옵니다. `cost-router replay`는 과제 5개의 선택 과정을, `cost-router replay --synth`는 100개 전체의 선택 과정을 출력합니다.
 
-    Make를 쓴다면 `make replay`와 `make replay-all`로 선택 과정을, `make evals`와 `make evals-all`로 합계를 확인할 수 있습니다. `python -m pip install -e ".[dev]"` 또는 `make dev`로 개발 도구를 설치하면 `make test`, `make lint`, `make check`도 쓸 수 있습니다.
+    Make를 쓴다면 선택 과정은 `make replay`와 `make replay-all`로, 합계는 `make evals`와 `make evals-all`로 볼 수 있습니다. 코드를 고칠 때는 `python -m pip install -e ".[dev]"`나 `make dev`로 개발 도구를 설치합니다. 그러면 `make test`, `make lint`, `make check`도 쓸 수 있습니다.
 
-??? info "설치에는 얼마나 걸렸나요?"
-    한 Linux 환경에서 관찰한 시간으로, 다른 환경에서도 같은 속도를 보장하지는 않습니다. 1초가 채 걸리지 않은 구간은 **설치를 마친 뒤** 명령을 실행한 시간입니다.
+??? info "설치에 걸린 시간"
+    Linux 컴퓨터 한 대에서 잰 시간이라 환경이 다르면 달라집니다. 1초가 안 되는 마지막 행은 설치를 끝낸 뒤 명령만 실행한 시간입니다.
 
     | 구간 | CPython 3.11.15 | CPython 3.12.13 |
     | --- | ---: | ---: |
     | `git clone --depth 1` | 1.17초 | 1.37초 |
-    | 가상 환경 생성 후 설치, pip 캐시 미사용 | 7.18초 | 4.83초 |
-    | 가상 환경 생성 후 설치, pip 캐시 사용 | 6.59초 | 4.60초 |
+    | 가상 환경을 만들고 설치(pip 캐시 없이) | 7.18초 | 4.83초 |
+    | 가상 환경을 만들고 설치(pip 캐시 사용) | 6.59초 | 4.60초 |
     | `cost-router hero --json` | 0.12초 | 0.12초 |
 
-    마지막 행은 3회 실행의 중앙값입니다(최솟값 0.12초, 첫 실행 0.18초). 시스템이 보고한 환경은 Ubuntu 22.04.5 LTS, x86_64, 가상 CPU 8개, `Linux-3.10.102-x86_64-with-glibc2.35`입니다. 커널과 배포판 정보는 별도로 검증하지 않았습니다. 두 Python 버전 모두 uv로 설치했고, 캐시를 쓰지 않을 때는 `pip install --no-cache-dir`을 사용했습니다.
+    마지막 행은 3회 실행한 값의 중앙값입니다(최솟값 0.12초, 첫 실행 0.18초). 시스템 정보에는 Ubuntu 22.04.5 LTS, x86_64, 가상 CPU 8개, `Linux-3.10.102-x86_64-with-glibc2.35`로 나왔고, 커널과 배포판이 실제로 맞는지는 따로 검증하지 않았습니다. Python은 두 버전 모두 uv로 설치했습니다. 캐시 없이 설치한 시간은 `pip install --no-cache-dir`로 쟀습니다.

@@ -1,19 +1,19 @@
 # 저장된 Model Router 응답 읽기
 
-프롬프트 5개를 모두 `model-router`라는 배포에 보냈습니다. **실제로 답한 모델은
-무엇일까요?** 기존 `foundry live` 명령은 기본적으로 저장된 응답을 읽습니다.
-이름에 `live`가 있어도 `--live` 옵션을 붙이지 않으면 요청을 보내지 않습니다.
+2026년 7월 20일에 프롬프트 5개를 모두 `model-router` 배포로 보내고, 응답에 적힌 모델과 토큰 사용량을 저장해
+뒀습니다. `foundry live`는 이 기록을 읽어 어떤 모델이 답했는지 보여 주는 명령입니다. 이름에 `live`가 들어 있지만
+`--live` 옵션을 붙이지 않으면 Azure에 요청을 보내지 않습니다.
 
 ## 과제 5개의 응답을 오프라인에서 재생하기
 
-저장소 최상위 폴더에서 다음 명령을 실행하세요.
+저장소 최상위 폴더에서 다음 명령을 실행합니다.
 
 ```bash
 cost-router foundry live --json
 ```
 
-기존 설정 방식의 지원 종료 안내는 표준 오류로 나옵니다. 표준 출력에 나온 JSON에서
-출처와 모델별 건수를 보여 주는 필드만 추렸습니다.
+환경 변수로 설정하는 이전 방식 대신 실행 계획을 쓰라는 안내가 표준 오류로 함께 나옵니다. 아래는 표준 출력으로 나온
+JSON에서 출처와 채점 여부, 모델별 건수만 추린 것입니다.
 
 ```json
 {
@@ -32,17 +32,16 @@ cost-router foundry live --json
 }
 ```
 
-`provider-usage`는 토큰 수의 출처가 공급자라는 뜻입니다. `recorded`와
-`measured: false`는 **이번 실행**에서 한 일을 알려 줍니다.
-2026년 7월 20일에 저장한 `samples/responses/model-router-usage.sample.json`을
-읽었을 뿐 새로 실측한 것은 아닙니다. `coverage`가 `null`이면 채점하지 않았다는 뜻입니다.
+`provider-usage`는 Azure가 응답에 적어 보낸 토큰 수를 썼다는 뜻입니다. `recorded`와 `measured: false`는 이 명령이
+Azure를 호출하지 않고 `samples/responses/model-router-usage.sample.json`에 저장된 기록을 읽었다는 표시입니다.
+답은 채점하지 않아서 `coverage`가 `null`로 나옵니다.
 
 ## 과제별로 답한 모델 찾기
 
-요청한 배포 이름은 `resource.router_deployment`에 있습니다. 응답의 모델과 토큰 수는
-`outcomes`에서 과제 ID로 찾습니다.
+저장된 파일에서 요청한 배포의 이름은 `resource.router_deployment`에 있습니다. 답한 모델과 토큰 수는 `outcomes`에
+과제 ID별로 들어 있습니다.
 
-| 과제 | 요청 내용 | `model-router` 응답에 기록된 모델 |
+| 과제 | 요청한 일 | `model-router` 응답에 적힌 모델 |
 | --- | --- | --- |
 | `t-0001` | `slugify` 작성 | `grok-4-1-fast-reasoning` |
 | `t-0003` | `parse_duration` 수정 | `gpt-5.4` |
@@ -50,80 +49,79 @@ cost-router foundry live --json
 | `t-0005` | 재시도 로직 검토 | `gpt-5.4` |
 | `t-0006` | `merge_intervals` 테스트 작성 | `grok-4-1-fast-reasoning` |
 
-`t-0003`에서 공급자가 보고한 사용량은 **입력 72개**(캐시 0개), **출력 140개**,
-**추론 8개**입니다. `input`에는 캐시 토큰이 들어 있고 `output`에는 추론 토큰이
-빠져 있습니다. `samples/telemetry/curated-arena-live.sample.jsonl`에 있는 예상 토큰
-수와 바꿔 쓰면 안 됩니다.
+이 기록에서 `t-0003`은 입력 토큰 72개(캐시 0개), 출력 토큰 140개, 추론 토큰 8개를 썼습니다. `input`에는 캐시된
+토큰도 들어 있고, `output`에는 추론 토큰이 빠져 있습니다. `samples/telemetry/curated-arena-live.sample.jsonl`에
+적힌 토큰 수는 예상값이라 이 사용량 대신 쓰면 안 됩니다.
 
-[네 전략을 비교한 원장](ledger.md)에는 같은 과제를 **다른 시각에 실행한 결과**가
-들어 있습니다. 그때 `t-0003`의 라우터 호출은 출력 109개, 추론 9개를 썼습니다.
-기록을 대조할 때는 과제 ID뿐 아니라 저장 시각도 맞춰 보세요.
+[네 전략을 비교한 원장](ledger.md)에는 같은 날 같은 과제를 따로 실행한 결과가 들어 있습니다. 그 실행에서는
+`t-0003`의 라우터 호출이 출력 토큰 109개, 추론 토큰 9개를 썼습니다. 같은 과제인데도 두 실행의 토큰 수가
+다르므로, 기록을 대조하려면 과제 ID와 함께 저장 시각도 맞춰야 합니다.
 
-## 기존 명령으로 어디까지 알 수 있을까?
+## 명령별로 알 수 있는 내용
 
-| `--live` 없이 실행할 명령 | 확인할 수 있는 내용 |
+| `--live` 없이 실행할 명령 | 보여 주는 내용 |
 | --- | --- |
-| `cost-router foundry router` | 모델을 선택한 기록만 재생합니다. 비용과 통과율은 추정값입니다. |
-| `cost-router foundry live` | 응답에 담긴 모델과 사용량을 읽습니다. 다른 파일은 `--recorded <file>`로 지정합니다. |
-| `cost-router foundry arena` | [네 가지 역할](fleet.md)을 미리 보여 주고 종료 코드 2로 끝납니다. 비교 보고서를 재생하지 않습니다. |
+| `cost-router foundry router` | 저장해 둔 모델 선택만 재생합니다. 비용과 통과율은 오프라인으로 계산한 예상값입니다. |
+| `cost-router foundry live` | 저장된 응답에서 답한 모델과 사용량을 읽습니다. 다른 파일을 읽으려면 `--recorded <file>`로 지정합니다. |
+| `cost-router foundry arena` | [네 가지 역할](fleet.md)에 어떤 모델이 배정됐는지 보여 주고 종료 코드 2로 끝납니다. 저장된 비교 보고서를 재생하지는 않습니다. |
 
-기존 `--pricing` 옵션은 라우터 입력 토큰 추가 요금이 없는 v1 요율표를 씁니다.
-**출력에 표시된 라우터 금액을 전체 비용으로 발표하거나 절감률 계산에 쓰면 안 됩니다.**
-새 비교에는 [v2 요율표](measurement-protocol.md#61-v1-vs-v2)를 사용하세요.
+이 명령들의 `--pricing` 옵션은 v1 요율표를 읽습니다. v1 요율표에는 라우터를 거칠 때 입력 토큰에 붙는 추가 요금이
+없어서, 저장된 응답으로 계산한 라우터 비용은 일부가 빠진 값입니다. 이 값을 전체 비용으로 발표하거나 절감률
+계산에 **쓰면 안 됩니다**. 비용을 비교할 실험에는 추가 요금까지 계산하는
+[v2 요율표](measurement-protocol.md#61-v1-vs-v2)를 씁니다.
 
-??? note "같은 날 다른 시각에 네 전략으로 호출한 기록"
-    `samples/responses/foundry-arena-measured.json`은 2026년 7월 20일 16:33(UTC)에
-    저장했습니다. 위의 라우터 단독 기록은 같은 날 23:22(UTC)에 저장했습니다.
-    네 전략의 출력 한도는 3,000토큰이었습니다. 라우터가 선택한 모델별 건수는 같아도
-    토큰 수는 다릅니다. 아래 금액은 과제 5개의 합계이며 시간은 평균입니다.
+??? note "같은 날 네 전략으로 호출한 기록"
+    `samples/responses/foundry-arena-measured.json`은 2026년 7월 20일 16:33(UTC)에 저장한 기록입니다.
+    위에서 재생한 라우터 단독 기록은 같은 날 23:22(UTC)에 저장했습니다. 네 전략의 출력 한도는 모두
+    3,000토큰이었습니다. 라우터가 고른 모델별 건수는 두 기록이 같지만 토큰 수는 다릅니다.
+    아래 비용은 과제 5개를 합한 값이고 응답 시간은 평균입니다.
 
-    | 과제당 요청 대상 | 당시 단가로 계산한 비용 | 평균 지연 시간 |
+    | 과제마다 요청한 대상 | 공개 요율로 계산한 비용 | 평균 응답 시간 |
     | --- | ---: | ---: |
     | `gpt-5.4-nano` | $0.001191 | 9,078.7 ms |
     | `gpt-5.4` | $0.015368 | 4,112.1 ms |
     | nano, mini, `gpt-5.4` 동시 호출 | $0.022046 | 8,325.4 ms |
-    | `model-router` | 일부 요금 누락 | 12,182.4 ms |
+    | `model-router` | 추가 요금이 빠져 싣지 않음 | 12,182.4 ms |
 
-    어느 전략도 답변을 채점하지 않았습니다. 동시에 호출한 경우 세 건의 비용을
-    모두 합산하고 목록의 마지막 모델인 `gpt-5.4`의 답변을 남겼습니다.
+    네 전략 모두 답을 채점하지 않았습니다. 세 모델을 동시에 호출한 전략에서는 세 건의 비용을 모두 더하고,
+    목록의 마지막 모델인 `gpt-5.4`의 답을 남겼습니다.
 
-??? note "어댑터가 사용량과 채점 결과를 처리하는 방법"
-    `AzureModelRouterClient`는 Chat Completions의 `model`에 배포 이름을 넣어
-    보냅니다. 응답을 저장할 때는 모델 이름 끝의 `-YYYY-MM-DD`를 뗍니다.
-    `RecordedRouterClient`는 이렇게 저장된 결과를 읽습니다.
+??? note "어댑터가 사용량과 채점 여부를 표시하는 방법"
+    `foundry live`의 어댑터는 실제 호출과 재생에 서로 다른 클라이언트를 씁니다. 실제 호출은
+    `AzureModelRouterClient`가 맡아 Chat Completions 요청의 `model`에 배포 이름을 넣어 보냅니다. 응답은 모델 이름
+    끝의 `-YYYY-MM-DD`를 떼고 저장하며, 이렇게 저장한 결과는 `RecordedRouterClient`가 읽습니다.
 
-    Python의 `measured_router_summary`는 응답이 하나 이상 있고 전부 실시간 호출에서
-    왔을 때만 `measured: true`를 표시합니다. `model_aliases`로 모델 이름을
-    요율표나 실행 신호의 키와 연결합니다. `grader`를 넘기면 답변을 채점합니다.
-    채점기 없이 일치하는 오프라인 검사 기록이 있으면 `offline-projection`, 없으면
-    `ungraded`입니다. `--synth`는 검사 기록을 바꾸는 옵션이지 과금을 막는 옵션이 아닙니다.
+    Python의 `measured_router_summary`는 응답이 하나 이상 있고 모두 실제 호출로 받은 것일 때만
+    `measured: true`로 표시합니다. 응답에 적힌 모델 이름이 요율표나 검사 결과의 이름과 다르면 `model_aliases`로
+    이어 줍니다. `grader`를 넘기면 답을 채점합니다. 채점기 없이 실행했는데 답한 모델의 오프라인 검사 결과가
+    있으면 `offline-projection`, 없으면 `ungraded`로 표시합니다. `--synth`는 검사 결과를 어디에서 가져올지
+    정하는 옵션이라, `--live`와 함께 쓰면 비용은 그대로 발생합니다.
 
-    `--store results/local/metrics.jsonl`은 [지표 이력](metrics.md)에 요약을 추가합니다.
-    이력에는 채점하지 않은 결과도 `cov=0.0%`로 표시될 수 있으므로 원본 기록을 보관하세요.
+    `--store results/local/metrics.jsonl`을 붙이면 [지표 이력](metrics.md)에 요약이 추가됩니다. 이력에는
+    채점하지 않은 결과도 `cov=0.0%`로 표시될 수 있으므로 원본 기록을 따로 보관해야 합니다.
 
-## 기존 연동에 키 없이 인증하기 {#1-bis-microsoft-entra-idkeyless}
+## 실제 호출에 키 없이 인증하기 {#1-bis-microsoft-entra-idkeyless}
 
-위의 재생 절차에는 로그인이 필요 없습니다. 실제 호출을 하는 기존 연동을 유지한다면
-[Foundry 준비 절차](foundry-setup.md)에 따라 `AZURE_AI_FOUNDRY_AUTH=entra`를 설정하고
-API 키 대신 Microsoft Entra ID를 사용하세요. `cost-router foundry status`는 로컬
-설정을 읽을 뿐 접근 권한을 확인하지 않습니다.
+위에서 설명한 재생에는 로그인이 필요 없습니다. 이 어댑터로 실제 호출을 하는 프로그램을 계속 쓴다면
+[Foundry 준비 절차](foundry-setup.md)에 따라 `AZURE_AI_FOUNDRY_AUTH=entra`를 설정하고, API 키 대신
+Microsoft Entra ID로 인증합니다. `cost-router foundry status`는 로컬 설정만 읽으므로 접근 권한이 있는지는
+알려 주지 않습니다.
 
-??? note "환경 변수와 공개 전 확인할 정보"
-    어댑터는 `.env` 또는 `--env-file <path>`로 지정한 파일을 읽습니다.
-    셸에서 내보낸 값이 우선합니다. `AZURE_AI_FOUNDRY_ENDPOINT`,
-    `AZURE_AI_FOUNDRY_MODEL_ROUTER`, `AZURE_AI_FOUNDRY_API_VERSION`을 사용하세요.
-    기존 이름은 각각 `AZURE_OPENAI_ENDPOINT`, `AZURE_MODEL_ROUTER_DEPLOYMENT`,
-    `AZURE_OPENAI_API_VERSION`입니다. `AZURE_AI_FOUNDRY_TOKEN_SCOPE`의 기본값은
-    `https://cognitiveservices.azure.com/.default`입니다.
+??? note "환경 변수와 공유하기 전에 지울 정보"
+    어댑터는 `.env`나 `--env-file <path>`로 지정한 파일을 읽습니다. 셸에 이미 설정해 둔 환경 변수가 있으면
+    그 값이 우선합니다. 변수 이름은 `AZURE_AI_FOUNDRY_ENDPOINT`, `AZURE_AI_FOUNDRY_MODEL_ROUTER`,
+    `AZURE_AI_FOUNDRY_API_VERSION`입니다. Azure OpenAI용 이름인 `AZURE_OPENAI_ENDPOINT`,
+    `AZURE_MODEL_ROUTER_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION`도 각각 같은 설정으로 읽습니다.
+    `AZURE_AI_FOUNDRY_TOKEN_SCOPE`의 기본값은 `https://cognitiveservices.azure.com/.default`입니다.
 
-    상태 출력을 공유하기 전에는 비밀값, 호스트 이름, 리소스와 배포 식별자를 제거하세요.
-    가려진 설정에서도 호스트와 키 또는 연결 문자열의 마지막 네 글자가 보일 수 있습니다.
+    상태 출력을 공유하기 전에는 비밀값, 호스트 이름, 리소스와 배포 식별자를 지우세요. 값을 가려서 출력해도
+    호스트는 보이고, 키나 연결 문자열은 마지막 네 글자가 남습니다.
 
-??? warning "비용을 명시적으로 승인받은 경우에만 기존 방식으로 새 응답 저장하기"
-    기존 명령은 `--approve-plan`을 요구하지 않습니다. 프롬프트, 배포, 지출에 대해
-    운영자에게 먼저 명시적인 승인을 받으세요. 첫 번째 명령은 Azure에 프롬프트 5개를
-    보내므로 비용이 발생합니다. 두 번째는 방금 저장한 파일을 오프라인에서 읽습니다.
-    공개 예시를 덮어쓰지 않도록 새 경로를 지정하세요.
+??? warning "비용을 승인받은 뒤 새 응답 저장하기"
+    `foundry live`는 `--approve-plan`을 요구하지 않습니다. 실행 계획을 승인하지 않아도 `--live`를 붙이면 유료
+    호출이 나가므로, 어떤 프롬프트를 어느 배포로 보내고 비용을 얼마나 쓸지 운영자에게 먼저 승인받으세요. 첫 번째
+    명령은 Azure에 프롬프트 5개를 보내므로 비용이 발생합니다. 두 번째 명령은 첫 번째 명령이 저장한 파일을
+    오프라인에서 읽습니다. 저장소의 공개 예시를 덮어쓰지 않도록 `--capture`에는 다른 경로를 지정하세요.
 
     ```bash
     cost-router foundry live --live \
@@ -132,8 +130,8 @@ API 키 대신 Microsoft Entra ID를 사용하세요. `cost-router foundry statu
     cost-router foundry live --recorded results/local/router-usage.json
     ```
 
-    `--live` 없이 `--capture`를 쓰면 아무것도 저장하지 않고 종료 코드 2로 끝납니다.
-    새 파일은 `captured_from: live`라고 표시하지만 각 항목의 출처는 `recorded`입니다.
-    계정과 리소스 그룹을 식별할 수 있는 정보가 들어가므로 비공개로 보관하세요.
+    `--live` 없이 `--capture`를 쓰면 아무것도 저장하지 않고 종료 코드 2로 끝납니다. 저장된 파일에는
+    `captured_from: live`가 적히지만 각 항목의 출처는 `recorded`입니다. 계정과 리소스 그룹을 식별할 수 있는
+    정보가 들어가므로 비공개로 보관하세요.
 
-새 실측을 준비할 때는 기존 명령 대신 [실행 계획과 예산을 먼저 검토하세요](run-plan.md).
+새로 측정하려면 이 명령 대신 [실행 계획을 만들고 예산을 검토하는 절차](run-plan.md)를 따릅니다.

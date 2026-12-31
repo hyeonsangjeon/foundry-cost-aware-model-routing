@@ -1,10 +1,10 @@
 # Choose a workload
 
-Pick tasks that fit your question. To simulate a model choice you need task data and check results. To call a model you need prompts. To compare answer quality you also need a grader.
+A workload is a file of tasks, and which one you need depends on what you want to find out. To simulate a model choice, you need task data and check results. To call a model you need prompts, and to compare the quality of the answers you need a grader as well.
 
 ## Check a file before using it
 
-With the [CLI installed](install.md), preview the five coding prompts from the repository root. This command sends nothing to Azure.
+With the [CLI installed](install.md), run this command from the repository root to preview five coding prompts. It sends nothing to Azure.
 
 ```bash
 cost-router measure catalog \
@@ -12,40 +12,40 @@ cost-router measure catalog \
   --candidates gpt-5.4-mini --pricing samples/pricing/foundry-5series.yaml --n 1
 ```
 
-Look for `tasks=5  graded=0  ungraded=5`. The `acceptance` text describes a good answer for a human reader. It is not an automatic check. `gpt-5.4-mini` is the candidate used for the estimate, not a model that answered.
+The output should include `tasks=5  graded=0  ungraded=5`. Each task in this file has an `acceptance` text that tells a person what a good answer looks like, but no rule that a program can check. `gpt-5.4-mini` is named only so that the command can estimate a cost. It hasn't answered anything.
 
-Change `--workload` to `samples/workloads/validated-smoke.example.jsonl`. Now `graded=3` means all three rows have a `validation` rule. No responses have been scored. The preview uses older settings and may print a notice about run plans.
+If you change `--workload` to `samples/workloads/validated-smoke.example.jsonl`, the output shows `graded=3`, because all three tasks in that file have a `validation` rule. No answers are scored at this stage. The command also prints a notice about run plans, because it uses an older way of reading settings.
 
-**Next:** [Write your own prompts and rules](customize.md), or choose a file below to reproduce an [experiment from the board](../lab-notebook/index.md).
+You can [write your own prompts and rules](customize.md), or pick a file from the table below to reproduce an [experiment from the board](../lab-notebook/index.md).
 
-## Which file should I use?
+## Which file to use
 
 | Goal | File | What it contains |
 | --- | --- | --- |
-| Simulate routing | `samples/telemetry/mixed-coding-workload.sample.jsonl` | 100 tasks with type, difficulty and token counts. No prompts. Experiments 01–07 use all or part of this set. |
-| Compare four strategies offline | `samples/prompts/curated-arena.sample.json` | Five problem descriptions for [experiment 08](../lab-notebook/08-arena.md). The display text is separate from the simulated checks. This is JSON, not a JSONL workload. |
-| Inspect past routing decisions | `samples/telemetry/curated-arena-live.sample.jsonl` | Five tasks with a `prompt` and human-readable `acceptance` criteria. Source prompts for experiments 09 and 10. |
-| Draft a prompt set | `samples/workloads/curated.template.jsonl` | Three examples of the task format, not benchmark results. |
-| Check the prompt format | `samples/workloads/validated-smoke.example.jsonl` | Three prompts with inline rules. The default run-plan template uses this file. |
-| Grade code | `benchmarks/original-coding/tasks.jsonl` | The 24 tasks called `curated-24` in experiments 11–13. A separate program grades the answers. |
+| Simulate routing | `samples/telemetry/mixed-coding-workload.sample.jsonl` | 100 tasks with their type, difficulty and token counts, but no prompts. Experiments 01–07 use all or part of this file. |
+| Compare four approaches offline | `samples/prompts/curated-arena.sample.json` | The five problem descriptions shown in [experiment 08](../lab-notebook/08-arena.md). The simulated check results are in a separate file. This one is plain JSON, so it can't be used as a JSONL workload. |
+| Look at past routing decisions | `samples/telemetry/curated-arena-live.sample.jsonl` | The five tasks behind experiments 09 and 10. Each has the `prompt` we sent and an `acceptance` text for a person to read. |
+| Draft a prompt set | `samples/workloads/curated.template.jsonl` | Three example tasks that show the format. They aren't benchmark results. |
+| Check the prompt format | `samples/workloads/validated-smoke.example.jsonl` | Three prompts, each with its own rule. The run plan template uses this file by default. |
+| Grade code | `benchmarks/original-coding/tasks.jsonl` | The 24 tasks from experiments 11–13, also called `curated-24`. A separate program grades the answers. |
 
-For `curated-24`, the catalog reports `ungraded=24` because it counts only inline rules. The benchmark instead runs `benchmarks/original-coding/harness/grade.py`. A missing `validation` field alone does not tell you whether historical answers were graded.
+If you preview `curated-24`, the output shows `ungraded=24`, because the preview counts only the rules written in the task file. The benchmark grades these answers with `benchmarks/original-coding/harness/grade.py`. A missing `validation` field on its own therefore doesn't tell you whether the answers from a past run were graded.
 
-## Match a workload to its results
+## Results from each workload
 
-- **01–08:** offline estimates (`measured=false`). The [CLI](cli.md) reads saved checks for five tasks by default. `--synth` generates checks for all 100. The proposed `hero-100-prompts` file does not exist.
-- **09–10:** [experiment 09](../lab-notebook/09-live-routing-proof.md) sent five prompts to `model-router`. `gpt-5.4` answered three and `grok-4-1-fast-reasoning` answered two. [Experiment 10](../lab-notebook/10-measured-ledger.md) verified a saved four-way comparison without repeating the paid calls. Answers were not graded.
-- **11–13:** three paid Azure runs on the same 24 tasks. Each compared three routing modes with a direct call to `gpt-5.6-sol`, three times per task: 24 × 4 × 3 = **288 planned results** per run.
+- Experiments 01–08 are offline estimates (`measured=false`). By default the [CLI](cli.md) reads saved check results for five tasks, and with `--synth` it generates them for all 100. The samples README also lists a `hero-100-prompts` set, but it's only a proposal and the file doesn't exist.
+- In [experiment 09](../lab-notebook/09-live-routing-proof.md) we sent five prompts to `model-router`. `gpt-5.4` answered three of them and `grok-4-1-fast-reasoning` answered two. In [experiment 10](../lab-notebook/10-measured-ledger.md) we verified the saved calls of a four-way comparison without paying for them again. We didn't grade the answers in either experiment.
+- Experiments 11–13 are three paid Azure runs of the same 24 tasks. Each run compared Model Router's three modes with direct calls to `gpt-5.6-sol` and sent every task through each route three times. That makes 24 × 4 × 3 = 288 planned attempts per run.
 
 ??? info "Compare the three paid runs"
-    Each had a $20 budget. The totals use only results with a known price. Missing prices are not zero, and these totals are not invoices.
+    Each run had a $20 budget. The cost column adds up only the replies we could price. The others cost something too, but we had no rate for them. We calculated these figures from recorded usage, so they aren't an Azure invoice.
 
-    | Experiment | Priced total | Missing prices | Interpretation |
+    | Experiment | Calculated cost | Replies we couldn't price | How to read it |
     | --- | ---: | ---: | --- |
-    | [11](../lab-notebook/11-router-modes-void.md) | $3.47 | 125 | VOID. Quality mode's grading coverage was 79.2%, below 90%. Missing prices also invalidated the comparison. |
-    | [12](../lab-notebook/12-router-modes-measured.md) | $3.27 | 0 | No missing prices. 277 of 288 results could be graded. |
-    | [13](../lab-notebook/13-router-modes-rate-card-gap.md) | $4.20 | 12 | The rate card lacked `gpt-5.6-terra`. Balanced mode's cost is incomplete. |
+    | [11](../lab-notebook/11-router-modes-void.md) | $3.47 | 125 | Void. Grading coverage for Quality was 79.2%, below the required 90%. The missing rates would have voided the run on their own. |
+    | [12](../lab-notebook/12-router-modes-measured.md) | $3.27 | 0 | Every reply could be priced, and 277 of the 288 attempts were graded. |
+    | [13](../lab-notebook/13-router-modes-rate-card-gap.md) | $4.20 | 12 | Our rate card had no entry for `gpt-5.6-terra`, so the cost of Balanced is incomplete. |
 
-    A paid run can be `measured=true` and still be unsuitable for a savings claim. Twenty-four prompts give directional evidence only. [Microsoft's evaluation guidance](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/model-router#evaluate-model-router-for-your-workload) treats fewer than 30 prompts as directional and recommends at least 100 for more reliable comparisons. Repeats do not create new prompts.
+    A paid run can be labeled `measured=true` without supporting a savings claim. With 24 prompts we can only see a direction. [Microsoft's evaluation guidance](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/model-router#evaluate-model-router-for-your-workload) also treats fewer than 30 prompts as directional, and it recommends at least 100 for a more reliable comparison. Repeating a prompt doesn't raise that count.
 
-    Agree on the tasks before running them. Changing prompts changes the `workload_fingerprint`; compare like with like using the [measurement protocol](measurement-protocol.md).
+    Decide on the tasks before you run them. If you change a prompt, the `workload_fingerprint` changes too, and the results shouldn't be compared with runs on the old tasks. The [measurement protocol](measurement-protocol.md) covers which runs can be compared.

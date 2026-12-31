@@ -1,18 +1,20 @@
-# 04 What if only the most expensive model passes?
+# 04 Six tasks where routing saved nothing
 
-We kept all the models and wrote six hard cases where only the most expensive candidate for each task passed.
-The router passed **6 out of 6**, but the selected results still cost **$0.24**, just like choosing the top model up front.
-Reporting any saving here would be a bug.
+We set up six hard tasks so that only the most expensive candidate passed each one. The router had every
+model available and passed all six, but the models it selected cost $0.24, the same as the baseline of
+always using the most expensive candidate.
 
-The model names are synthetic aliases. We set the [check results](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/hard-tasks-signals.sample.json) by hand and made no live calls (`measured=false`). These aren't observations about how real models handle hard tasks.
+The model names are made up. We wrote the [check results](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/samples/responses/hard-tasks-signals.sample.json)
+by hand and didn't call a model (`measured=false`), so this doesn't show how real models do on hard tasks.
 
-## Three different models counted as premium
+## The most expensive candidate depends on the task type
 
-All six tasks scored at least 0.85, above the 0.75 threshold for `compare` mode. The router checked
-**every candidate** rather than stopping at the first pass. Every cheaper candidate failed tests;
-the first also failed compilation.
+The router gives each task a value based on its difficulty, size and type. All six came out at 0.85 or higher,
+above the 0.75 threshold for `compare` mode, so the router checked every candidate instead of stopping at the
+first pass. The cheaper candidates all failed tests, and the cheapest one on each task failed compilation as
+well.
 
-| Task | Models that failed | Only model to pass | Selected cost |
+| Task | Models that failed | Only model that passed | Selected cost |
 | --- | --- | --- | ---: |
 | `t-0007` Plan | `swift-coder`, `balanced-pro` | `deep-reasoner` | $0.052828 |
 | `t-0036` Write code | `mini-fast`, `swift-coder` | `balanced-pro` | $0.012747 |
@@ -21,16 +23,20 @@ the first also failed compilation.
 | `t-0024` Patch a repo | `swift-coder`, `balanced-pro`, `deep-reasoner` | `premium-max` | $0.083925 |
 | `t-0029` Patch a repo | `swift-coder`, `balanced-pro`, `deep-reasoner` | `premium-max` | $0.068038 |
 
-`balanced-pro` was the last resort for writing code and tests. On both repository patches it was only the second candidate, and even `deep-reasoner` failed.
+For writing code and tests, `balanced-pro` is the most expensive candidate. For a repository patch it's only
+the second in line. It failed both patches here, and so did `deep-reasoner`, the third.
 
-!!! note "0.0% saved on the selected results"
-    The six selections cost **$0.236785**. Pricing **all 20 attempts** gives $0.466504.
-    Both strategies selected the same models, but the router also evaluated 14 candidates it didn't keep.
+!!! note "Cost of all 20 attempts"
+    On each task the router and the baseline selected the same model. Both come to $0.236785, so the saving on
+    selected cost is 0.0%. The router also checked 14 candidates it didn't keep. With those included, the 20
+    attempts cost $0.466504.
 
-??? example "Compare the cheapest-only strategy"
-    ![The cheapest candidates pass none of the six tasks. The two selected-cost bars are equal.](/foundry-cost-aware-model-routing/assets/gif/limits.gif)
+??? example "Using only the cheapest candidate"
+    ![The cheapest candidates pass none of the six tasks. The selected cost is the same for the router and the most expensive candidates.](/foundry-cost-aware-model-routing/assets/gif/limits.gif)
 
-    Taking just the cheapest candidate for each task costs $0.020124, but not one passes. [Experiment 03](03-coverage-cliff.md) removed expensive candidates; here they remain available and the router needs them every time.
+    Using the cheapest candidate on every task costs $0.020124 in total, and none of the six tasks pass. In
+    [experiment 03](03-coverage-cliff.md) we had taken two expensive models out of the policy. Here they were
+    available, and every task needed its most expensive candidate.
 
 ## Reproduce offline
 
@@ -39,6 +45,11 @@ cost-router experiment run limits
 cost-router replay --signals samples/responses/hard-tasks-signals.sample.json
 ```
 
-`experiments/limits.yaml` requires at least 6 tasks and a 100% pass rate. Both `min_delta_pct` and `max_delta_pct` are **0.0**. The `savings_ceiling` check fails if a change to the inputs or calculation produces a positive saving.
+The first command checks the run against `experiments/limits.yaml`, which requires at least 6 tasks and a
+100% pass rate. The file also sets `min_delta_pct` and `max_delta_pct` to 0.0, so the selected models have
+to cost the same as the baseline. A saving on these tasks would be a bug, and the `savings_ceiling` check
+fails if a change to the inputs or the calculation produces one. The second command lists the model selected
+for each task.
 
-[Next: when several models pass, how much does it cost to compare them all?](05-ensemble-fanout.md)
+The next note, [What it costs to call every candidate](05-ensemble-fanout.md), covers tasks that more than
+one candidate can pass.

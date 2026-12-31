@@ -98,7 +98,7 @@ body[data-md-color-scheme="slate"] {
 }
 .md-footer-meta { border-top: 1px solid var(--line); }
 .md-footer-meta .md-copyright__highlight { color: var(--subtle); }
-.md-footer-meta .md-copyright__highlight a { color: var(--blue); }
+.md-footer-meta.md-typeset .md-copyright__highlight a { color: var(--blue); }
 
 /* Reading pages */
 .md-content__inner { margin-bottom: 3.2rem; line-height: 1.78; overflow-wrap: anywhere; }
@@ -205,9 +205,9 @@ body[data-md-color-scheme="slate"] {
 }
 .lab-pitch h1 {
   margin: .9rem 0;
-  font-size: clamp(2rem, 4.4vw, 3.35rem);
-  line-height: 1.08;
-  letter-spacing: -.055em;
+  font-size: clamp(1.9rem, 3.4vw, 2.4rem);
+  line-height: 1.16;
+  letter-spacing: -.045em;
 }
 .lab-pitch h1 strong { color: var(--blue); font-weight: inherit; }
 .lab-pitch p, .lab-example p { margin: .9rem 0; color: var(--subtle); }
@@ -385,7 +385,8 @@ body[data-md-color-scheme="slate"] {
   font-size: .65rem;
 }
 .lab-trace li strong, .runs-measured em { color: var(--green); background: var(--green-tint); }
-.lab-reading ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
+.md-typeset .lab-reading ul { display: grid; }
+.lab-reading ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
 .lab-reading li { position: relative; list-style: none; padding-block: 1.8rem .5rem; }
 .lab-reading p { color: var(--subtle); font-size: .74rem; margin: .38rem 0; }
 .lab-reading li p:first-child { display: flex; gap: .4rem; align-items: center; }
@@ -446,7 +447,7 @@ body[data-md-color-scheme="slate"] {
   .md-typeset h2 { font-size: 1.13rem; }
   .md-typeset .md-button { padding-inline: .64rem; font-size: .72rem; }
   .lab-lead { gap: 1rem; padding-bottom: 1.2rem; }
-  .lab-pitch h1 { font-size: clamp(1.75rem, 9.9vw, 2.6rem); margin: .55rem 0; }
+  .lab-pitch h1 { font-size: clamp(1.4rem, 8.4vw, 2.6rem); margin: .55rem 0; }
   .lab-pitch p { font-size: .82rem; margin: .55rem 0; }
   .lab-pitch p:has(.md-button) { margin-top: .68rem; }
   .lab-instrument { --wire: .57rem; padding: .72rem .66rem 0; }

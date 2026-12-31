@@ -19,40 +19,42 @@ MODEL_CATALOG: dict[str, dict[str, str]] = {
         "tier": "Lightweight",
         "reasoning": "minimal",
         "role": (
-            "Cheapest, lowest-latency tier. Handles simple, high-volume work "
-            "(short generation, quick validation) where deep reasoning is not needed."
+            "The cheapest model and the quickest to respond. It takes the simple, "
+            "frequent work that doesn't need much reasoning, such as short code "
+            "generation and quick validation."
         ),
     },
     "swift-coder": {
         "tier": "Efficient coder",
         "reasoning": "light",
         "role": (
-            "Low-cost, code-specialized tier. Good default for straightforward code "
-            "generation and small edits before escalating to a pricier model."
+            "A low-cost model tuned for code. Straightforward code generation and "
+            "small edits go here before a more expensive model is tried."
         ),
     },
     "balanced-pro": {
         "tier": "Balanced",
         "reasoning": "moderate",
         "role": (
-            "General-purpose mid tier. The everyday quality/cost trade-off used when "
-            "the lightweight tier is not reliable enough."
+            "A general-purpose model in the middle of the price range, used when the "
+            "lightweight model isn't reliable enough."
         ),
     },
     "deep-reasoner": {
         "tier": "Reasoning",
         "reasoning": "high",
         "role": (
-            "Higher-cost tier for deliberate, multi-step reasoning on hard planning or "
-            "repository-patch tasks where correctness matters more than price."
+            "A more expensive model that reasons through several steps. It takes hard "
+            "planning and repository patches, where a correct answer matters more than "
+            "the price."
         ),
     },
     "premium-max": {
         "tier": "Premium frontier",
         "reasoning": "maximum",
         "role": (
-            "Maximum-capability ceiling and the most expensive tier. Reserved for the "
-            "hardest tasks whose value clearly justifies the extra spend."
+            "The most capable and most expensive model, kept for the hardest tasks "
+            "that are worth the extra cost."
         ),
     },
 }

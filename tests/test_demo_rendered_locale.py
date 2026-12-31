@@ -141,6 +141,14 @@ def test_unknown_task_or_approach_fails_closed() -> None:
         di.localize_compare(payload, "ko")
 
 
+def test_english_policy_localization_is_a_no_op() -> None:
+    # /policy feeds the local dashboard directly, while the published demo goes
+    # through the table. Rewording only one of them makes the two pages disagree.
+    policy = RouterService().dispatch("GET", "/policy").payload
+    original = json.loads(json.dumps(policy, ensure_ascii=False))
+    assert di.localize_policy(json.loads(json.dumps(policy, ensure_ascii=False)), "en") == original
+
+
 def test_korean_policy_catalog_has_no_english_prose() -> None:
     policy = RouterService().dispatch("GET", "/policy").payload
     ko = di.localize_policy(json.loads(json.dumps(policy, ensure_ascii=False)), "ko")

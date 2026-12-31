@@ -1,13 +1,18 @@
 ---
 hide: [toc]
-description: Filter 13 experiments by source. Find the models, method, outcome and limits for each run.
+description: All 13 routing experiments, five on Azure AI Foundry and eight offline, with a line or two on what we ran and what came out.
 ---
 
 # All 13 experiments {#experiment-list}
 
-Choose a question to open the lab note. For side-by-side numbers, see the
-[Foundry comparison](../manual/routing-measured-results.md) or the
-[offline results](../manual/projection-results.md).
+These experiments are about choosing a model for each coding task. Eight are offline simulations, and
+five are based on real calls to Azure AI Foundry, whose Model Router picks a model for each request. In
+11, 12 and 13 we compared four routes: the router's Cost, Balanced and Quality modes, and direct calls to
+`gpt-5.6-sol`.
+
+Click a title to read the lab note. If you'd rather compare numbers, there's a table for the
+[four Foundry routes in experiment 12](../manual/routing-measured-results.md) and another for the
+[offline experiments](../manual/projection-results.md).
 
 <div class="lab-board" markdown>
 <fieldset class="run-filters">
@@ -19,23 +24,23 @@ Choose a question to open the lab note. For side-by-side numbers, see the
 
 <div class="runs runs-measured" markdown>
 
-- **13** [What changed with a longer timeout?](13-router-modes-rate-card-gap.md) *Incomplete cost*{.lab-alert} <small>Timeouts fell from 11 to 1. Balanced sent 12 calls to `gpt-5.6-terra` with no price on file.</small>
-- **12** [Which route cost least on 24 tasks?](12-router-modes-measured.md) *Measured* <small>Cost routed 68 replies through Grok and passed 23 tasks. Direct GPT passed 24.</small>
-- **11** [Why discard a paid comparison?](11-router-modes-void.md) *Void*{.lab-alert} <small>Quality missed the grading floor. Separately, 125 of 288 attempts had no price.</small>
-- **10** [Can we verify the run without calling Azure?](10-measured-ledger.md) *Record check* <small>Replaying the five records from 09 verified their integrity, not the prices.</small>
-- **09** [What answered behind one deployment?](09-live-routing-proof.md) *Usage only* <small>`gpt-5.4` answered three prompts and Grok answered two. No correctness grade.</small>
+- **13** [Running the comparison again with a longer timeout](13-router-modes-rate-card-gap.md) *Incomplete cost*{.lab-alert} <small>We repeated experiment 12 and waited up to twice as long for each reply. Timeouts fell from 11 to 1, but twelve Balanced replies came from `gpt-5.6-terra`, which wasn't in our rate card, so we couldn't price them.</small>
+- **12** [Cost and pass rate on four routes](12-router-modes-measured.md) *Measured* <small>All four routes got the same 24 coding tasks, three times each. The Cost route was the cheapest, and all 68 of its replies came from Grok. It passed 23 tasks, and direct calls to GPT passed all 24.</small>
+- **11** [The first comparison, which we voided](11-router-modes-void.md) *Void*{.lab-alert} <small>On our first try at comparing the four routes, too few Quality answers could be graded and 125 of the 288 attempts had no usable rate. Either problem was enough to void the run.</small>
+- **10** [Verifying the saved calls](10-measured-ledger.md) *Record check* <small>We replayed five saved records without calling Azure. They came from sending the prompts in 09 four different ways, and all of them were intact. The replay doesn't check whether the prices are right.</small>
+- **09** [Our first five Model Router requests](09-live-routing-proof.md) *Usage only* <small>Five prompts went to one Model Router deployment. `gpt-5.4` answered three, Grok answered two, and we didn't grade the answers.</small>
 
 </div>
 <div class="runs runs-offline" markdown>
 
-- **08** [Which route made us wait?](08-arena.md) *Offline* <small>Retrying gave the cheapest passing patch but the longest simulated wait.</small>
-- **07** [Pick once or check before choosing?](07-model-router.md) *Offline* <small>A single pick passed 52 of 100 synthetic tasks. Checking candidates before choosing passed all 100.</small>
-- **06** [Can we try fewer candidates?](06-fanout-dial.md) *Offline* <small>Stopping at the first pass took 13 attempts instead of 20. All six choices stayed the same.</small>
-- **05** [What if every candidate runs?](05-ensemble-fanout.md) *Offline* <small>The whole group cost 3.74 times as much as the selected answers alone.</small>
-- **04** [When does routing save nothing?](04-no-free-lunch.md) *Offline* <small>On each of six hard tasks, only the most expensive candidate passed.</small>
-- **03** [What if we drop the expensive option?](03-coverage-cliff.md) *Offline* <small>Without the last candidate, 33 of 100 tasks lost a passing answer.</small>
-- **02** [Why did the router stop here?](02-curated.md) *Offline* <small>Five decisions show first passes, retries and a tie broken by candidate order.</small>
-- **01** [Do we always need the top model?](01-hero.md) *Offline* <small>Starting cheap kept 100 of 100 passes at 25.5% lower selected cost.</small>
+- **08** [The cheapest passing approach took the longest](08-arena.md) *Offline* <small>We compared four approaches on one patch task. Of the ones that passed, trying candidates in price order was the cheapest and had the longest calculated wait.</small>
+- **07** [Picking once versus checking first](07-model-router.md) *Offline* <small>Picking one model up front passed 52 of 100 synthetic tasks, and checking the candidates before choosing passed all 100.</small>
+- **06** [Stopping at the first pass](06-fanout-dial.md) *Offline* <small>We ran the six tasks from 05 again and stopped at the first candidate that passed. That took 13 attempts instead of 20, and none of the six choices changed.</small>
+- **05** [What it costs to call every candidate](05-ensemble-fanout.md) *Offline* <small>Comparing every candidate on six tasks cost 3.74 times as much as the six answers we kept.</small>
+- **04** [Six tasks where routing saved nothing](04-no-free-lunch.md) *Offline* <small>We set up six hard tasks that only the most expensive candidate could pass. Comparing every candidate led to that one each time, so the selected models cost the same as always using it.</small>
+- **03** [Dropping two expensive models lost 33 tasks](03-coverage-cliff.md) *Offline* <small>We took two expensive models out of the candidate lists and ran the 100 tasks from 01 again. The cost went down, but 33 tasks no longer had a candidate that passed.</small>
+- **02** [Following five routing decisions](02-curated.md) *Offline* <small>This one follows five tasks from the first check to the final choice. Two passed on the first try, two needed retries and one was a tie settled by candidate order.</small>
+- **01** [Trying the cheapest model first](01-hero.md) *Offline* <small>On each of 100 tasks we kept the cheapest answer that passed every check. All 100 passed, and the selected models cost 25.5% less than always using the most expensive candidate.</small>
 
 </div>
 </div>
@@ -44,15 +49,20 @@ Choose a question to open the lab note. For side-by-side numbers, see the
 
 ## How to compare results {#method}
 
-**Foundry records** (`measured=true`) describe one tenant. We observed five prompts in 09,
-verified the same records in 10, then tested 24 tasks three times per route in each of 11–13.
-The evidence is directional. A missing price is not zero and a void run cannot support a savings claim.
+Experiments 09–13 use records from real Azure calls (`measured=true`), all in one tenant. We sent five
+prompts in 09 and checked saved calls for the same prompts in 10. In 11, 12 and 13 we sent 24 tasks through
+each route three times. Those are small samples, so the results can only suggest a direction. If a reply
+has no rate, its cost is unknown and we don't quote a saving for that route. We don't quote one for the
+void run either.
 
-**Offline simulations** (`measured=false`) use placeholder model names and fixed signals.
-Run `cost-router experiment list` to find the named configurations. Their `expect` checks
-can reject too few passes, implausible savings or excessive extra calls.
-[Read the thresholds](../manual/experiments.md) or [open the offline demo](/foundry-cost-aware-model-routing/demo/?run=1).
+Experiments 01–08 are offline simulations (`measured=false`) with sample model names and prepared check
+results. `cost-router experiment list` prints the ones you can run by name. Each of those has an `expect`
+block that can fail the run, for example when too few tasks pass, the saving is outside the expected
+range or there are too many extra calls. The experiment guide explains the
+[thresholds](../manual/experiments.md), and you can try a run in the
+[offline demo](/foundry-cost-aware-model-routing/demo/?run=1).
 
-**Compare like with like.** An arm is one strategy. Its pass rate counts tasks, while
-grading coverage counts attempts. Check the [metric definitions](../manual/glossary.md)
-and [pricing rules](../honesty.md) before quoting a percentage.
+Pass rate counts tasks and grading coverage counts attempts, so the two can differ for the same route.
+The [glossary](../manual/glossary.md) defines both, along with "arm", which is what the run plans call a
+route. [How to read the results](../honesty.md) explains how we calculate costs and what each saving is
+compared with.

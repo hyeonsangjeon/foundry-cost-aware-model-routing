@@ -6,103 +6,114 @@
 [![python](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](pyproject.toml)
 [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**Drop-in OpenAI-compatible local proxy (`/v1/chat/completions`) for Ollama &
-Apple Silicon MLX local-first → frontier escalation, backed by a pre-call
-spending limit (budget gate) and a tamper-evident hash-chained cost ledger.**
-Try the cheapest model first, verify the result, and call a stronger model only
-after a failure — before extra calls run, the budget check decides whether to
-allow them, and every decision can be recalculated from saved usage and the rate
-card.
+This project tries the cheapest model first, checks the answer, and calls a stronger
+model only when the check fails. You can use it as a drop-in OpenAI-compatible local
+proxy (`/v1/chat/completions`). Requests go to Ollama or Apple Silicon MLX on your
+machine first, and to a stronger cloud model when the local answer isn't usable. Before
+each paid call, the proxy checks that the estimated cost fits your spending limit. It can
+save its decisions in a hash-chained cost ledger, so you can recalculate the costs later
+from the saved usage and rates, and see whether a record has been edited.
 
-**Start here — pick one.**
+The repo also has the 13 experiments we ran to find out when this saves money and when it
+doesn't. Eight of them are simulations on synthetic data (`measured=false`), and the other
+five are based on real Azure AI Foundry calls (`measured=true`).
 
-- **Drop-in OpenAI proxy (Ollama / Apple Silicon MLX → frontier)** — swap one
-  `base_url` (`http://127.0.0.1:8787/v1`), or verify the whole proxy loop with
-  zero keys via `cost-router proxy --smoke`
-  ([proxy guide](docs/en/manual/openai-proxy.md) ·
-  [한국어](docs/ko/manual/openai-proxy.md)).
-- **Run it free, offline** — `python3 scripts/quickstart.py` builds a managed
-  `.venv`, reproduces the offline projection (`measured=false`), and opens the
-  dashboard on the port it actually binds. No account, no Azure call, nothing
-  billed.
-- **See which model answered** — switch between Cost, Balanced, Quality and direct
-  in the [Foundry Routing Lab](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/)
-  ([한국어](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/)).
-  Experiment 12 sent 24 coding tasks three times per route and recorded the
-  answering model, cost and pass rate.
-- **Try it in your browser** — [play the offline simulation](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/demo/?run=1)
-  or [inspect the recorded Foundry run](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/demo/?view=measured).
-  Neither view sends prompts or makes paid calls.
+There are four ways to start. If you're new here, begin with the first one:
 
-![Experiment 12 cost vs pass-rate scatter (measured=true, evidence_tier=directional): router-cost costs $0.06 at 95.8% pass rate vs direct-premium $1.34 at 100.0% pass rate — 95.2% lower cost over 24 coding tasks at n=3](docs/assets/03d/cost-vs-quality-scatter.en.svg)
+- After cloning the repo, run `python3 scripts/quickstart.py`. It creates a `.venv`, runs a
+  simulation of 100 coding tasks (`measured=false`), checks the result and opens the
+  dashboard on a free port. It needs no account, and nothing is sent to Azure or billed.
+- The [proxy guide](docs/en/manual/openai-proxy.md)
+  ([한국어](docs/ko/manual/openai-proxy.md)) shows how to set up the proxy with Ollama or
+  Apple Silicon MLX. In your client you change one setting, `base_url`, to
+  `http://127.0.0.1:8787/v1`. Once you've installed the CLI as shown below,
+  `cost-router proxy --smoke` tests the whole path without any keys.
+- The [Foundry Routing Lab](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/)
+  ([한국어](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/)) is the
+  project's website. Its first page shows experiment 12, where we sent 24 coding tasks through
+  four routes (Cost, Balanced, Quality and direct) three times each. Switch between the
+  routes to see which models answered, what they cost and how many tasks passed.
+- In the browser you can [play the offline simulation](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/demo/?run=1)
+  or [look at the recorded Foundry run](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/demo/?view=measured).
+  Neither page sends prompts or makes paid calls.
 
-<sub>**Measured (`measured=true` · `evidence_tier=directional`)** — Experiment 12
-on live Azure AI Foundry (24 coding tasks × 4 arms × n=3 = 288 planned cells,
-single tenant, single measurement): `router-cost` cost **$0.06** at a **95.8%**
-pass rate vs. `direct-premium` **$1.34** at **100.0%** (**95.2% lower cost**).
-Directional signal, not statistical confidence; the 4.17 pp pass-rate gap came
-from timeouts rather than code quality, and router cost reflects the backends
-served that day. Full breakdown →
-[routing-mode measured dashboard](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/manual/routing-measured-results/).</sub>
+![Chart of cost and pass rate by route in experiment 12 (measured=true, evidence_tier=directional). The Cost route came to $0.06 and passed 95.8% of the tasks. Direct calls came to $1.34 and passed 100.0%. Cost was 95.2% cheaper over 24 coding tasks at n=3.](docs/assets/03d/cost-vs-quality-scatter.en.svg)
 
-![Offline simulation: the top candidate per task costs $2.23 versus $1.66 for the 100 selected answers, or $3.36 for all 254 attempts](docs/assets/gif/hero.gif)
+<sub>We ran experiment 12 on Azure AI Foundry on August 6, 2026 (`measured=true`). We sent
+24 coding tasks through 4 routes, 3 times each, for 288 planned attempts. The Cost route
+(`router-cost`) came to $0.06 and passed 95.8% of the tasks. Calling `gpt-5.6-sol` directly
+(`direct-premium`) came to $1.34 and passed 100.0%, which makes Cost 95.2% cheaper. The
+4.17 percentage point gap in pass rate is one task, which timed out on all three attempts.
+This was one run in one tenant, which is too little for statistical confidence
+(`evidence_tier=directional`), and the router's cost depends on which models answered that
+day. The full breakdown is in
+[Results for 24 tasks on four routes](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/manual/routing-measured-results/).</sub>
 
-<sub>**Offline projection (`measured=false`)** — deterministic projection over
-100 synthetic tasks (**$2.23 → $1.66** for the selected answers, **25.5% lower** at
-a **100%** pass rate; the CLI prints pass rate as `coverage`). Including every
-attempt would cost **$3.36**. Generated by
-[`scripts/build_experiment_gifs.py`](scripts/build_experiment_gifs.py). Reproduce
-with `cost-router experiment run hero` or watch the
-[interactive offline demo](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/demo/?run=1).</sub>
+![Offline simulation with 100 tasks. The most expensive candidate for every task costs $2.23 in total. The 100 selected answers cost $1.66, and all 254 attempts cost $3.36.](docs/assets/gif/hero.gif)
 
-> **Strongest measured evidence — the paid router-mode comparison (experiments 12
-> and 13).** Four arms — an *arm* is one comparison strategy — over the same 24
-> coding tasks at n=3, so 288 planned cells per run (a *cell* is one task × arm ×
-> repeat), against a live Azure AI Foundry deployment over keyless Entra. Both runs
-> were scored against predictions and pass/fail gates committed before any paid
-> call. Their published priced-cell totals are **$3.27 and $4.20 against a $20
-> cap** — the sum of cells the pinned rate card could price, so run 13's figure
-> **excludes the 12 cells it withheld fail-closed** and neither figure is an Azure
-> invoice total. Both runs are sealed into replay-verified
-> snapshots. **Read them as directional:**
-> 24 prompts is below the ≥100-prompt bar Microsoft gives for statistically reliable
-> results, and fewer than 30 prompts is directional only, so every measured result
-> here carries `evidence_tier = directional`.
-> [Experiment 12 →](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/12-router-modes-measured/)
-> · [Experiment 13 →](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/13-router-modes-rate-card-gap/)
->
-> **The first `measured=true` run — a five-prompt end-to-end call-path check
-> (experiment 09).** Connected to a live Azure AI Foundry **Model Router**
-> deployment over keyless Entra, five requests went to `gpt-5.4` (×3) and
-> `grok-4-1-fast-reasoning` (×2), sealed into a hash-chained, replayable ledger.
-> **Read it as a call-path check, not a benchmark:** five prompts is far below the
-> ≥100-prompt bar Microsoft gives for statistically reliable results (fewer than
-> 30 prompts is directional only), and the run measures routing, usage, latency,
-> auth and replay integrity — not savings.
-> [Experiment 09 →](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/09-live-routing-proof/)
+<sub>These are projected costs for 100 synthetic tasks (`measured=false`), and they come
+out the same on every run. The answers the router selected cost $1.66, compared with $2.23
+for the most expensive candidate on every task. That is 25.5% lower at a 100% pass rate,
+which the CLI prints as `coverage`. Counting every attempt brings the cost to $3.36.
+`cost-router experiment run hero` prints the first two totals and the saving, and the
+[offline demo](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/demo/?run=1)
+also shows the third. The animation is generated by
+[`scripts/build_experiment_gifs.py`](scripts/build_experiment_gifs.py).</sub>
 
-## Drop-in OpenAI-compatible local proxy (Ollama / Apple Silicon MLX → frontier)
+Our first live run was
+[experiment 09](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/09-live-routing-proof/).
+We signed in through Microsoft Entra ID instead of using an API key, and sent five prompts
+to one Azure AI Foundry Model Router deployment. Three answers came from `gpt-5.4` and two
+from `grok-4-1-fast-reasoning`. The run let us check sign-in, routing, token usage and
+latency from end to end, but it was far too small to say anything about savings. On the
+same day we also sent those prompts four different ways. Those calls are saved in a
+hash-chained ledger that you can replay offline.
 
-Point any OpenAI-compatible client at `http://127.0.0.1:8787/v1` to try a fast
-local model first (Ollama or Apple Silicon MLX), verify the output (HTTP errors,
-empty replies, or invalid JSON under `json_object`), escalate to a frontier model
-only on failure, enforce a pre-call spending limit (`HTTP 429 budget_exceeded`),
-and record every decision in a hash-chained cost ledger:
+The strongest evidence we have comes from
+[experiment 12](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/12-router-modes-measured/)
+and
+[experiment 13](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/13-router-modes-rate-card-gap/),
+which we ran on Azure AI Foundry on August 6 and August 14, 2026, again with an Entra
+sign-in. Both compare four routes: Model Router in its Cost, Balanced and Quality modes,
+and direct calls to `gpt-5.6-sol`. Each run sent the same 24 coding tasks through every route
+three times (n=3), for 288 planned attempts. We committed our predictions and the pass/fail
+rules before each run's first paid call, and scored the run against them.
+
+The attempts we could price add up to $3.27 in experiment 12 and $4.20 in experiment 13,
+each against a $20 cap. The experiment 13 total leaves out 12 replies from a model that
+had no rate in our rate card. Both totals are recorded usage multiplied by our rates, and
+we haven't checked them against an Azure invoice. Replaying the saved records of the two
+runs gave the same totals.
+
+Read these results as directional. Microsoft recommends at least 100 prompts for a
+statistically reliable result and treats fewer than 30 as directional only. None of our
+measured runs had more than 24, so all of their results are labeled
+`evidence_tier = directional`.
+
+## OpenAI-compatible local proxy for Ollama and Apple Silicon MLX
+
+Point any OpenAI-compatible client at `http://127.0.0.1:8787/v1`. The proxy sends the
+request to a local model on Ollama or Apple Silicon MLX and checks the reply. It moves on
+to a stronger cloud model if the call fails or returns an HTTP error, if the reply is
+empty, or if a `json_object` request comes back with invalid JSON. Because it checks the
+whole reply first, it doesn't support streaming. Before each paid call it compares the
+estimated cost with your spending limit, and returns `HTTP 429 budget_exceeded` if the call
+doesn't fit. It can record every decision in a hash-chained cost ledger:
 
 ```bash
-# Local-first -> frontier escalation with Ollama or Apple Silicon MLX
+# Try Ollama or Apple Silicon MLX first, then a cloud model if the local one fails
 cost-router proxy --preset ollama-to-frontier --port 8787 --budget-usd 5.00 --ledger proxy-ledger.jsonl
 cost-router proxy --preset mlx-to-frontier --port 8787 --budget-usd 5.00
 
-# Zero-key offline smoke test against local stub upstreams (measured=false)
+# Test the proxy offline against stand-in local servers, no keys needed (measured=false)
 cost-router proxy --smoke
 
-# Verify hash-chain integrity and replay costs from recorded usage
+# Check the hash chain and recalculate the costs from the recorded usage
 cost-router ledger proxy-verify --ledger proxy-ledger.jsonl
 ```
 
-Swap only `base_url` in your OpenAI SDK client (cloud keys stay in the proxy's
-environment, never in client code or YAML):
+In your OpenAI SDK code, only `base_url` changes. Cloud keys stay in the proxy's
+environment and never go into client code or YAML:
 
 ```python
 from openai import OpenAI
@@ -117,233 +128,236 @@ response = client.chat.completions.create(
 )
 ```
 
-Local smoke runs (`cost-router proxy --smoke` / `python scripts/smoke_proxy.py`)
-use local stub upstreams and label every response and ledger record
-`measured=false`. Real Ollama, Apple Silicon MLX, or cloud frontier calls record
-`measured=true`. Full endpoints, presets, environment variables, and
-`X-Cost-Router-*` headers → [OpenAI-compatible proxy guide](docs/en/manual/openai-proxy.md)
-([한국어](docs/ko/manual/openai-proxy.md)).
+The smoke test (`cost-router proxy --smoke` or `python scripts/smoke_proxy.py`) uses
+stand-in servers on your machine and labels every response and ledger record
+`measured=false`. Real calls to Ollama, Apple Silicon MLX or a cloud model are recorded as
+`measured=true`. The [proxy guide](docs/en/manual/openai-proxy.md)
+([한국어](docs/ko/manual/openai-proxy.md)) lists the endpoints, presets, environment
+variables and `X-Cost-Router-*` headers.
 
-### Try it offline — free, no account, no Azure call
+### Try it offline (no account, no Azure call)
 
 ```bash
 git clone https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing.git
 cd foundry-cost-aware-model-routing
 python3 -m venv .venv && source .venv/bin/activate
-pip install -e .          # core dep: pyyaml
-cost-router hero          # before/after + reproducibility self-check
+pip install -e .          # pyyaml is the only core dependency
+cost-router hero          # compares cost before and after routing, then checks the result
 ```
 
-**Prefer one command?** `python3 scripts/quickstart.py` runs the four steps
-above in a managed `.venv`, reproduces the result, and opens the dashboard on
-the port it *actually* binds (it never assumes 8000). Add `--ci` for a headless
-check that verifies the PASS and the accessible Star call-to-action, prints a
-machine-readable ready line, and tears the server down after itself. Still 0
-Azure — only a fresh live call is ever labelled `measured`.
+If you'd rather run one command after cloning, `python3 scripts/quickstart.py` sets up the
+`.venv` for you, checks the result and opens the dashboard. It prints the port it used,
+which may not be 8000. With `--ci` it runs without a browser, checks the PASS result and
+the Star link on the page, prints a line that scripts can parse, and shuts the server down.
+None of this calls Azure, and the result is labeled `measured=false`.
 
-**After install, the first result lands in well under a second** — the
-`cost-router hero --json` segment was observed at **0.12 s** on both supported
-interpreters (CPython 3.11.15 / 3.12.13); a fresh clone plus install added
-roughly **6–9 s** on the same machine. Environment metadata and the full segment
-table → [install guide](docs/en/manual/install.md)
-([한국어](docs/ko/manual/install.md)).
+On our test machine, `cost-router hero --json` took 0.12 s on both supported versions,
+CPython 3.11.15 and 3.12.13. A fresh clone and install added roughly 6–9 s. The
+[install guide](docs/en/manual/install.md) ([한국어](docs/ko/manual/install.md)) lists the
+time for each step and the machine's details.
 
-Both interpreters are held to that claim by CI: each run installs the package
-**non-editable** (`pip install .`) on 3.11 and on 3.12, then runs `cost-router`
-from a directory outside the checkout — so anything the package forgot to ship
-fails the build here instead of failing your clone. Linux runners only, and
-nothing is published to PyPI; `git clone` is still the install path.
+CI checks the install on 3.11 and 3.12, on Linux runners only. It installs the package with
+`pip install .`, not in editable mode, and then runs `cost-router` from a directory outside
+the checkout, so a file we forgot to package breaks the build in CI and not on your machine.
+The package isn't on PyPI, so you have to install it from a `git clone`.
 
 ### Where to go next
 
-- **Drop-in OpenAI proxy** — [OpenAI-compatible local proxy guide](docs/en/manual/openai-proxy.md)
-  ([한국어](docs/ko/manual/openai-proxy.md)) for Ollama / Apple Silicon MLX
-  presets, pre-call spending limit (`429 budget_exceeded`), `X-Cost-Router-*`
-  headers, and hash-chained ledger verification.
-- **Methodology** — [measurement protocol](docs/en/manual/measurement-protocol.md)
-  (what may be called `measured`, sample-size tiers, snapshot/replay contract)
-  and [core concepts](docs/en/manual/concept.md) (한국어:
-  [측정 프로토콜](docs/ko/manual/measurement-protocol.md) ·
-  [핵심 개념](docs/ko/manual/concept.md)).
-- **Model choices** — [candidate order and settings by task](docs/en/manual/experiment-atlas.md)
-  ([한국어](docs/ko/manual/experiment-atlas.md)). Follow one example from its task
-  class to the first passing answer.
-- **Guides** — [install and run](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/manual/install/)
-  ([한국어](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/manual/install/)),
-  then [bring your own tasks](docs/en/manual/customize.md).
+- The [proxy guide](docs/en/manual/openai-proxy.md)
+  ([한국어](docs/ko/manual/openai-proxy.md)) covers the Ollama and Apple Silicon MLX
+  presets, the spending limit (`429 budget_exceeded`), the `X-Cost-Router-*` headers and
+  how to verify the ledger.
+- [Measurement protocol](docs/en/manual/measurement-protocol.md) explains what may be
+  called `measured`, how the sample size limits what a result means, and how saved runs
+  are replayed. [How routing works](docs/en/manual/concept.md) follows one task through the
+  whole decision.
+  (한국어: [측정 절차와 비교 기준](docs/ko/manual/measurement-protocol.md),
+  [모델을 고르는 과정](docs/ko/manual/concept.md))
+- [Candidates and settings by task type](docs/en/manual/experiment-atlas.md)
+  ([한국어](docs/ko/manual/experiment-atlas.md)) follows one example from its task type to
+  the first passing answer.
+- [Run your first offline experiment](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/manual/install/)
+  ([한국어](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/manual/install/))
+  walks through the install. After that,
+  [Preview your own prompts](docs/en/manual/customize.md) shows how to bring your own
+  tasks.
 
 ---
 
-Two honesty rules run through everything: offline runs are **projections over
-synthetic data** (`labels.measured=false`), and only a **fresh live call** is
-ever labeled `measured=true`. The repo is intentionally small — source, tests,
-placeholder configuration, and synthetic samples only; private notes and
-diagrams stay outside Git.
+Offline runs work out projected costs from synthetic data and carry
+`labels.measured=false`. Only a fresh live call is labeled `measured=true`. We keep the
+repo small, with source, tests, placeholder configuration, synthetic samples and the
+published records of our paid runs. Private notes and diagrams stay out of Git.
 
-> **Complementary to the built-in Model Router, not a replacement.** Azure AI
-> Foundry's **Model Router** already picks a model per prompt — one deployment,
-> cross-provider (OpenAI + Grok + DeepSeek + Llama + gpt-oss with no separate
-> deploy; Claude the sole exception), and it works. *Model selection is solved.*
-> This asset is the **layer on top**: it **verifies** the selected result against
-> execution signals (accept only when clean), **escalates** on failure, **governs**
-> multi-model spend before it happens, and makes every decision **auditable**
-> (hash-chained, cost-replayable ledger). It even folds the built-in router in as
-> a first-class candidate arm — an asset that *leverages* the product rather than
-> competing with it.
+Azure AI Foundry has its own Model Router, and this project works alongside it. Model
+Router picks one model per prompt from a single deployment, and it can use OpenAI, Grok,
+DeepSeek, Llama and gpt-oss models without separate deployments (Claude is the only
+exception). This repo takes over after that pick. It accepts the answer only if the checks
+pass and otherwise moves to a stronger model, and it applies the spending limit before it
+calls more than one. It can save each decision in a hash-chained ledger, so the costs can be
+recalculated later. You can also put a Model Router deployment into a comparison as one of
+the routes.
 
 ## Requirements
 
-- **Python 3.11 or 3.12** — the router uses `StrEnum`, so 3.10 fails to import.
-  Check first with `python3 --version`. Newer interpreters are not claimed
-  because they are not run in CI, so `pip` declines them at install time rather
-  than letting an untested version fail later.
-- `git`, plus network access for a one-time install (the only core dependency
-  is `pyyaml`).
+- Python 3.11 or 3.12. Version 3.10 can't import the router, because it has no `StrEnum`.
+  We don't run newer versions in CI, and `pip` refuses to install on them. Check yours
+  first with `python3 --version`.
+- `git`, plus network access for a one-time install. The only core dependency is `pyyaml`.
 
-## Offline preview in depth
+## The offline example in more detail
 
-`cost-router hero` runs the default experiment — cost against pass rate — as a
-**deterministic offline projection over synthetic data** (`labels.measured=false`)
-— a *preview*, not a measurement. It prints a before/after, one representative
-task, and a reproducibility self-check (it exits non-zero if the projection ever
-drifts below the contracted floor). In its output and in every `expect` field,
-`coverage` is the offline **pass rate**: tasks a model passed ÷ tasks counted.
+`cost-router hero` runs the default experiment, which compares cost with pass rate on
+synthetic data. It's a projection that comes out the same every time, and nothing in it is
+measured (`labels.measured=false`). It prints the cost before and after routing and one
+example task, then checks the result against the limits in the experiment file. If the
+result falls below them, it exits with an error. In the output and in every `expect`
+field, `coverage` means the offline pass rate, which is the number of tasks a model passed
+divided by the number of tasks counted.
 
 ```bash
 cost-router hero
-cost-router hero --serve --port 8000   # dashboard; auto-falls back if the port is busy
+cost-router hero --serve --port 8000   # starts the dashboard, on another port if 8000 is busy
 ```
 
-## Make it real — your own Foundry deployments
+## Run it on your own Foundry deployments
 
-> **Status: target / in progress.** The existing-Foundry journey below works
-> today, but its end-to-end release gate is not yet in place, so treat the
-> timings as a target rather than a promise. The offline path above is the
-> guaranteed one.
+> **Status: in progress.** The steps below work with an existing Foundry deployment, but
+> we don't have a release check that runs them from start to finish, so we can't promise
+> how long they take. The offline example above does have one.
 
-The preview above is synthetic. To route against **your** deployed Azure AI
-Foundry models, register them in a fleet config, pick which one plays each arm
-(router/cheapest/premium/ensemble), and run the live four-way comparison — real
-calls → real token usage → `measured=true`:
+The example above uses synthetic data. To route requests to the Azure AI Foundry models
+you've deployed, register them in a fleet config and choose which one plays each role
+(router, cheapest, premium and ensemble). Then run the live four-way comparison. It makes
+real, billable calls, uses the token counts they return, and labels the result
+`measured=true`:
 
 ```bash
-cost-router models list        # your deployed-model catalog + current role assignment
+cost-router models list        # the models in the fleet config and the role each one has
 cost-router models select --premium gpt-5.4 --ensemble gpt-5.4-nano,gpt-5.4-mini,gpt-5.4
 cost-router foundry arena --fleet .foundry-fleet.local.yaml --live
 ```
 
-To install the credentialed extra and print these next steps in order, run
-`python3 scripts/quickstart.py --foundry` (it installs `.[foundry]` and then
-hands off — it makes no Azure call itself; you run `doctor` and the smoke when
-you're ready).
+`python3 scripts/quickstart.py --foundry` installs the `.[foundry]` extra and prints the
+next steps in order. It makes no Azure call itself and leaves `doctor` and a paid smoke
+test (one call) for you to run when you're ready.
 
-See [**Fleet — register & select your models**](#fleet--register--select-your-models)
-below for the config format, the terminal `/model` picker, dashboard selection,
-and a single-deployment smoke test. Only a fresh live call is ever labeled
-`measured=true`; everything offline stays an honest projection.
+[Register and select your models](#register-and-select-your-models) below covers the
+config format, the terminal `/model` picker, choosing models in the dashboard, and a smoke
+test for a single deployment.
 
-Prefer a **browser, one-button** flow instead of the CLI? `cost-router dashboard
---live` serves the *same* dashboard bound to `127.0.0.1` with a session token —
-**no credential ever touches the browser** (Entra is read from `az login`):
+You can also start a paid run from the browser. `cost-router dashboard --live` serves the
+same dashboard on `127.0.0.1` with a session token. It gets your Entra sign-in from
+`az login`, and no credential passes through the browser:
 
 ```bash
-az login                      # keyless Entra — no credential field in the browser
-cost-router dashboard --live  # 127.0.0.1 + random port + a session-token URL
+az login                      # Entra sign-in; the page has no credential field
+cost-router dashboard --live  # prints a 127.0.0.1 URL with a random port and a session token
 ```
 
-Connection check → the exact prompts + dry-run cost → **approve and run** → live
-progress → snapshot replay — then seal and re-verify the spend with
-`cost-router ledger measured-replay`. Nothing is billed until you approve. This is
-the clone → `.env` → one-button path;
-the public page linked above is an **interactive offline demo** — a read-only
-replay of an already-measured run, not a live paid dashboard. Full recipe: the
-[local browser run screen & customization guide](docs/en/manual/customize.md) and the
-[end-to-end Foundry setup](docs/en/manual/foundry-setup.md) (한국어:
-[커스터마이징](docs/ko/manual/customize.md) ·
-[Foundry 설정](docs/ko/manual/foundry-setup.md)).
+A paid run needs a run plan, so add `--config .foundry.local.yaml` to the second command.
+Without a plan you can look around, but the server refuses to start the run. The page checks
+the connection and shows the prompts with an estimated cost. Nothing is billed until you
+approve and run. You then see the progress, and when the run ends the page replays the saved
+record to verify it. The setup, from `.env` to approval, is in
+[Preview your own prompts](docs/en/manual/customize.md) and
+[Prepare Foundry access](docs/en/manual/foundry-setup.md) (한국어:
+[내 프롬프트 미리 확인하기](docs/ko/manual/customize.md),
+[Foundry 접근 준비하기](docs/ko/manual/foundry-setup.md)).
 
-## The experiment arc — honest by construction
+If you saved a four-way comparison to a ledger from the terminal, you can recalculate its
+costs with `cost-router ledger measured-replay`. The public demo linked at the top of this
+page only replays a finished run and can't make paid calls.
 
-Thirteen write-ups test when cost-aware routing lowers cost and when it does not.
-Six of them are named YAML experiments you can run in one command
-(`cost-router experiment run <name>`); the rest are driven by `policy regression`,
-`foundry arena`, and the measured commands. Experiments 01–08 are deterministic
-offline projections over synthetic data (`labels.measured=false`). For those
-projections, the router's cost counts selected answers, not all attempts.
-Experiments 09–13 follow **measured** Foundry runs (`evidence_tier = directional`).
-Experiment 10 verifies the records from 09 without new calls. The three paid
-router-mode comparisons follow the table.
+## The 13 experiments
 
-| # | Experiment | Question it answers | Result |
+We wrote up 13 experiments on when routing by cost saves money and when it doesn't. Six of
+them are YAML files you can run with one command (`cost-router experiment run <name>`). The
+rest use other commands, such as `policy regression`, `foundry arena` and the ones for
+measured runs.
+
+Experiments 01–08 are offline projections over synthetic data (`labels.measured=false`).
+Their router cost counts only the selected answers and leaves out the other attempts.
+Experiments 09–13 are based on real Foundry runs (`evidence_tier = directional`).
+Experiment 10 made no new calls and checked a run we had saved on the same day as 09. The
+three paid comparisons, 11 to 13, have their own table further down.
+
+| # | Experiment | What we tried | Result |
 | --- | --- | --- | --- |
-| 01 | [Try-cheap-first routing](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/01-hero/) | Routing on a realistic 100-task workload? | 100% pass rate, **−25.5%** cost |
-| 02 | [Curated](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/02-curated/) | Five tasks you can follow by eye? | 100% pass rate, **−56.7%** cost |
-| 03 | [Dropping a fallback](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/03-coverage-cliff/) | Delete the expensive fallback to save more? | cost falls, but the pass rate drops **100% → 67%** |
-| 04 | [No free lunch](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/04-no-free-lunch/) | A workload where only the top model passes? | 100% pass rate, **0%** saved |
-| 05 | [All-candidate call cost](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/05-ensemble-fanout/) | What does "just ensemble every model" really cost? | 100% pass rate, **−47%** — all candidate calls cost **3.74×** the winner |
-| 06 | [Stopping at the first pass](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/06-fanout-dial/) | Can we try fewer candidates? | Same six choices as 05, **20 → 13** attempts, **$0.50 → $0.19** counting every attempt |
-| 07 | [One pick vs checked routing](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/07-model-router/) | Choose up front or check before choosing? | **52% → 100%** pass rate on 100 synthetic tasks; not a product measurement |
-| 08 | [One problem, four routing strategies](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/08-arena/) | Which patch passes, at what cost and after what wait? | Sequential routing gives the **cheapest passing** answer but the **longest wait**. Both cost and latency are projections. |
-| 09 | [Live routing proof](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/09-live-routing-proof/) *(measured)* | Connected to a real Foundry Model Router, what does it actually pick? | one `model-router` deployment really split to **`gpt-5.4` (×3) and `grok-4-1-fast-reasoning` (×2)** — the repo's **first `measured = true`** run, keyless Entra |
-| 10 | [Measured ledger](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/10-measured-ledger/) *(measured)* | Once it's measured, can anyone re-verify the record wasn't tampered with? | the live run is sealed into a **hash-chained, cost-replayable** ledger — `measured-replay` re-derives every amount from token usage × a pinned rate card; **one edited byte fails it**, the offline ledger stays untouched. Integrity, not a cost claim: the router arm's amounts are **pricing-incomplete** and carry a versioned annotation that every renderer enforces |
+| 01 | [Trying the cheapest model first](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/01-hero/) | Route 100 synthetic coding tasks, cheapest candidate first | 100% pass rate at 25.5% lower cost |
+| 02 | [Following five routing decisions](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/02-curated/) | Route five tasks that are easy to follow by eye | 100% pass rate at 56.7% lower cost |
+| 03 | [Dropping two expensive models lost 33 tasks](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/03-coverage-cliff/) | Remove the two most expensive models to save more | Cost falls, but the pass rate drops from 100% to 67% |
+| 04 | [Six tasks where routing saved nothing](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/04-no-free-lunch/) | Route tasks that only the most expensive candidate passes | 100% pass rate, 0% saved |
+| 05 | [What it costs to call every candidate](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/05-ensemble-fanout/) | Call every candidate for six tasks and keep one answer each | 100% pass rate. The selected answers cost 47% less than always using the most expensive candidate, but all the calls together cost 3.74 times as much as the selected answers |
+| 06 | [Stopping at the first pass](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/06-fanout-dial/) | Try the candidates one by one on the same six tasks | Same six choices as 05 in 13 attempts instead of 20. Counting every attempt, the cost fell from $0.50 to $0.19 |
+| 07 | [Picking once versus checking first](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/07-model-router/) | Pick a model up front, or check the answers before choosing | On 100 synthetic tasks, picking once passed 52% and checking first passed 100%. This isn't a product measurement |
+| 08 | [The cheapest passing approach took the longest](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/08-arena/) | Handle one patch in four ways and compare cost and wait | Trying candidates in order gives the cheapest passing answer and the longest wait. Both cost and latency are projections |
+| 09 | [Our first five Model Router requests](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/09-live-routing-proof/) *(measured)* | Send five prompts to a real Foundry Model Router deployment | One `model-router` deployment sent 3 requests to `gpt-5.4` and 2 to `grok-4-1-fast-reasoning`. This was the repo's first `measured = true` run, with an Entra sign-in and no API key |
+| 10 | [Verifying the saved calls](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/10-measured-ledger/) *(measured)* | Check a saved run of the same five prompts, sent four ways on the day of 09 | All five records in the hash-chained ledger are intact. `measured-replay` recalculates the cost of each call from its saved token usage and rates, and fails if a record was edited. The router's costs in it are incomplete, and a versioned note makes every report say so. Offline runs have their own ledger |
 
-**The paid router-mode track — experiments 11, 12 and 13.** Three runs of the same
-comparison: the Model Router's Cost, Balanced and Quality modes against calling
-`gpt-5.6-sol` directly, over the 24 coding tasks in
-[`benchmarks/original-coding/`](benchmarks/original-coding/README.md) at n=3.
+Experiments 11, 12 and 13 are three paid runs of the same comparison. Each of them sent the 24
+coding tasks in [`benchmarks/original-coding/`](benchmarks/original-coding/README.md)
+through Model Router's Cost, Balanced and Quality modes and directly to `gpt-5.6-sol`,
+three times per route (n=3).
 
 | # | Run | Outcome |
 | --- | --- | --- |
-| 11 | [Router three modes · run 1](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/11-router-modes-void/) *(measured)* | **VOID**, and the void is kept published. Two independently sufficient failures: the quality arm graded **79.2% (57/72)**, below the 90% floor, and **43.4% of cells** were unpriced, leaving two arms cost-incomplete |
-| 12 | [Router three modes · run 2](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/12-router-modes-measured/) *(measured)* | the publishable run — every gate passed, `cost < balanced < premium < quality`, and the site's published **95.2%** savings figure comes from here |
-| 13 | [Router three modes · run 3](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/13-router-modes-rate-card-gap/) *(measured)* | With a longer read timeout, timeouts fell from 11 to 1. The responding models changed too: 12 Balanced replies came from `gpt-5.6-terra`, missing from our rate card. No cost claim for Balanced. |
+| 11 | [The first comparison, which we voided](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/11-router-modes-void/) *(measured)* | Void, but we keep it published. Only 79.2% (57/72) of the Quality attempts could be graded, below the 90% floor. Separately, 43.4% of all attempts couldn't be priced, which left two routes with incomplete costs. Either problem was enough to void the run |
+| 12 | [Cost and pass rate on four routes](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/12-router-modes-measured/) *(measured)* | This run is publishable. It passed every check we had set, and the costs came out as `cost < balanced < premium < quality`. The 95.2% saving published on the site comes from here |
+| 13 | [Running the comparison again with a longer timeout](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/13-router-modes-rate-card-gap/) *(measured)* | We raised the read timeout, and timeouts fell from 11 to 1. The models that answered changed too. Twelve Balanced replies came from `gpt-5.6-terra`, which wasn't in our rate card, so we make no cost claim for Balanced |
 
-Experiments 01–02 show lower cost; 03–07 test ways that result can fail or cost
-more; 08 compares four approaches on one task and adds illustrative latency; 09–13
-document paid requests and their verification. Each `expect` contract fails CI if
-the projection drifts, including a ceiling that rejects an implausibly large saving
-and a floor that requires escalation to recover the pass rate; the measured runs are held
-instead by preregistered gates, and a run that misses one is published as void
-rather than dropped.
-Filter all 13 notes on the [experiment board](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/)
-([실험 보드](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/lab-notebook/)),
-or read [why we ran the same 24 tasks three times](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/story-arc/)
-([한국어](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/lab-notebook/story-arc/)).
+Routing costs less in experiments 01 and 02. Experiments 03–07 test how that can fail or end
+up costing more, and 08 compares four approaches on one task with illustrative latency.
+Experiments 09–13 document the paid requests and how we verified them.
 
-## Bring your own deployments
+Each YAML file has an `expect` block, and CI fails if a result drifts outside its limits.
+One limit rejects a saving that is implausibly large, and another sets how far the router's
+pass rate has to stay above that of picking once. For the paid comparisons we committed the
+pass/fail rules before each run. A run that fails them is published as void instead of
+being dropped, as experiment 11 was.
 
-This repo attaches to Foundry deployments you **already have**; it provisions
-nothing. To add an arm, put its **deployment name** in a fleet YAML
-(`samples/fleet/*.yaml`) — that is the whole bring-your-own-route step. The
-built-in **Model Router** arm needs no extra deployment: a single `model-router`
-deployment already routes cross-provider (OpenAI · xAI · DeepSeek · Meta)
-internally. This repo then checks the selected result, retries after failure, limits
-spending, and records the decision instead of re-deploying those models.
+[All 13 experiments](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/)
+([전체 실험 13개](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/lab-notebook/))
+lets you filter the notes, and
+[Why we ran the same 24 tasks three times](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/lab-notebook/story-arc/)
+([한국어](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/lab-notebook/story-arc/))
+explains what changed between experiments 11, 12 and 13.
+
+## Adding a deployment
+
+The repo works with Foundry deployments you already have and creates none of its own. To add
+one to the four-way comparison, list its deployment name in a fleet YAML file
+(`samples/fleet/*.yaml`) and give it a role. Model Router needs no extra deployments,
+because a single `model-router` deployment already routes across providers (OpenAI, xAI,
+DeepSeek and Meta). The repo leaves the choice among them to the router. It checks the
+answer that comes back, tries another model after a failure, limits spending and records
+the decision.
 
 ## Usage
 
-Install with dev tools (ruff, pytest) when you want to run the suite:
+Install the dev tools (ruff and pytest) if you want to run the test suite:
 
 ```bash
 make dev            # or: pip install -e ".[dev]"
 ```
 
-Replay routing over the sample workload and summarize cost vs. baseline:
+Replay the routing decisions on the sample tasks and compare the cost with the baseline:
 
 ```bash
-cost-router replay              # curated sample fixture
-cost-router replay --synth      # deterministic signals for the whole workload
+cost-router replay              # five sample tasks with saved check results
+cost-router replay --synth      # the whole workload with generated check results
 cost-router route-once --task-id t-0003
-cost-router evals --synth       # routed vs. always-most-expensive baseline
+cost-router evals --synth       # compared with the most expensive candidate on every task
 ```
 
-### Experiments
+### Named experiments
 
-A named experiment is a small YAML (`experiments/*.yaml`) that pins a workload,
-its offline signals, pricing, and policy, plus an `expect` block of
-reproducibility criteria. See [`experiments/`](experiments/) and the
-[experiment configuration reference](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/manual/experiments/)
-([한국어](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/manual/experiments/)).
+A named experiment is a small YAML file (`experiments/*.yaml`). It fixes the workload, its
+offline check results, the rates and the policy, and an `expect` block sets the limits the
+result has to stay within. The files are in [`experiments/`](experiments/), and
+[Test a routing rule with YAML](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/manual/experiments/)
+([한국어](https://hyeonsangjeon.github.io/foundry-cost-aware-model-routing/ko/manual/experiments/))
+describes the settings.
 
 ```bash
 cost-router experiment list          # list available experiments
@@ -351,96 +365,95 @@ cost-router experiment run curated   # run one by name
 cost-router experiment run hero --json
 ```
 
-The hard-workload boundary: only the top model passes, so routing keeps a full
-pass rate but saves **0%**. A two-sided `expect` contract fails CI if a future change
-reports a saving here (lab notebook:
-[Experiment 04 · When every task is hard, there is no saving](docs/en/lab-notebook/04-no-free-lunch.md)):
+Experiment 04 has six hard tasks that only the top model passes. Routing keeps the full pass
+rate there but saves 0%, and CI fails if a change ever reports a saving
+([04 Six tasks where routing saved nothing](docs/en/lab-notebook/04-no-free-lunch.md)):
 
 ```bash
 cost-router experiment run limits    # coverage 100.0% · saved 0.0%
 ```
 
-The honest counter-example — deleting the expensive fallback models looks
-cheaper but drops the pass rate from 100% to 67% (lab notebook:
-[Experiment 03 · Dropping a fallback](docs/en/lab-notebook/03-coverage-cliff.md)):
+Removing the expensive models from the policy looks cheaper, but the pass rate drops from
+100% to 67%
+([03 Dropping two expensive models lost 33 tasks](docs/en/lab-notebook/03-coverage-cliff.md)):
 
 ```bash
 cost-router policy regression --candidate experiments/policies/cost-cut.yaml --synth
 ```
 
-All-candidate call cost: compare mode calls every candidate on high-value tasks but
-counts only the selected answer in the projection. `src/router/metrics.py` also sums every
-candidate call and records the difference for the web app and historical dashboard
-(lab notebook:
-[Experiment 05 · Calling several models at once multiplies the cost](docs/en/lab-notebook/05-ensemble-fanout.md)):
+On high-value tasks the router calls every candidate (compare mode), but the projected cost
+counts only the answer it selected. `src/router/metrics.py` also adds up all the candidate
+calls and records the difference for the dashboard and its run history
+([05 What it costs to call every candidate](docs/en/lab-notebook/05-ensemble-fanout.md)):
 
 ```bash
-cost-router experiment run ensemble          # 100% coverage, −47% — but fan-out is 3.74× the winner
+cost-router experiment run ensemble          # 100% coverage, −47%, but all calls cost 3.74× the selected ones
 cost-router metrics emit ensemble            # Azure Monitor / OTel metric records (offline, measured=false)
 cost-router experiment run ensemble --metrics-store runs.jsonl
 cost-router metrics history --store runs.jsonl
 ```
 
-Raising `compare_min_value` from 0.75 to 1.10 turns off parallel comparisons
-on these six tasks. The pass rate (100%) and selected cost ($0.13) stay the
-same. The extra cost of comparing all candidates falls from $0.36 to zero,
-but seven unsuccessful sequential attempts still cost about $0.05. Experiment
-06 checks the parallel cost ratio with a `max_tax_ratio` ceiling (lab notebook:
-[Experiment 06 · When is it worth calling several models](docs/en/lab-notebook/06-fanout-dial.md)):
+Experiment 06 takes the six tasks from 05 and raises `compare_min_value` from 0.75 to 1.10,
+which turns off the parallel comparisons. The pass rate (100%) and the selected cost
+($0.13) stay the same. The extra cost of comparing all candidates falls from $0.36 to zero,
+although the seven failed attempts made in sequence cost about $0.05. The experiment fails
+if the parallel cost ratio goes above its `max_tax_ratio` ceiling
+([06 Stopping at the first pass](docs/en/lab-notebook/06-fanout-dial.md)):
 
 ```bash
 cost-router experiment run adaptive          # six passes in 13 attempts
 ```
 
-In experiment 09, a Foundry **Model Router** deployment selected one backend
-per request. The response identified the model, but not the selection rule.
-The repo's ordered strategy is different: it can try another candidate after a
-failed check.
+In experiment 09, a Foundry Model Router deployment selected one model for each request.
+The reply named the model but not the rule behind the choice. The ordered approach in this
+repo works differently, because it can try another candidate after a failed check.
 
-Experiment 07 adds a generic **single-call** arm over synthetic tasks
-(`measured=false`), not a product measurement. It reaches a **52%** pass rate;
-the default policy reaches **100%** with 74 sequential decisions and 26 full
-comparisons. The `min_escalation_gain` contract checks that the observed **48 percentage point**
-gap clears a 30-point minimum (lab notebook:
-[Experiment 07 · One pick vs checked routing](docs/en/lab-notebook/07-model-router.md)):
+Experiment 07 adds a generic approach that picks one model per task and stops there. It
+runs on synthetic tasks (`measured=false`) and doesn't measure a product. Picking once
+reaches a 52% pass rate, while the default policy reaches 100% by trying candidates in
+order on 74 tasks and comparing all of them on 26. The `min_escalation_gain` setting checks
+that the gap, 48 percentage points here, clears a 30-point minimum
+([07 Picking once versus checking first](docs/en/lab-notebook/07-model-router.md)):
 
 ```bash
-cost-router experiment run single-call       # 100% coverage, −25.5% — escalation gain +48.0 percentage points
+cost-router experiment run single-call       # 100% coverage, −25.5%, escalation gain +48.0 percentage points
 ```
 
-The live measurement adapter — turning those env-gated decisions into **measured
-usage**. `cost-router foundry live` prices a Model Router run on the endpoint's
-**real token usage** (not synthetic tokens): the recorded snapshot reports
-`$0.02` (avg `$0.0041`/task) as **pricing-incomplete historical output**, with no
-pass rate at all — usage is measured; correctness needs a grader. Model
-Router billing is composite (a router input-token markup **plus** the resolved
-model's charges) and the pinned rate card declares no markup, so every routed
-amount omits one billed component. The CLI marks those figures `†` and refuses
-to publish a router savings claim; if the versioned annotation
+`cost-router foundry live` calculates the cost of a Model Router run from the token usage
+the endpoint reported. By default it replays a saved run, which works offline and gives the
+same output every time. It calls Azure only when you add `--live`, and only that result is
+labeled `measured=true`.
+
+For the saved run it prints `$0.02` (avg `$0.0041`/task), and that amount is incomplete.
+Model Router is billed in two parts, a markup on the router's input tokens and the charges
+of the model that answered. The rate card used here has no rate for the markup, which leaves
+one part out of every routed amount. The CLI marks these amounts with `†` and refuses to
+publish a saving for the router. It shows no pass rate at all, because the answers weren't
+graded. Direct calls don't pay the markup, and their amounts aren't affected.
+
+A versioned note
 ([`samples/annotations/legacy-router-pricing.annotation.json`](samples/annotations/legacy-router-pricing.annotation.json))
-is missing or its hashes drift, every renderer, publisher and replay **fails
-closed**. Direct-model arms are never charged the markup and are unaffected.
-`measured=true` is reserved for a genuine
-live call; without credentials it replays a recorded snapshot so the path stays
-offline/deterministic. Secrets are never printed — `foundry status` masks them
-(manual: [the live measurement adapter](docs/en/manual/foundry-live.md) ·
-[한국어](docs/ko/manual/foundry-live.md)):
+records what is missing. If the note is gone, or its hashes don't match the saved files, the
+reports withhold the router cost and the ledger replay fails. `foundry status` masks secrets
+in its output. The manual page for these commands is
+[Read a saved Model Router response](docs/en/manual/foundry-live.md)
+([한국어](docs/ko/manual/foundry-live.md)):
 
 ```bash
-cost-router foundry status                   # redacted config + live-call readiness
-cost-router foundry live                      # recorded snapshot (offline, measured=false)
-cost-router foundry live --store runs.jsonl   # record into the historical dashboard
+cost-router foundry status                   # masked config, and whether live calls are set up
+cost-router foundry live                      # replays the saved run (offline, measured=false)
+cost-router foundry live --store runs.jsonl   # also saves the summary to runs.jsonl
 cost-router foundry live --live --workload my-prompts.jsonl \
-  --pricing samples/pricing/your-tenant.yaml  # real Azure calls → measured=true
+  --pricing samples/pricing/your-tenant.yaml  # real Azure calls (measured=true)
 ```
 
-### The 30-second before / after
+### Cost before and after routing
 
-`make replay-all` (and `cost-router replay --synth`) end with a before/after
-block: one column is the **premium-on-every-task baseline**, which bills the most
-expensive candidate for every task and which the output labels `naive`; the other
-column is cost-aware routing (cheapest candidate that passes its own
-checks, escalate only on failure). Over the full 100-row synthetic workload:
+`make replay-all` and `cost-router replay --synth` end by comparing two costs. The first is
+the premium baseline, which uses the most expensive candidate for every task and is labeled
+`naive` in the output. The second is cost-aware routing, which keeps the cheapest candidate
+that passes its checks and moves to a stronger one only after a failure. On the full
+synthetic workload of 100 tasks:
 
 ```bash
 cost-router replay --workload samples/telemetry/mixed-coding-workload.sample.jsonl --synth
@@ -454,11 +467,11 @@ before / after  (offline projection over synthetic data; labels.measured=false)
   strategy  single-route=74 ensemble=26  |  clean-first=19 compared=18 escalated=55 tie-broken=8
 ```
 
-These numbers are an **offline projection over synthetic data**, not a measured
-result — every trace carries `labels.measured=false`. Real savings depend on
-your own workload mix and rates. All model names are generic placeholders.
+These costs are projected from synthetic data, and every trace carries
+`labels.measured=false`. What you would save depends on your own tasks and rates. All model
+names are placeholders.
 
-The same flows are available without installing, via `make` or `python -m router`:
+The same commands are available through `make`, or as `python -m router`:
 
 ```bash
 make replay        make replay-all      # full workload (deterministic synth signals)
@@ -466,43 +479,46 @@ make evals         make evals-all
 make check         make test            # validation gate / pytest
 ```
 
-With `--synth`, offline check signals are derived deterministically from each
-task's class, difficulty, and policy priors, so the full workload replays
-identically every time. All model names are generic placeholders.
+With `--synth`, the check results are generated from each task's class and difficulty and
+from the policy's assumed pass rates. The full workload therefore replays the same way every
+time.
 
-## Audit ledger & single-call baselines
+## Audit ledger and single-call baselines
 
-Record every decision from a replay (or one task) to an append-only JSONL ledger,
-then re-run the stored selection inputs and verify the canonical final payload:
+You can save every decision from a replay, or from a single task, to an append-only JSONL
+ledger. `cost-router` can then make the decisions again from the saved inputs and check that
+the results match:
 
 ```bash
 cost-router replay --synth --ledger reports/routing.local.jsonl
 cost-router ledger replay --ledger reports/routing.local.jsonl
 ```
 
-The ledger stores policy/pricing hashes, normalized task risk/difficulty,
-candidate order and signals, the gate decision, chosen model/cost, and honest
-offline labels. Verification passes only when all stored decisions reproduce
-byte-for-byte and required-field completeness is at least 99%.
+Each record holds hashes of the policy and the rates, the task's risk and difficulty, and
+the candidates in order with their check results. It also has the budget decision, the
+chosen model and its cost, and a label that marks the run as offline. Verification passes
+only if every decision comes out byte for byte the same and at least 99% of the required
+fields are present.
 
-The current router selects one execution from **precomputed offline signals**;
-those signal inspections are not model calls. Ledger cost therefore uses the
-explicit `selected-execution-only` billing basis. A future live fan-out layer
-must account for every panel/judge call separately.
+In an offline replay the router reads check results that were prepared in advance, so
+looking at a candidate isn't a model call. The ledger counts only the selected answer's cost
+and says so with the billing basis `selected-execution-only`. A live version that called
+several models would have to count each of those calls, and any calls that judge the answers,
+separately.
 
-Replay/eval summaries also expose three transparent **illustrative equivalents**
-for single-call comparisons: `cost` picks each class's cheapest candidate,
-`balanced` its middle candidate, and `quality` its most expensive candidate.
-They are deterministic placeholder baselines, not claims about a managed
-router's internal implementation.
+The replay and eval summaries also include three simple baselines that make one call per
+task. `cost` picks the cheapest candidate in each task class, `balanced` the middle one and
+`quality` the most expensive one. They are fixed placeholder rules for comparison and say
+nothing about how a managed router works inside.
 
-## Fleet — register & select your models
+## Register and select your models
 
-The live four-way comparison (`cost-router foundry arena`) and the dashboard build
-their four strategy arms from a **fleet config**: which *deployed* Azure AI
-Foundry model plays each role — the **router (main)**, the **cheapest** floor,
-the **premium** ceiling, and the **ensemble** fan-out. This is the "register
-your models" step, and it lives in a small YAML you own:
+The live four-way comparison (`cost-router foundry arena`) and the dashboard read a fleet
+config. This is a small YAML file where you list your deployed Azure AI Foundry models and
+give them roles. There are four roles: the router (labeled main), the cheapest model, the
+premium model, and the ensemble, which is a group of models called in parallel. Each role
+becomes one arm of the comparison, meaning one strategy that runs on the same tasks. The
+file is yours to edit and looks like this:
 
 ```yaml
 # samples/fleet/foundry-5series.fleet.yaml
@@ -517,57 +533,57 @@ roles:
   ensemble: [gpt-5.4-nano, gpt-5.4-mini, gpt-5.4]
 ```
 
-`name` is the logical/pricing key; `deployment` is the Azure deployment name the
-live client calls (decoupled on purpose). Point any run at your file with
-`--fleet PATH` or `FOUNDRY_FLEET_PATH`; with neither, the bundled sample (then a
-safe in-code default) is used.
+`name` is what the roles refer to, and `deployment` is the Azure deployment the live client
+calls. The two can differ. The cost is looked up under the model named in the reply. Use
+your own file by passing `--fleet PATH` or setting `FOUNDRY_FLEET_PATH`. Without either, the
+bundled sample is used, and if that is missing, a default built into the code.
 
-**Select from the terminal** — inspect the catalog, then pick each arm (an
-interactive `/model` picker, or non-interactive flags). The choice is saved to a
-gitignored `.foundry-fleet.local.yaml`:
+In the terminal you can list the models and then pick one for each role, either in the
+interactive `/model` picker or with flags. The choice is saved to
+`.foundry-fleet.local.yaml`, which Git ignores:
 
 ```bash
-cost-router models list          # catalog + current role assignment + live readiness
-cost-router models select        # interactive: enter a number or name per arm
+cost-router models list          # models, roles, and whether live calls are set up
+cost-router models select        # interactive: enter a number or name for each role
 cost-router models select --premium gpt-5.4 --ensemble gpt-5.4-nano,gpt-5.4-mini,gpt-5.4
-cost-router foundry arena --fleet .foundry-fleet.local.yaml --live   # measure YOUR models
+cost-router foundry arena --fleet .foundry-fleet.local.yaml --live   # measure your own models
 ```
 
-**Select from the dashboard** — the "Fleet & live routing" panel lists the same
-catalog with dropdowns for router/cheapest/premium and ensemble checkboxes.
-"Run selection" replays the committed measured snapshot (honestly relabeled
-`measured = false`, `provenance = recorded` — the web path never makes paid
-calls) and prints the exact terminal command to measure your selection live.
+The dashboard also has a panel for assigning models to roles, with dropdowns for router,
+cheapest and premium and checkboxes for the ensemble. Whatever you pick, its button replays
+the same saved Foundry run, labeled `measured = false` and `provenance = recorded`. It also
+shows the terminal command that would measure your selection live. This panel never makes
+paid calls.
 
-> **Only one deployment?** Copy `samples/fleet/single-deployment.example.yaml`,
-> point every arm at your one model, and you can still prove the whole live path
-> end-to-end (keyless Entra → real call → token usage → priced → hash-chained
-> ledger). Every arm ties — that is the point of a single-deployment smoke.
+If you have only one deployment, copy `samples/fleet/single-deployment.example.yaml` and
+point every role at your model. That is enough to test the whole live path: the Entra
+sign-in, a real call, its token usage, the calculated cost and the hash-chained ledger.
+Since every role then calls the same model, the results can't be used to compare models.
 
-## Service
+## HTTP service
 
-The same routing pipeline is available as a small offline HTTP service built on
-the Python standard library (no web framework, no provider calls):
+The same routing code also runs as a small offline HTTP service. It is built on the Python
+standard library, uses no web framework and never calls a model provider:
 
 ```bash
 cost-router serve --host 127.0.0.1 --port 8000   # or: make serve
 ```
 
-If the port is already in use, the server falls back to the next free port and
-prints the actual URL instead of crashing.
+If the port is already in use, the server moves to the next free one and prints the URL.
 
-Endpoints (all JSON, all deterministic and network-free):
+These endpoints return JSON, need no network and give the same answer for the same request:
 
 | Method | Path           | Purpose                                                  |
 | ------ | -------------- | -------------------------------------------------------- |
-| GET    | `/healthz`     | Liveness probe.                                          |
-| GET    | `/policy`      | Policy version and ordered candidates per task class.    |
-| GET    | `/fleet`       | Model catalog, current role assignment, and live readiness. |
-| POST   | `/fleet/run`   | Validate a selected role assignment; replay the recorded four-way comparison. |
-| POST   | `/route`       | Route one task payload, return its routing trace.        |
-| POST   | `/batch-route` | Route many task payloads, return traces plus a summary.  |
+| GET    | `/healthz`     | Check that the server is running.                        |
+| GET    | `/policy`      | Policy version and the ordered candidates for each task class. |
+| GET    | `/fleet`       | The models, their current roles, and whether live calls are set up. |
+| POST   | `/fleet/run`   | Validate a role assignment and replay the recorded four-way comparison. |
+| POST   | `/route`       | Route one task and return its trace.                     |
+| POST   | `/batch-route` | Route several tasks and return their traces and a summary. |
 
-Route a single task (synthesizing offline check signals when none are supplied):
+This request routes a single task. It comes without check results, so the server generates
+them:
 
 ```bash
 curl -s http://127.0.0.1:8000/route \
@@ -577,25 +593,26 @@ curl -s http://127.0.0.1:8000/route \
        "synth": true}'
 ```
 
-`pricing` accepts `"illustrative"` (default, bundled sample rates) or `"none"`
-to omit cost estimates. Provide `signals` per model to override the synthesized
-offline checks. `/batch-route` takes a `tasks` array and returns the same
-aggregate summary as `cost-router evals`.
+`pricing` accepts `"illustrative"`, the default, which uses the bundled sample rates, or
+`"none"`, which leaves out cost estimates. To use your own check results, send `signals` for
+each model. `/batch-route` takes a `tasks` array. Its summary has the pass rate, the total
+cost and counts by mode and reason, but not the baseline comparison that `cost-router evals`
+prints.
 
 ### Container
 
-A public-safe image runs the offline service with no secrets or local notes in
-its build context:
+The container image runs the offline service. It can be made public, because its build
+context has no secrets or local notes:
 
 ```bash
 make docker-build          # docker build -t cost-router:local .
 make docker-run            # serves on http://127.0.0.1:8000
 ```
 
-## Policy ops & regression guard
+## Policy commands and regression checks
 
-Inspect, validate, diff, and simulate routing policies — and check cost and
-pass-rate regressions before changing one:
+These commands show, validate, compare and simulate routing policies. Run the last one
+before you change a policy, to see what happens to cost and pass rate:
 
 ```bash
 cost-router policy show
@@ -605,28 +622,27 @@ cost-router policy simulate --policy samples/policy/candidate.example.yaml --syn
 cost-router policy regression --candidate samples/policy/candidate.example.yaml --synth
 ```
 
-`replay`, `route-once`, `evals`, and `serve` all accept an optional `--policy PATH`.
-Resolution precedence is **CLI `--policy` > `COST_ROUTER_POLICY` env var > bundled
-seed**; the service binds whichever policy was chosen at startup (requests can't
-pick a file).
+`replay`, `route-once`, `evals` and `serve` all accept an optional `--policy PATH`. If you
+leave out `--policy`, they use the file named in the `COST_ROUTER_POLICY` environment
+variable, and otherwise the bundled policy. The service loads its policy at startup, and a
+request can't choose a different file.
 
-The regression report scores the base and candidate policies on **one shared set
-of evaluation signals** so the deltas isolate the routing change. With `--synth`
-the signals are synthesized once from the *union* of both policies' candidates:
-shared models keep the base policy's prior, and the most expensive model in the
-union is the guaranteed clean fallback. Raising a candidate's `prior_pass` alone
-therefore leaves the signals untouched (zero delta), while dropping an expensive
-fallback exposes the pass-rate risk it creates instead of hiding it. Over the
-synthetic 100-row workload the bundled candidate (which removes the `premium-max`
-fallback from `repo_patch`) routes for `$1.34` vs the seed's `$1.66`, but its
-pass rate drops to `93%` (base `100%`). The report shows both the lower cost and the
-lower pass rate. The result is deterministic for a given workload, and all models
-stay generic placeholders.
+The regression report scores the base policy and the candidate policy on the same check
+results, so any difference comes from the routing change. With `--synth`, the results are
+generated once for all the models in either policy. A model that appears in both keeps the
+base policy's `prior_pass`, and the most expensive one for each task type is guaranteed to pass. Raising
+`prior_pass` in the candidate policy therefore changes nothing, while removing an expensive
+model shows how much of the pass rate goes with it.
+
+The bundled candidate policy removes `premium-max` from `repo_patch`. On the 100 synthetic
+tasks it costs `$1.34`, compared with `$1.66` for the base policy, but its pass rate drops
+from `100%` to `93%`. The report shows both changes. The result is the same on every run, and
+the model names are placeholders.
 
 ---
 
-**Used this somewhere real?** If you ran it in a customer meeting, a workshop, or a
-reproduction against your own tenant, please
-[file a field-use report](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/issues/new?template=field-use.md)
-— especially if it did not fit. Clone counts cannot tell a person from a CI job, so
-a two-line note about where this actually landed is worth more than the metrics are.
+If you used this in a customer meeting or a workshop, or reproduced it on your own tenant,
+please
+[file a field-use report](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/issues/new?template=field-use.md),
+especially if it didn't fit. Clone counts can't tell a person from a CI job, so a two-line
+note about where you used it tells us more than the metrics do.

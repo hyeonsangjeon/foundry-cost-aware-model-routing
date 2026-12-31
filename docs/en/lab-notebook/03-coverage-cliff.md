@@ -1,14 +1,17 @@
-# 03 Removing two models cost us 33 passes
+# 03 Dropping two expensive models lost 33 tasks
 
-We took `deep-reasoner` and `premium-max` out of the routing policy and repeated the 100 tasks from [01](01-hero.md).
-Selected costs fell from **$1.66 to $0.73**, but the pass rate fell from **100% to 67%**.
-The cheaper policy left a third of the work unfinished.
+We took `deep-reasoner` and `premium-max` out of the routing policy and ran the 100 tasks from
+[experiment 01](01-hero.md) again. The selected models cost $0.73 instead of $1.66, but the pass rate
+fell from 100% to 67%. The other 33 tasks no longer had a candidate that passed.
 
-These are synthetic model aliases. Both policies used the same generated checks and example prices offline, with no live calls (`measured=false`).
+Like experiment 01, this is an offline simulation with made-up model names, and no model was called
+(`measured=false`). Both policies used the same generated check results and example rates.
 
-## Where did the 33 failures come from?
+## Where the 33 failures came from
 
-On review task `t-0010`, `mini-fast` and `balanced-pro` both failed lint. The original policy could still pick `deep-reasoner`, which passed. The [shorter policy](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/experiments/policies/cost-cut.yaml) ran out of candidates.
+On the review task `t-0010`, `mini-fast` and `balanced-pro` both failed lint. With the original policy the
+router went on to `deep-reasoner`, which passed. With the [reduced policy](https://github.com/hyeonsangjeon/foundry-cost-aware-model-routing/blob/main/experiments/policies/cost-cut.yaml)
+it had no candidates left to try.
 
 | Task type | Candidates left, in order | Removed | New failures |
 | --- | --- | --- | ---: |
@@ -17,22 +20,25 @@ On review task `t-0010`, `mini-fast` and `balanced-pro` both failed lint. The or
 | Patch a repo (`repo_patch`) | `swift-coder` → `balanced-pro` | `deep-reasoner`, `premium-max` | 13 of 17 |
 | Write code or tests (`generate`, `test`) | `mini-fast` → `swift-coder` → `balanced-pro` | None | 0 of 50 |
 
-The original policy passed 26 of those tasks with `deep-reasoner` and 7 with `premium-max`.
-The new policy still offered at least two models per task, but none of them could pass those 33.
+With the original policy, `deep-reasoner` passed 26 of these tasks and `premium-max` passed the other 7. The
+reduced policy left every task at least two candidates, but on these 33 none of them passed.
 
-!!! warning "Why 38.9% doesn't beat 25.5%"
-    The CLI compares each policy with **its own** most expensive choices. Removing candidates lowers that
-    baseline from **$2.23 to $1.19**. The percentages have different starting points, and the new policy
-    misses the original pass rate by **33 percentage points**.
+!!! warning "The 38.9% and 25.5% savings have different baselines"
+    The CLI reports a saving of 38.9% for the reduced policy and 25.5% for the original. It compares each
+    policy with the most expensive candidates in that policy, so taking two models out also lowered the
+    baseline, from $2.23 to $1.19. The two percentages can't be compared directly, and the reduced policy's
+    pass rate is 33 percentage points lower as well.
 
-??? info "Why the two policies must share checks"
-    With `--synth`, the regression command generates results once for the combined candidate list.
-    The most expensive candidate for each type of task is guaranteed to pass. The shorter list doesn't get
-    a new guaranteed pass. Running the policies separately with freshly generated checks would hide the problem.
+??? info "Why both policies use the same checks"
+    With `--synth`, the regression command merges the candidates of both policies and generates one set of
+    check results. In that set the most expensive candidate for each task type always passes. When a policy
+    leaves that candidate out, its next most expensive one isn't guaranteed to pass. If you ran the two
+    policies separately, each would get fresh checks that its own last candidate always passes, and the 33
+    failures wouldn't show up.
 
-    The exact selected totals are $1.659167 and $0.727969. A failed task still contributes the cost of
-    the selected attempt. A model name in `chosen` alone doesn't mean the checks passed.
-    [Counting all 206 attempts](../manual/projection-results.md#results) under the reduced policy gives $1.238727.
+    Before rounding, the selected costs are $1.659167 and $0.727969. A task that fails still has a model in
+    `chosen` and still adds that model's cost, so a name there doesn't mean the checks passed. With the
+    reduced policy, [all 206 attempts](../manual/projection-results.md#results) add up to $1.238727.
 
 ## Reproduce offline
 
@@ -41,6 +47,10 @@ cost-router policy validate --policy experiments/policies/cost-cut.yaml
 cost-router policy regression --candidate experiments/policies/cost-cut.yaml --synth
 ```
 
-The file is valid. The second command **reports** the regression rather than failing a threshold check. Look for `signals=shared-synth` and `coverage: 67.0%` against 100% in the original policy. Here `coverage` is the [task pass rate](../manual/glossary.md).
+The first command reports that the policy file is valid. The second compares the two policies and prints the
+drop in pass rate, but it doesn't exit with an error. In its output, `signals=shared-synth` means that both
+policies used the same checks, and `coverage: 67.0%` is for the reduced policy, compared with 100% for the
+original. Here `coverage` is the [task pass rate](../manual/glossary.md).
 
-[Next: keep the expensive models, but make every task need one.](04-no-free-lunch.md)
+For the next experiment we kept every model and set up
+[six tasks that only the most expensive candidate could pass](04-no-free-lunch.md).

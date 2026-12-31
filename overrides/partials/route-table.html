@@ -1,10 +1,10 @@
 {% autoescape true %}
-{% set labels = ['비용', '통과 과제', '채점 횟수'] if ko else ['Cost', 'Passed', 'Graded'] %}
+{% set labels = ['비용', '통과한 과제', '채점한 시도'] if ko else ['Cost', 'Tasks passed', 'Attempts graded'] %}
 <table class="route-table">
   <thead>
     <tr>
-      <th scope="col">{{ '호출 방식과 배포' if ko else 'Route and deployment' }}</th>
-      <th scope="col">{{ '응답 모델과 횟수' if ko else 'Models and replies' }}</th>
+      <th scope="col">{{ '경로와 배포' if ko else 'Route and deployment' }}</th>
+      <th scope="col">{{ '답한 모델과 횟수' if ko else 'Models that answered' }}</th>
       {% for label in labels %}<th scope="col">{{ label }}</th>{% endfor %}
     </tr>
   </thead>
@@ -21,7 +21,7 @@
             <div><code>{{ model }}</code> <strong>× {{ replies }}</strong></div>
           {% endfor %}
         </td>
-        <td data-label="{{ labels[0] }}">{{ format_usd(route.total_usd) if route.cost_complete else ('산정 불가' if ko else 'Incomplete') }}</td>
+        <td data-label="{{ labels[0] }}">{{ format_usd(route.total_usd) if route.cost_complete else ('계산 불가' if ko else 'Incomplete') }}</td>
         <td data-label="{{ labels[1] }}">{{ route.tasks_passed }}/{{ route.tasks_planned }}<small>{{ '%.1f%%' | format(route.pass_rate * 100) }}</small></td>
         <td data-label="{{ labels[2] }}">{{ counts.graded }}/{{ counts.planned }}<small>{{ '%.1f%%' | format(route.coverage * 100) }}</small></td>
       </tr>

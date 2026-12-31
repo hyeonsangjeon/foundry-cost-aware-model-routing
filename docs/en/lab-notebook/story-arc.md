@@ -1,59 +1,60 @@
-# The case of the missing 24th task
+# Why we ran the same 24 tasks three times
 
-Three router modes, three identical scores: **23 out of 24**. Calling `gpt-5.6-sol`
-directly got 24. I wanted to know which problem the cheaper models couldn't solve.
-The first clue was that it wasn't the same problem.
+We put together 24 coding tasks to compare Model Router's three modes with calling
+`gpt-5.6-sol` directly. We ended up running them three times, because each run turned up
+something to fix. We voided the first comparison, lost tasks to timeouts in the second and
+got answers from a model with no rate in the third.
 
-## A wrong answer and a late answer look alike
+## We voided the first comparison
 
-Take `toll-schedule`, a coding task in our [second comparison](12-router-modes-measured.md).
-In Cost mode, all three attempts timed out. Balanced did the same. In Quality mode
-it was `dedupe-stable` that timed out three times. None of those attempts gave the
-grader a piece of code to run.
+In [experiment 11](11-router-modes-void.md) the output limit was too low, so too few of the
+Quality answers could be graded. Separately, 125 attempts had no usable rate for cached input.
+Either problem would have been enough to void the comparison.
 
-We'd agreed on the rule before the run: a task needed two passes in three tries.
-No reply meant no pass. That made sense for someone waiting for a working patch,
-but it didn't tell us that one model wrote better code.
+We kept the notes anyway, because they explain why the settings changed in the next run.
 
-> The number I needed next wasn't the price of a token. It was how long we had waited.
+## The second comparison had 11 timeouts
 
-## Why we kept the first run
+For [experiment 12](12-router-modes-measured.md) we filled in the cached-input rate and raised
+the output limit, which let us price all four routes. Each router mode passed 23 of the
+24 tasks. The direct calls passed all 24.
 
-We'd already thrown out one comparison. In [experiment 11](11-router-modes-void.md)
-the output limit left too few answers to grade in Quality mode. Separately,
-125 attempts had no usable price. Either problem voided the run. We kept the notes
-so a reader could see why we tried again.
+We opened the logs to see which task the cheaper models couldn't solve. Cost and Balanced had
+missed `toll-schedule`, and Quality had missed `dedupe-stable`. In each case all three attempts
+had timed out, because the client waited no more than 90 seconds to read a response. All 11
+requests cut off that way had gone through the router.
 
-We added the missing cached-input rate and raised the output cap. Now we could price
-all four routes. But a longer answer could run into another limit: the client stopped
-waiting after 90 seconds of read time. Eleven requests timed out, all through the router.
+We had decided before the run that a task needed two passing attempts out of three, and an
+answer that never arrives can't pass. That's a fair rule if you're waiting for a patch, but it
+doesn't show which model writes better code. So the next thing we changed was the wait.
 
-## Same address, different models
+## In the third comparison, different models answered
 
-For [the third run](13-router-modes-rate-card-gap.md) we doubled the read timeout to
-180 seconds. We also recorded a 240-second overall limit, but the client did not
-enforce it. This time **only one attempt timed out**
-and all four routes passed all 24 tasks. Then the cost calculation stopped making sense.
+[Experiment 13](13-router-modes-rate-card-gap.md) raised the read timeout to 180 seconds. Only
+one attempt timed out, and all four routes passed all 24 tasks. The settings also listed a
+240-second overall limit, but the client only enforced the read timeout.
 
-| What we requested | What the responses reported |
+The models behind the Balanced route were different, though. Both runs sent those requests to
+the `model-router` deployment.
+
+| Route | Models named in the replies |
 | --- | --- |
-| Balanced in 12 | 57 Grok replies, 9 from `gpt-5.4`, 3 from `gpt-5.5` |
-| Balanced in 13 | 60 from `gpt-5.6-sol`, 12 from `gpt-5.6-terra` |
+| Balanced in experiment 12 | 57 Grok replies, 9 from `gpt-5.4`, 3 from `gpt-5.5` |
+| Balanced in experiment 13 | 60 from `gpt-5.6-sol`, 12 from `gpt-5.6-terra` |
 
-The requests still said `model-router`. Our price list had no row for `gpt-5.6-terra`.
-So those 12 prices are missing, not zero. **We don't quote a Balanced saving for
-that run.** The records show the change in models, not why Foundry made it.
+The rate card for experiment 13 had no entry for `gpt-5.6-terra`. We couldn't price those
+12 replies, so we didn't publish a saving for Balanced. The replies name the models but don't
+say why Foundry chose them.
 
-## What I would check first now
+## What we look at alongside the cost
 
-Before trying Azure, we'd tested a smaller question: when a cheap answer fails a check,
-is it worth trying another candidate? On a [simulated patch](08-arena.md), the second
-candidate passed but the extra step took time. On [six hard examples](04-no-free-lunch.md)
-we saved nothing. Those were fixed examples, not predictions of the Azure runs.
+After three runs, we read a cost together with which model answered, how many requests never
+came back and whether every reply had a rate. Even when all of that checks out, the numbers
+come from 24 tasks in one environment, and the next run may look different.
 
-Now I look for three things next to a price: which model actually replied, which
-requests never came back, and whether every reply had a rate. Even then, these are
-small runs in one tenant, not a guarantee for the next request.
+Before calling Azure, we had tried a smaller question on prepared examples: if a cheap
+candidate fails, is another attempt worth it? In the [patch example](08-arena.md) the second
+candidate passed but took longer. On [six hard tasks](04-no-free-lunch.md) it saved nothing.
 
-[Inspect the four routes in experiment 12](../manual/routing-measured-results.md){ .md-button .md-button--primary }
+[See the four routes in experiment 12](../manual/routing-measured-results.md){ .md-button .md-button--primary }
 [Browse all 13 notes](index.md){ .md-button }

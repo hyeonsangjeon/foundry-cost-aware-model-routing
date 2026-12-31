@@ -677,7 +677,7 @@ DASHBOARD_TEMPLATE = """<!DOCTYPE html>
     <div id="ckPlan" class="ck-box"><div class="foot">@@k068@@</div></div>
     <div class="ck-run">
       <label for="ckBudget">@@k069@@</label>
-      <input id="ckBudget" type="number" step="0.01" min="0" placeholder="e.g. 0.50" />
+      <input id="ckBudget" type="number" step="0.01" min="0" placeholder="set in plan" />
       <label class="ck-approve"><input id="ckApprove" type="checkbox" />@@k070@@</label>
       <button class="fleet-run" id="ckRunBtn">@@k071@@</button>
     </div>
@@ -808,10 +808,10 @@ DASHBOARD_TEMPLATE = """<!DOCTYPE html>
           <div class="legend">
             <div class="li"><span class="term">@@k203@@</span>@@k204@@</div>
             <div class="li"><span class="term">@@k205@@</span>@@k206@@</div>
-            <div class="li"><span class="term">@@k207@@</span> &mdash; <small><b>@@k208@@</b>@@k209@@<b>@@k210@@</b>@@k211@@</small></div>
+            <div class="li"><span class="term">@@k207@@</span>: <small><b>@@k208@@</b>@@k209@@<b>@@k210@@</b>@@k211@@</small></div>
             <div class="li"><span class="term">@@k212@@</span>@@k213@@</div>
-            <div class="li"><span class="term">@@k214@@</span> &mdash; <small><b>@@k215@@</b>@@k216@@<b>@@k217@@</b>@@k218@@<b>@@k219@@</b>@@k220@@<b>@@k221@@</b>@@k222@@</small></div>
-            <div class="li"><span class="term">@@k223@@</span> &mdash; <small>@@k224@@</small></div>
+            <div class="li"><span class="term">@@k214@@</span>: <small><b>@@k215@@</b>@@k216@@<b>@@k217@@</b>@@k218@@<b>@@k219@@</b>@@k220@@<b>@@k221@@</b>@@k222@@</small></div>
+            <div class="li"><span class="term">@@k223@@</span>: <small>@@k224@@</small></div>
           </div>
         </div>
       </div>
@@ -1063,7 +1063,7 @@ async function loadPolicy() {
     for (const c of cands) {
       const row = document.createElement("div");
       row.className = "polrow";
-      if (c.role) row.title = c.tier + " — " + c.role;
+      if (c.role) row.title = c.tier + ": " + c.role;
       row.innerHTML = "<span>" + esc(c.model) + tierTag(c.model) + "</span>" +
         "<span>" + esc(D.priorPass) + " " + pct(c.prior_pass) + " / " + usd(c.prior_usd_resolved) + "</span>";
       box.appendChild(row);
@@ -1704,7 +1704,7 @@ async function runReplay() {
       acc += Number(t.cost_usd || 0);
       const tr = document.createElement("tr");
       const meta = MODEL_META[t.chosen];
-      const chosenTitle = meta ? (meta.tier + " \\u2014 " + meta.role) : "";
+      const chosenTitle = meta ? (meta.tier + ": " + meta.role) : "";
       tr.innerHTML =
         "<td><button type='button' data-trace='" + i + "'>" + esc(t.task_id) + "</button></td>" +
         "<td>" + esc(t.class) + "</td>" +
@@ -1783,7 +1783,7 @@ async function loadFleet() {
       "<span class='tiertag'>" + esc(m.tier || "") + "</span></div>" +
       "<div class='role'>" + esc(m.label || "") + "</div>" +
       "<div class='rw'>deployment: " + esc(m.deployment) +
-      " \\u00b7 surface: " + esc(m.provider || "openai") +
+      " \\u00b7 provider: " + esc(m.provider || "openai") +
       " \\u00b7 roles: " + esc((m.roles || []).join(", ")) + "</div>";
     cat.appendChild(row);
   }
@@ -1814,7 +1814,7 @@ async function runFleet() {
   if (!EP.fleetRun) return;
   const btn = $("fleetRun");
   btn.disabled = true;
-  btn.textContent = "running\\u2026";
+  btn.textContent = "loading\\u2026";
   try {
     const roles = {
       router: $("selRouter").value,
@@ -1855,7 +1855,7 @@ function renderFleetRun(d) {
     savings_claim_allowed: false,
     affected_arms: ["router"],
     label: "pricing annotation unavailable",
-    short: "Model Router cost is withheld because its pricing annotation is unavailable.",
+    short: "Model Router cost is withheld because its pricing note couldn't be loaded.",
     withheld: "withheld"
   };
   const affected = new Set(disc.affected_arms || ["router"]);
@@ -1924,20 +1924,20 @@ async function loadCockpitStatus() {
     COCKPIT.planHash = d.plan_hash || null;
     const f = d.foundry || {};
     let html = ckRow("endpoint", f.endpoint || "\\u2014") +
-      ckRow("auth", f.auth_method || "\\u2014") +
-      ckRow("credentialed", String(f.credentialed)) +
+      ckRow("sign-in method", f.auth_method || "\\u2014") +
+      ckRow("settings complete", String(f.credentialed)) +
       ckRow("deployment", f.deployment || "\\u2014") +
-      ckRow("api version", f.api_version || "\\u2014") +
-      ckRow("pricing", f.pricing_path || "\\u2014") +
+      ckRow("API version", f.api_version || "\\u2014") +
+      ckRow("pricing file (environment)", f.pricing_path || "\\u2014") +
       ckRow("measured", String(d.measured));
     const miss = f.missing || [];
     if (miss.length) {
-      html += "<div class='miss'>missing: " + esc(miss.join(", ")) +
-        " \\u2014 set these in .env, then run `az login`.</div>";
+      html += "<div class='miss'>Missing settings: " + esc(miss.join(", ")) +
+        ". Add them to .env, then run `az login`.</div>";
     }
     $("ckStatus").innerHTML = html;
   } catch (e) {
-    $("ckStatus").innerHTML = "<div class='foot'>status unavailable</div>";
+    $("ckStatus").innerHTML = "<div class='foot'>Couldn't load the connection status.</div>";
   }
 }
 async function loadCockpitPlan() {
@@ -1950,13 +1950,13 @@ async function loadCockpitPlan() {
     $("ckPlan").innerHTML =
       ckRow("plan_hash", d.plan_hash || "\\u2014") +
       ckRow("planned cells", String(d.planned_cells != null ? d.planned_cells : "\\u2014")) +
-      ckRow("transport attempts / call",
+      ckRow("transport attempts / cell",
         (d.base_transport_attempts != null ? d.base_transport_attempts : "?") +
-        " \\u2013 " + (d.max_transport_attempts != null ? d.max_transport_attempts : "?") +
-        " (retryable \\u2014 not a fixed count)") +
+        " to " + (d.max_transport_attempts != null ? d.max_transport_attempts : "?") +
+        ", depending on retries") +
       ckRow("budget", d.budget_usd != null ? usdSmart(d.budget_usd) : "\\u2014");
   } catch (e) {
-    $("ckPlan").innerHTML = "<div class='foot'>plan unavailable (bind one with --config)</div>";
+    $("ckPlan").innerHTML = "<div class='foot'>Couldn't load the run plan. Start the dashboard with --config to use one.</div>";
   }
 }
 async function loadCockpitCatalog() {
@@ -1966,7 +1966,7 @@ async function loadCockpitCatalog() {
     let html = "";
     for (const t of (d.tasks || [])) {
       const prompt = String(t.user_prompt || t.prompt || "").slice(0, 160);
-      const va = t.validation ? ("check: " + JSON.stringify(t.validation)) : "ungraded";
+      const va = t.validation ? ("check: " + JSON.stringify(t.validation)) : "not graded";
       html += "<div class='ck-task'><span class='id'>" + esc(t.task_id) + "</span>" +
         "<span class='cl'>" + esc(t.class || "") + "</span>" +
         "<div class='pr'>" + esc(prompt) + "</div>" +
@@ -1974,15 +1974,15 @@ async function loadCockpitCatalog() {
     }
     const est = d.estimate || {};
     if (est.est_total_usd != null) {
-      html += "<div class='cls'>dry-run &mdash; projection, no calls</div>" +
-        ckRow("tasks \\u00d7 candidates \\u00d7 n",
+      html += "<div class='cls'>Dry-run estimate, no calls made</div>" +
+        ckRow("tasks \\u00d7 candidates \\u00d7 repeats",
           est.tasks + " \\u00d7 " + est.candidates + " \\u00d7 " + est.n +
           " = " + est.calls + " calls") +
         ckRow("projected cost", usdSmart(est.est_total_usd));
     }
-    $("ckCatalog").innerHTML = html || "<div class='foot'>no prompt tasks</div>";
+    $("ckCatalog").innerHTML = html || "<div class='foot'>This plan has no tasks with prompts.</div>";
   } catch (e) {
-    $("ckCatalog").innerHTML = "<div class='foot'>catalog unavailable</div>";
+    $("ckCatalog").innerHTML = "<div class='foot'>Couldn't load the prompts.</div>";
   }
 }
 function ckNewIdemKey() {
@@ -2012,17 +2012,17 @@ async function runCockpit() {
     });
     const d = await resp.json();
     if (!d.ran) {
-      $("ckGate").textContent = "\\u26A0 " + (d.reason || d.error || "run refused");
+      $("ckGate").textContent = "\\u26A0 " + (d.reason || d.error || "The run was refused.");
       return;
     }
     // The start response never claims measured=true — only a verified replay does.
     COCKPIT.runId = d.run_id;
-    $("ckGate").textContent = "run " + d.run_id +
-      " started \\u2014 measured pending completion + replay\\u2026";
+    $("ckGate").textContent = "Run " + d.run_id +
+      " started. It stays measured=false until it finishes and its saved record replays to the same result.";
     $("ckProgress").hidden = false;
     pollCockpitProgress(d.run_id, d.run_id);
   } catch (e) {
-    $("ckGate").textContent = "run request failed";
+    $("ckGate").textContent = "The run request failed.";
   } finally {
     btn.disabled = false;
     btn.textContent = "approve & run";
@@ -2039,10 +2039,10 @@ async function abortCockpit() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ run_id: COCKPIT.runId }),
     })).json();
-    const flight = d.any_in_flight ? " (an in-flight call may still settle)" : "";
-    $("ckGate").textContent = "abort: " + (d.status || "requested") + flight;
+    const flight = d.any_in_flight ? " A request that was already sent may still finish and be billed." : "";
+    $("ckGate").textContent = "Abort status: " + (d.status || "requested") + "." + flight;
   } catch (e) {
-    $("ckGate").textContent = "abort request failed";
+    $("ckGate").textContent = "The abort request failed.";
   } finally {
     btn.disabled = false;
     btn.textContent = "abort run";
@@ -2059,12 +2059,12 @@ function renderCockpitProgress(p) {
   bar.style.width = (spendFrac * 100).toFixed(1) + "%";
   bar.className = (budget && spent >= budget) ? "over" : "";
   const exposure = p.unreconciled_exposure_usd
-    ? " \\u00b7 " + usdSmart(p.unreconciled_exposure_usd) + " unreconciled" : "";
+    ? ", plus up to " + usdSmart(p.unreconciled_exposure_usd) + " for requests without a reply" : "";
   $("ckProgressText").textContent =
-    done + "/" + total + " cells \\u00b7 " + usdSmart(spent) +
-    (budget != null ? " / " + usdSmart(budget) + " budget" : "") + exposure +
-    (p.state ? " \\u00b7 " + p.state : "") +
-    (p.stopped_reason ? " \\u00b7 " + p.stopped_reason : "");
+    done + "/" + total + " cells, " + usdSmart(spent) +
+    (budget != null ? " of the " + usdSmart(budget) + " budget" : " spent") + exposure +
+    (p.state ? ", " + p.state : "") +
+    (p.stopped_reason ? ", " + p.stopped_reason : "");
   // The abort control is live only while the run can still be cancelled.
   const abortBtn = $("ckAbortBtn");
   if (abortBtn) abortBtn.hidden = !p.abort_available;
@@ -2100,12 +2100,12 @@ async function loadCockpitSnapshot(run) {
       ckRow("measured", String(d.measured));
     // 03Z-b: an unverified replay withholds the cost amount itself.
     if (d.cost_withheld) {
-      html += "<div class='miss'>cost withheld \\u2014 snapshot did not replay clean; " +
-        "no amount or savings is published.</div>";
+      html += "<div class='miss'>Cost and savings are withheld because the saved record " +
+        "didn't replay to the same result.</div>";
     }
     $("ckSnapshotBody").innerHTML = html;
   } catch (e) {
-    $("ckSnapshotBody").innerHTML = "<div class='foot'>snapshot unavailable</div>";
+    $("ckSnapshotBody").innerHTML = "<div class='foot'>Couldn't load the saved record.</div>";
   }
 }
 function initCockpit() {
@@ -2114,7 +2114,7 @@ function initCockpit() {
   if (q.get("cockpit") !== "1" || !q.get("token")) return;  // public build stays dark
   COCKPIT = { token: q.get("token"), planHash: null, runId: null };
   $("cockpitPanel").hidden = false;
-  $("ckMode").textContent = "\\u2014 localhost \\u00b7 token-gated";
+  $("ckMode").textContent = "(localhost only, session token required)";
   $("ckRunBtn").addEventListener("click", runCockpit);
   const abortBtn = $("ckAbortBtn");
   if (abortBtn) { abortBtn.hidden = true; abortBtn.addEventListener("click", abortCockpit); }
